@@ -29,9 +29,21 @@ detour/
 └── Tests/
 ```
 
+## Building
+
+```bash
+# Build and create app bundle
+./scripts/build-app.sh
+
+# Run
+open build/Detour.app
+```
+
+Requires macOS 14.0+ and Swift toolchain (Xcode Command Line Tools).
+
 ## Status
 
-In development.
+Stage 1 complete - working dual-pane file browser with keyboard navigation.
 
 ## License
 
