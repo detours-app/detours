@@ -2,7 +2,7 @@
 
 ## Meta
 
-- Status: Reviewed
+- Status: Complete
 - Branch: feature/rar-extraction
 
 ---
@@ -37,7 +37,7 @@ Add RAR extraction alongside the existing archive formats, including password-pr
 - [x] **A5** Progress, cancellation, destination naming, conflict handling, selection and undo follow the existing archive workflow.
 - [x] **A6** No RAR creation option or paid dependency is introduced, and existing ZIP, 7Z and TAR features continue to work.
 - [x] **A7** Passwords are absent from saved operation records and diagnostic output.
-- [ ] **A8** The GitHub page and formatted HTML user guide accurately describe RAR extraction, passwords, split archives and the Windows requirement.
+- [x] **A8** The GitHub page and formatted HTML user guide accurately describe RAR extraction, passwords, split archives and the Windows requirement.
 
 ### Out of scope
 
@@ -129,7 +129,7 @@ Create missing-part and deterministic damaged copies only within test-owned Foun
 - [x] **C7** Extend src/Remote/Windows/WindowsOperationArchiveLayout.swift and WindowsOperationSevenZipInterfaces/Reader/Runtime/Extraction.swift for RAR/RAR5, password and volume callback interfaces, controlled volumes and safe link properties.
 - [x] **C8** Update file opening, Extract Here availability, multi-selection deduplication and FileOperationQueue error mapping; reuse the existing password sheet and add precise volume/tool/integrity messages.
 - [x] **C9** In resources/scripts/build-server-linux.sh, copy Tests/ServerRarExtractionTests.swift to devtest and add the test file to the ServerArchiveOperationsTests sources, as ServerArchiveStreamTests is today; add it to resources/scripts/server-cache-hash.sh. Fixture copying and cache tracking are prerequisites completed under C3. RarExtractionUITests run through the guarded installed-smoke runner's --test-filter without joining a default workflow group.
-- [ ] **C10** Update README.md and resources/docs/USER_GUIDE.md, regenerate resources/docs/USER_GUIDE.html with resources/scripts/render-user-guide.mjs, and document RAR extraction-only support, passwords, multipart limits and Windows prerequisites.
+- [x] **C10** Update README.md and resources/docs/USER_GUIDE.md, regenerate resources/docs/USER_GUIDE.html with resources/scripts/render-user-guide.mjs, and document RAR extraction-only support, passwords, multipart limits and Windows prerequisites.
 
 ---
 
@@ -165,7 +165,7 @@ Shared reader tests live in Tests/DetoursProcessTests/RarArchiveStreamTests.swif
 - [x] **T14** (C3, C5, C8, C9) RarExtractionUITests/testEncryptedMultipartRarRetriesAndUndoes uses the guarded installed-smoke runner to open a later part, reject a password, extract with the correct one, select the result and undo.
 - [x] **T15** (C3, C5, C8, C9) RarExtractionUITests/testMissingVolumeExplainsFailure uses the guarded runner to confirm actionable missing-part text, no partial result and no incorrect-password prompt.
 - [x] **T16** (C3, C5, C8, C9) RarExtractionUITests/testSelectingSeveralPartsExtractsOnce confirms one operation/result for a multi-selected set and inspects the actual progress and result UI.
-- [ ] **T17** (C10) Regenerate USER_GUIDE.html, render README.md to a scratch HTML file with the bundled markdown-it, open both with /agent-browser, confirm every link resolves and compare the archive descriptions with the platforms T3, T9 and T11 proved.
+- [x] **T17** (C10) Regenerate USER_GUIDE.html, render README.md to a scratch HTML file with the bundled markdown-it, open both with /agent-browser, confirm every link resolves and compare the archive descriptions with the platforms T3, T9 and T11 proved.
 
 ### Focused regressions
 
@@ -181,7 +181,7 @@ Run each filter separately, after its related RAR checks pass. Required Windows 
 
 ## Build Log
 
-- **C10, T17 progress** README, guide source and generated HTML now describe extraction-only RAR4/RAR5, encryption, split naming, the 1,024-part limit and compatible free Windows 7-Zip. Reconciled the same claims in the positioning document. Inspected desktop and narrow rendered sections; all images decode and 43 local links/anchors resolve. The public guide returns 404 and the GitHub file-view link returns 503 although raw source returns 200. Keep intended publication links; T17 remains open until those public destinations resolve. No Unreleased changelog section exists, so update-docs leaves released history unchanged.
+- **C10, T17, A8 complete, 11 October 2026** README, guide source and generated HTML describe extraction-only RAR4/RAR5, encryption, split naming, the 1,024-part limit and compatible free Windows 7-Zip, consistent with the verified Mac, Linux and Windows behavior. Reconciled the same claims in the positioning document. Inspected desktop and narrow rendered sections; all images decode and 43 local links/anchors resolve. Published and verified the GitHub README and GitHub Pages guide with release 1.16.0; both public destinations resolve and match the reviewed source. The guide identifies the released version, and the changelog records 1.16.0.
 
 - **C9, T22, A6** Linux builds include and cache the RAR accepted-operation tests; Mac/Linux T3/T9/T10 and Windows T11/T12 passed. All three RAR UI cases passed individually. Existing creation controls (`f0228ea8`) and ZIP password retry (`e59fa1ed`) passed as separate guarded Foundry cases with no skips or runtime warnings. Together with T18-T21, these confirm the existing archive formats still work and RAR remains extraction-only with no paid dependency.
 
