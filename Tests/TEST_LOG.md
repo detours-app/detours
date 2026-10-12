@@ -2,6 +2,7 @@
 
 | Check | Commit | Result |
 | --- | --- | --- |
+| Command-P T13 field-boundary check, 2026-10-12 | `0538ca1b` | FAIL at the same replacement assertion: expected XolderB, observed FolderBX. Native text-field build passed in 50.56s, history and destination checks passed. The test has not established the initial native selection or its restored range; record those ranges and use a single actual character key to isolate typing from restoration. Evidence: command-p-history-ui-261012c. |
 | Command-P T13 native selection restoration, 2026-10-12 | `69a9e0a8` | FAIL: Ctrl-R recall and destination selection restoration passed, but typing after Escape appended X to FolderB instead of replacing its selected F. The deferred SwiftUI field-editor restoration did not apply after the text update. Restore selection in the native text-field update and rerun the same method. Signed build passed in 50.01s. Evidence: command-p-history-ui-261012b. |
 | Command-P T13 first installed check, 2026-10-12 | `4add8f9f` | FAIL at the selected-row inspection: the helper could not read a path beneath the selected Return marker. Actual Ctrl-R, filtering, arrows and Return recall had passed up to that assertion. Inspect the result evidence and correct row accessibility before rerunning the same method. Evidence: command-p-history-ui-261012. |
 | Command-P guarded-build Linux checks, 2026-10-12 | `4add8f9f` | PASS: 21 process tests in 28.287s and 127 archive/operation tests in 20.15s, zero failures. Run automatically by the required helper rebuild during the installed history check. |

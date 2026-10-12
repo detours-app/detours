@@ -31,6 +31,7 @@ final class QuickNavUITests: BaseUITest {
         pressKey(.leftArrow, modifiers: .command)
         pressKey(.rightArrow, modifiers: .shift)
         pressCharKey("r", modifiers: .control)
+        try assertEditorSelection(phase: "history-entry", query: "FolderB", location: 0, length: 1)
         assertQuery("")
         app.typeText("no-such-previous-query")
         XCTAssertTrue(panel.staticTexts["No previous searches match “no-such-previous-query”"].waitForExistence(timeout: 3))
@@ -39,7 +40,8 @@ final class QuickNavUITests: BaseUITest {
         pressKey(.escape)
         assertQuery("FolderB")
         XCTAssertEqual(selectedResultPath(), selectedBefore)
-        app.typeText("X")
+        try assertEditorSelection(phase: "restored", query: "FolderB", location: 0, length: 1)
+        pressCharKey("x", modifiers: .shift)
         assertQuery("XolderB")
         pressKey(.escape)
         XCTAssertTrue(waitForCondition { !self.field.exists })
@@ -139,5 +141,14 @@ final class QuickNavUITests: BaseUITest {
         guard let path = rows.first(where: { $0.isSelected })?.staticTexts["quickNavResultPath"],
               path.exists else { return nil }
         return path.label.isEmpty ? path.value as? String : path.label
+    }
+
+    private func assertEditorSelection(phase: String, query: String, location: Int, length: Int) throws {
+        let data = try Data(contentsOf: uiTestControlRootURL.appendingPathComponent(".detours-quick-nav-editor.json"))
+        let state = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertEqual(state["phase"] as? String, phase)
+        XCTAssertEqual(state["query"] as? String, query)
+        XCTAssertEqual(state["location"] as? Int, location)
+        XCTAssertEqual(state["length"] as? Int, length)
     }
 }

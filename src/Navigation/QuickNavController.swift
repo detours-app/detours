@@ -146,6 +146,7 @@ final class QuickNavController {
         }
         guard ownsField, let editor else { return false }
         if modifiers == .control, event.charactersIgnoringModifiers == "r" {
+            QuickNavSearchField.recordEditorState(editor, phase: "history-entry")
             session.enterHistory(fieldSelection: editor.selectedRange())
             return true
         }
