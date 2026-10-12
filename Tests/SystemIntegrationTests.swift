@@ -81,8 +81,7 @@ final class SystemIntegrationTests: XCTestCase {
 
         let titles = menu?.items.map { $0.title } ?? []
         XCTAssertTrue(titles.contains("Open"), "Menu should have Open item")
-        // Open With should not appear for folders
-        XCTAssertFalse(titles.contains("Open With"), "Menu should NOT have Open With item for folder")
+        XCTAssertTrue(titles.contains("Open With"), "Menu should have Open With item for folder")
     }
 
     @MainActor
@@ -113,8 +112,7 @@ final class SystemIntegrationTests: XCTestCase {
         XCTAssertTrue(titles.contains("Move to Trash"), "Menu should have Move to Trash item")
         // Rename should not appear for multiple selection
         XCTAssertFalse(titles.contains("Rename"), "Menu should NOT have Rename item for multi-selection")
-        // Open With should not appear for multiple files
-        XCTAssertFalse(titles.contains("Open With"), "Menu should NOT have Open With item for multi-selection")
+        XCTAssertTrue(titles.contains("Open With"), "Menu should have Open With item for multi-selection")
     }
 
     @MainActor
@@ -194,6 +192,14 @@ final class SystemIntegrationTests: XCTestCase {
             redmarginURL.absoluteString,
             "redmargin://open?host=foundry&path=/Users/smith/dev/detours/remote%20file.txt&kind=file"
         )
+        let folderURL = try XCTUnwrap(FileListViewController.remoteEditorURL(
+            scheme: .redmargin, sshTarget: "user@foundry", path: "/remote/Folder & Project", isDirectory: true
+        ))
+        let components = try XCTUnwrap(URLComponents(url: folderURL, resolvingAgainstBaseURL: false))
+        let query = Dictionary(uniqueKeysWithValues: (components.queryItems ?? []).map { ($0.name, $0.value) })
+        XCTAssertEqual(query["host"], "user@foundry")
+        XCTAssertEqual(query["path"], "/remote/Folder & Project")
+        XCTAssertEqual(query["kind"], "folder")
     }
 
     @MainActor

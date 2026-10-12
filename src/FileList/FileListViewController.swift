@@ -156,6 +156,7 @@ final class FileListViewController: NSViewController, FileListKeyHandling, QLPre
     var openingConfirmationOverride: FileItemOpeningDispatcher.ConfirmationHandler?
     var openingActionOverride: FileItemOpeningDispatcher.ActionPerformer?
     var openingResultObserver: ((FileItemOpenBatchResult) -> Void)?
+    var openWithLaunchOverride: ((OpenWithLaunch) -> Result<Void, Error>)?
 
     // Filter bar
     let filterBar = FilterBarView()
@@ -210,6 +211,9 @@ final class FileListViewController: NSViewController, FileListKeyHandling, QLPre
             self?.selectionOrigin = origin
         }
         if UITestEnvironment.recordsOpenedItems {
+            openWithLaunchOverride = { launch in
+                Result { try UITestEnvironment.recordOpenWithLaunch(launch) }
+            }
             openingActionOverride = { item, _ in
                 UITestEnvironment.recordOpenedItem(item.name)
                 return .success(())
