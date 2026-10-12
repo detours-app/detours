@@ -116,7 +116,7 @@ Keep existing local Return behavior. Fix remote Cmd-Return to reveal a folder in
 - [x] **C2** Keep the panel's per-context query-history store and isolated persistence coverage for Ctrl-R.
 - [x] **C3** Keep history transitions and location-based selection in `QuickNavSessionState`, removing result matching/ranking so existing source results pass through unchanged.
 - [x] **C4** Remove the out-of-scope discovery work and retain existing local traversal, Spotlight, POSIX find, Windows find, connection scope and path behavior.
-- [ ] **C5** Wire Ctrl-R, plain-path Cmd-C and text-selection restoration through the native controller; remove Tab completion and preserve ordinary editing/composition.
+- [x] **C5** Wire Ctrl-R, plain-path Cmd-C and text-selection restoration through the native controller; remove Tab completion and preserve ordinary editing/composition.
 - [ ] **C6** Translate the reviewed panel, rows, path-only underlines, headings, status and footer into native views; remove the scope header and frequency star and make remote Cmd-Return reveal the returned item in its existing parent.
 - [ ] **C7** Update the affected UI helpers, focused interface tests and Quick Open guide; regenerate the HTML guide.
 
@@ -140,8 +140,8 @@ Pure checks inject query histories, candidate rows and Copy actions without real
 - [x] **T8** (C4) Compare POSIX find sources with the reviewed baseline and confirm no helper changes remain.
 - [x] **T9** (C4) Compare Windows find sources with the reviewed baseline and confirm no script changes remain.
 - [x] **T10** (C4) Compare the connection registry and existing scope-building code with the reviewed baseline and confirm no new connection or path-resolution work remains.
-- [ ] **T11** (C5) `QuickNavCopyTests/testCommandCopyPreservesSelectedTextCopy` covers native editing/composition guards, history, missing results and Copy status using an injected writer.
-- [ ] **T12** (C5) `QuickNavCopyTests/testCopiedPathIsAbsoluteAndUnquoted` covers displayed home abbreviations, spaces/quotes and returned remote paths using the underlying location.
+- [x] **T11** (C5) `QuickNavCopyTests/testCommandCopyPreservesSelectedTextCopy` covers native editing/composition guards, history, missing results and Copy status using an injected writer.
+- [x] **T12** (C5) `QuickNavCopyTests/testCopiedPathIsAbsoluteAndUnquoted` covers displayed home abbreviations, spaces/quotes and returned remote paths using the underlying location.
 
 ### Installed-app tests and visual inspection
 
@@ -156,6 +156,10 @@ Pure checks inject query histories, candidate rows and Copy actions without real
 ---
 
 ## Build Log
+
+- **T12** Foundry at `92f6ac50`: PASS: QuickNavCopyTests/testCopiedPathIsAbsoluteAndUnquoted, one test, zero failures, 0.001s. Displayed home abbreviation, spaces, quotation marks and returned POSIX/Windows locations copy their underlying paths unchanged.
+
+- **T11** Foundry at `92f6ac50`: PASS: QuickNavCopyTests/testCommandCopyPreservesSelectedTextCopy, one test, zero failures, 0.001s. Native editing guards, history, missing selection and Copy status passed. Signed release build compiled in 63.40s.
 
 - **C3 / C4 / T7–T10 / A7 / A11** At `708c9656`, the revised state checks pass and the baseline comparison against `22c07f32` is empty for Shared, Server, local traversal, Spotlight, Windows find, the connection registry and navigation scope building. The panel does no matching or ranking.
 

@@ -2,6 +2,8 @@
 
 | Check | Commit | Result |
 | --- | --- | --- |
+| Command-P UI-only T12, 2026-10-12 | `92f6ac50` | PASS: QuickNavCopyTests/testCopiedPathIsAbsoluteAndUnquoted, one test, zero failures, 0.001s. Displayed home abbreviation, spaces, quotation marks and returned POSIX/Windows locations copy their underlying paths unchanged. |
+| Command-P UI-only T11, 2026-10-12 | `92f6ac50` | PASS: QuickNavCopyTests/testCommandCopyPreservesSelectedTextCopy, one test, zero failures, 0.001s. Native editing guards, history, missing selection and Copy status passed. Signed release build compiled in 63.40s. |
 | Command-P UI-only T6, 2026-10-12 | `708c9656` | PASS: QuickNavSearchStateTests/testStreamedBatchesPreserveOrderAndSelectedLocation, one test, zero failures, 0.005s. Existing source order, duplicate updates, appended arrivals, selected-row retention, vanished selection and stale-query rejection passed. |
 | Command-P UI-only T5, 2026-10-12 | `708c9656` | PASS: QuickNavHistoryTests/testEscapeRestoresDraftAndSelectedResult, one test, zero failures, 0.001s. Exact draft, UTF-16 selection, row order, selected destination and stale-callback guards passed. |
 | Command-P UI-only T3, 2026-10-12 | `708c9656` | PASS: QuickNavHistoryTests/testHistoryRecordsOnlyUsedOrDismissedEditedSearches, one test, zero failures, 0.001s. Edited dismissal and acceptance record once; blanks and history filters remain excluded. |
