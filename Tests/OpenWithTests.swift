@@ -1,0 +1,134 @@
+import AppKit
+import XCTest
+@testable import Detours
+
+@MainActor
+final class OpenWithTests: XCTestCase {
+    private func item(_ name: String, folder: Bool = false) -> FileItem {
+        FileItem(name: name, url: URL(fileURLWithPath: "/open-with-tests/\(name)"),
+                 isDirectory: folder, size: 0, dateModified: Date(), icon: NSImage())
+    }
+
+    private func controller(_ items: [FileItem]) -> FileListViewController {
+        let controller = FileListViewController()
+        controller.loadView()
+        controller.viewDidLoad()
+        controller.dataSource.applier.setRootItems(items)
+        controller.tableView.reloadData()
+        controller.tableView.selectRowIndexes(IndexSet(integersIn: 0..<items.count), byExtendingSelection: false)
+        return controller
+    }
+
+    func testMenuIncludesOnlyApplicationsForEverySelectedItem() throws {
+        let items = [item("first.txt"), item("second.png"), item("Folder", folder: true)]
+        let controller = controller(items)
+        let alpha = URL(fileURLWithPath: "/open-with-tests/Alpha.app")
+        let beta = URL(fileURLWithPath: "/open-with-tests/Beta.app")
+        let other = URL(fileURLWithPath: "/open-with-tests/DocumentOnly.app")
+        let menu = controller.buildOpenWithMenu(for: items, applications: { url in
+            url.lastPathComponent == "Folder" ? [beta, alpha] : [other, alpha, beta]
+        }, defaultApplication: { _ in beta })
+        let actions = menu.items.filter { !$0.isSeparatorItem }.map(\.title)
+        XCTAssertEqual(actions, ["Beta (Default)", "Alpha", "Other..."])
+        let unequalDefaults = controller.buildOpenWithMenu(for: items, applications: { _ in [beta, alpha] },
+                                                         defaultApplication: { $0.lastPathComponent == "Folder" ? beta : alpha })
+        XCTAssertEqual(unequalDefaults.items.filter { !$0.isSeparatorItem }.map(\.title), ["Alpha", "Beta", "Other..."])
+        let noCommon = controller.buildOpenWithMenu(for: items, applications: { $0.lastPathComponent == "Folder" ? [beta] : [alpha] },
+                                                   defaultApplication: { _ in nil })
+        XCTAssertEqual(noCommon.items.filter { !$0.isSeparatorItem }.map(\.title), ["No Applications", "Other..."])
+        XCTAssertFalse(try XCTUnwrap(noCommon.items.first).isEnabled)
+        let single = controller.buildOpenWithMenu(for: [items[0]], applications: { _ in [alpha] }, defaultApplication: { _ in alpha })
+        XCTAssertEqual(single.items.first?.title, "Alpha (Default)")
+    }
+
+    func testMenuActionUsesCompleteCapturedSelection() throws {
+        let items = [item("first.txt"), item("Folder", folder: true)]
+        let controller = controller(items)
+        let app = URL(fileURLWithPath: "/open-with-tests/Editor.app")
+        let menu = controller.buildOpenWithMenu(for: items, applications: { _ in [app] }, defaultApplication: { _ in nil })
+        controller.tableView.deselectAll(nil)
+        var launches: [OpenWithLaunch] = []
+        controller.openWithLaunchOverride = { launches.append($0); return .success(()) }
+        XCTAssertNotNil(menu.items.first)
+        menu.performActionForItem(at: 0)
+        let launch = try XCTUnwrap(launches.first)
+        XCTAssertEqual(launches.count, 1)
+        XCTAssertEqual(launch.applicationURL, app)
+        XCTAssertEqual(launch.items.map(\.location), items.map(\.location))
+        XCTAssertEqual(launch.urls, items.map(\.url))
+        XCTAssertEqual(launch.route, .local)
+    }
+
+    func testOtherActionUsesCapturedSelectionAndCancellationDoesNothing() throws {
+        let items = [item("first.txt"), item("second.txt")]
+        let controller = controller(items)
+        let app = URL(fileURLWithPath: "/open-with-tests/Editor.app")
+        let menu = controller.buildOpenWithMenu(for: items, applications: { _ in [] }, defaultApplication: { _ in nil })
+        let other = try XCTUnwrap(menu.items.first { $0.title == "Other..." })
+        let request = try XCTUnwrap(other.representedObject as? OpenWithRequest)
+        controller.tableView.selectRowIndexes(IndexSet(integer: 1), byExtendingSelection: false)
+        var launches: [OpenWithLaunch] = []
+        controller.openWithLaunchOverride = { launches.append($0); return .success(()) }
+        controller.finishOpenWithOtherApp(response: .cancel, applicationURL: app, items: request.items)
+        controller.finishOpenWithOtherApp(response: .OK, applicationURL: nil, items: request.items)
+        XCTAssertTrue(launches.isEmpty)
+        controller.finishOpenWithOtherApp(response: .OK, applicationURL: app, items: request.items)
+        XCTAssertEqual(launches.count, 1)
+        XCTAssertEqual(launches.first?.urls, items.map(\.url))
+        XCTAssertEqual(launches.first?.applicationURL, app)
+    }
+
+    func testRemoteSelectionPreservesNativeEditorAndDownloadedDocumentRoutes() throws {
+        let host = RemoteHost(displayName: "Remote", sshTarget: "user@remote-alias")
+        let documents = ["first document.md", "second.txt"].map { name in
+            FileItem(name: name, location: .remote(hostID: host.id, path: "/remote/\(name)"),
+                     isDirectory: false, size: 5, dateModified: Date(), icon: NSImage())
+        }
+        let folder = FileItem(name: "Project Folder", location: .remote(hostID: host.id, path: "/remote/Project Folder"),
+                              isDirectory: true, size: nil, dateModified: Date(), icon: NSImage())
+        let controller = controller(documents + [folder])
+        controller.currentRemoteHost = host
+        var launches: [OpenWithLaunch] = []
+        controller.openWithLaunchOverride = { launches.append($0); return .success(()) }
+        let redmargin = URL(fileURLWithPath: "/Applications/Redmargin.app")
+        let sender = NSMenuItem()
+        sender.action = #selector(FileListViewController.openRemoteWithEditor(_:))
+        sender.representedObject = OpenWithRequest(items: documents + [folder], applicationURL: redmargin)
+        controller.tableView.deselectAll(nil)
+        XCTAssertTrue(controller.validateMenuItem(sender))
+        controller.openRemoteWithEditor(sender)
+        let native = try XCTUnwrap(launches.first)
+        XCTAssertEqual(native.route, .nativeRemote)
+        XCTAssertEqual(native.applicationURL, redmargin)
+        XCTAssertEqual(native.items.map(\.location), (documents + [folder]).map(\.location))
+        for (index, url) in native.urls.enumerated() {
+            let components = try XCTUnwrap(URLComponents(url: url, resolvingAgainstBaseURL: false))
+            let query = Dictionary(uniqueKeysWithValues: (components.queryItems ?? []).map { ($0.name, $0.value ?? "") })
+            XCTAssertEqual(query["host"], host.sshTarget)
+            XCTAssertEqual(query["path"], "/remote/" + native.items[index].name)
+            XCTAssertEqual(query["kind"], index == 2 ? "folder" : "file")
+        }
+
+        let otherApp = URL(fileURLWithPath: "/open-with-tests/DocumentEditor.app")
+        controller.finishOpenWithOtherApp(response: .OK, applicationURL: otherApp, items: documents)
+        XCTAssertEqual(launches.count, 2)
+        XCTAssertEqual(launches[1].route, .downloadedDocument)
+        XCTAssertEqual(launches[1].items.map(\.location), documents.map(\.location))
+        XCTAssertTrue(launches[1].urls.isEmpty)
+        XCTAssertThrowsError(try controller.prepareOpenWithLaunch(applicationURL: otherApp, items: documents + [folder])) { error in
+            XCTAssertTrue(error.localizedDescription.contains("Remote folders require"))
+        }
+        XCTAssertEqual(launches.count, 2)
+        XCTAssertTrue(FileListViewController.canOpenWith([folder]))
+        XCTAssertFalse(FileListViewController.canOpenWith([folder, item("local.txt")]))
+        XCTAssertFalse(FileListViewController.canOpenWith([]))
+        controller.dataSource.applier.setRootItems([folder, item("local.txt")])
+        controller.tableView.reloadData()
+        let mixed = controller.buildContextMenu(for: IndexSet([0, 1]), clickedRow: 0)
+        XCTAssertFalse(mixed?.items.contains { $0.title == "Open With" } ?? true)
+        controller.dataSource.applier.setRootItems([folder])
+        controller.tableView.reloadData()
+        let remoteFolderMenu = controller.buildContextMenu(for: IndexSet(integer: 0), clickedRow: 0)
+        XCTAssertNotNil(remoteFolderMenu?.items.first { $0.title == "Open With" })
+    }
+}
