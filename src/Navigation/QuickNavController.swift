@@ -21,6 +21,7 @@ final class QuickNavController {
     private var onReveal: ((_ folder: URL, _ itemToSelect: URL) -> Void)?
     private var onSelectLocation: ((Location, Bool) -> Void)?
     private var eventMonitor: Any?
+    private var session: QuickNavSessionState?
 
     /// Show the quick navigation panel centered in the window.
     func show(
@@ -38,7 +39,15 @@ final class QuickNavController {
         self.onReveal = onReveal
         self.onSelectLocation = onSelectLocation
 
+        let context: QuickNavHistoryStore.Context
+        switch scope {
+        case .local: context = .local
+        case .remote(let host, _, _, _): context = .remote(host.id)
+        }
+        let session = QuickNavSessionState(context: context, history: .shared)
+        self.session = session
         let quickNavView = QuickNavView(
+            session: session,
             scope: scope,
             searchRoots: searchRoots,
             onSelect: { [weak self] url in
@@ -111,6 +120,8 @@ final class QuickNavController {
 
     /// Dismiss the panel.
     func dismiss() {
+        session?.recordDismissal()
+        session = nil
         if let monitor = eventMonitor {
             NSEvent.removeMonitor(monitor)
             eventMonitor = nil
