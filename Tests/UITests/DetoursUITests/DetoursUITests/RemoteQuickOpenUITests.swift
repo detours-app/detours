@@ -1,23 +1,16 @@
 import XCTest
 
-private func scopeText(_ element: XCUIElement) -> String {
-    if !element.label.isEmpty { return element.label }
-    return (element.value as? String) ?? ""
-}
-
 final class RemoteQuickOpenUITests: BaseUITest {
-    func testLocalTabScopeHeader() throws {
+    func testLocalPanelIsReadyWithoutScopeHeader() throws {
         openQuickNav()
-
-        let scopeHeader = app.staticTexts["quickNavScopeHeader"]
-        XCTAssertTrue(scopeHeader.waitForExistence(timeout: 2))
-        XCTAssertEqual(scopeText(scopeHeader), "This Mac")
-
-        sendQuickNavCommand(query: "FolderB")
-        XCTAssertTrue(scopeHeader.waitForExistence(timeout: 2))
-        XCTAssertEqual(scopeText(scopeHeader), "This Mac")
-
-        sendQuickNavCommand(query: "", action: "dismiss")
+        let field = app.textFields["quickNavSearchField"]
+        XCTAssertFalse(app.staticTexts["quickNavScopeHeader"].exists)
+        app.typeText("FolderB")
+        XCTAssertTrue(waitForCondition { field.value as? String == "FolderB" })
+        let panel = app.windows.containing(.textField, identifier: "quickNavSearchField").firstMatch
+        XCTAssertTrue(panel.staticTexts["FolderB"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["quickNavScopeHeader"].exists)
+        pressKey(.escape)
     }
 }
 

@@ -4,7 +4,7 @@ struct QuickNavResultRow: View {
     let result: QuickNavResult
     let query: String
     let isSelected: Bool
-    private let icon: NSImage
+    let icon: NSImage
     private var theme: Theme { ThemeManager.shared.currentTheme }
 
     init(result: QuickNavResult, query: String, isSelected: Bool) {
