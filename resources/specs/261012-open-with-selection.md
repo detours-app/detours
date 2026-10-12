@@ -31,7 +31,7 @@ Do not offer Open With for a selection combining local and remote items. Preserv
 
 - [x] **A1** Open With appears for multiple local documents and local folders.
 - [x] **A2** Application choices support every selected local item, with a shared default shown first only when applicable.
-- [ ] **A3** Menu choices and Other open the complete original selection; cancelling opens nothing.
+- [x] **A3** Menu choices and Other open the complete original selection; cancelling opens nothing.
 - [x] **A4** Other remains available when no common application is found.
 - [x] **A5** Remote editors receive every selected document or folder with its correct host and path; Redmargin distinguishes folders from documents.
 - [ ] **A6** Unsupported applications cannot download remote folders and show an explanatory error.
@@ -74,7 +74,7 @@ All executable verification runs on Foundry. Commit on Spectre, synchronize the 
 - [x] **T4** (C1) OpenWithTests/testOtherActionUsesCapturedSelectionAndCancellationDoesNothing checks the captured picker completion and cancellation.
 - [x] **T5** (C2) OpenWithTests/testRemoteSelectionPreservesNativeEditorAndDownloadedDocumentRoutes checks complete native remote requests, document downloads and unsupported folders without side effects.
 - [x] **T6** (C2) SystemIntegrationTests/testRemoteEditorURLsUseSSHTargetAndPath and testContextMenuBuildsRemoteOpenWithWithoutLocalURLAssumptions check existing editor formats and Redmargin folder kinds.
-- [ ] **T7** (C3) OpenWithUITests/testMultipleDocumentsUseMenuAndOtherPicker exercises the installed context menu and actual application picker.
+- [x] **T7** (C3) OpenWithUITests/testMultipleDocumentsUseMenuAndOtherPicker exercises the installed context menu and actual application picker.
 - [ ] **T8** (C3) OpenWithUITests/testLocalFolderUsesMenuAndOtherPicker exercises a local folder and inspects native menu and picker captures.
 - [ ] **T9** (C3) OpenWithUITests/testRemoteFolderUsesNativeEditorFolderURL exercises remote folder selection through the installed menu.
 - [ ] **T10** (C3) Build and install on Spectre after all named Foundry checks pass, using the normal build script and confirming the installed signature.
@@ -92,3 +92,5 @@ All executable verification runs on Foundry. Commit on Spectre, synchronize the 
 - **T5** Complete native remote requests, remote folder rejection, downloaded-document requests and mixed-selection menus passed on Foundry at 7a021191.
 
 - **C2,T6,A5** Remote complete selections, Redmargin folder kinds and existing editor menu/URL formats passed three focused Foundry checks. Installed picker and error presentation are checked in C3.
+
+- **T7,A3** Installed multiple-document menu, actual Other picker and cancellation passed on Foundry at b976579e: one test, zero failures/skips/runtime warnings. Both native captures inspected; the shared default, complete selection and picker count are readable. Sentries reported zero prompts and cleanup passed.
