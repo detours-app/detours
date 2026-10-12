@@ -2,6 +2,7 @@
 
 | Check | Commit | Result |
 | --- | --- | --- |
+| Open With T10 delivery, 2026-10-12 | `250ec351` | PASS: Normal Spectre build passed in 65.75s, reused unchanged helpers, signed and installed the app, and relaunched Detours. Installed signature verification passed after all named Foundry checks and six native capture inspections. No Spectre tests or fixtures ran. |
 | Open With T9 captures, 2026-10-12 | `56e2f3f4` | PASS: Both remote captures inspected. The folder menu offers Redmargin and Other; the native error clearly names the supported remote-folder editors. One installed pass, zero failures/skips/runtime warnings; zero-prompt sentries and cleanup passed. |
 | Open With T9 installed, 2026-10-12 | `56e2f3f4` | PASS: OpenWithUITests/testRemoteFolderUsesNativeEditorFolderURL, one installed pass. Redmargin receives the correct remote host/path and folder kind; Other with TextEdit shows the explanatory error, opens nothing and retains the pane; ordinary Open enters the remote folder after relaunch without recording. Native captures await inspection. Evidence: open-with-remote-folder-261012c. |
 | Open With T9 native alert dismissal, 2026-10-12 | `c1aae2f9` | FAIL at alert dismissal: the actual unsupported-folder error text was found by its accessibility value, but the window-only OK button query did not include the modal alert. Native folder URL and rejection passed. Use the alert’s default Return action and confirm it closes. Evidence: open-with-remote-folder-261012b. |

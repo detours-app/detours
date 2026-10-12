@@ -2,7 +2,7 @@
 
 ## Meta
 
-- Status: Reviewed
+- Status: Implemented
 - Branch: fix/open-with-selection
 
 ## Business
@@ -36,7 +36,7 @@ Do not offer Open With for a selection combining local and remote items. Preserv
 - [x] **A5** Remote editors receive every selected document or folder with its correct host and path; Redmargin distinguishes folders from documents.
 - [x] **A6** Unsupported applications cannot download remote folders and show an explanatory error.
 - [x] **A7** Ordinary Open and single-document Open With retain their behavior.
-- [ ] **A8** The changed menu and picker run without a launch crash on Foundry and the verified app is installed on Spectre.
+- [x] **A8** The changed menu and picker run without a launch crash on Foundry and the verified app is installed on Spectre.
 
 ### Out of scope
 
@@ -77,7 +77,7 @@ All executable verification runs on Foundry. Commit on Spectre, synchronize the 
 - [x] **T7** (C3) OpenWithUITests/testMultipleDocumentsUseMenuAndOtherPicker exercises the installed context menu and actual application picker.
 - [x] **T8** (C3) OpenWithUITests/testLocalFolderUsesMenuAndOtherPicker exercises a local folder and inspects native menu and picker captures.
 - [x] **T9** (C3) OpenWithUITests/testRemoteFolderUsesNativeEditorFolderURL exercises remote folder selection through the installed menu.
-- [ ] **T10** (C3) Build and install on Spectre after all named Foundry checks pass, using the normal build script and confirming the installed signature.
+- [x] **T10** (C3) Build and install on Spectre after all named Foundry checks pass, using the normal build script and confirming the installed signature.
 
 ## Build Log
 
@@ -98,3 +98,5 @@ All executable verification runs on Foundry. Commit on Spectre, synchronize the 
 - **T8** Installed folder menu, actual picker, mixed local selection and ordinary navigation passed on Foundry at c043aff1: one test, zero failures/skips/runtime warnings. Both native folder captures inspected; Redmargin and Other are visible and the picker names FolderA. Zero-prompt sentries and cleanup passed.
 
 - **C3,T9,A6,A7** All eight named unit methods and all three installed cases passed on Foundry. Remote folder URLs, unsupported-app rejection and ordinary navigation passed at 56e2f3f4 with zero failures/skips/runtime warnings, zero prompts and clean cleanup. Six native menu, picker and error captures inspected. Guide rendered and visually checked; census passed. Ordinary opening and remote coordinator source remain unchanged. Final opening code reviewed for simplification; no additional layers or dependencies are needed.
+
+- **T10,A8** Normal Spectre build passed in 65.75s at 250ec351, reused the unchanged helper cache, signed and installed the app, and relaunched Detours. Installed signature verification passed. Delivery followed all named Foundry checks and six native capture inspections; no Spectre tests or fixtures ran.
