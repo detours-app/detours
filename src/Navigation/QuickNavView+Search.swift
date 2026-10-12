@@ -4,7 +4,7 @@ extension QuickNavView {
     func loadInitialResults() {
         // Drop stale entries for hosts that no longer exist before showing anything
         FrecencyStore.shared.pruneUnknownRemoteHosts(knownHostIDs: knownHostIDs())
-        QuickNavHistoryStore.shared.pruneUnknownRemoteHosts(knownHostIDs: knownHostIDs())
+        session.pruneUnknownRemoteHosts(knownHostIDs: knownHostIDs())
 
         if isRemoteScope {
             performRemoteSearch("")

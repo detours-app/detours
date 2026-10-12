@@ -48,6 +48,10 @@ final class QuickNavSessionState {
     }
     var historyIsEmpty: Bool { historySnapshot.isEmpty }
 
+    func pruneUnknownRemoteHosts(knownHostIDs: Set<UUID>) {
+        history.pruneUnknownRemoteHosts(knownHostIDs: knownHostIDs)
+    }
+
     func editQuery(_ text: String) {
         guard text != query else { return }
         statusMessage = nil
