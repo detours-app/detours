@@ -49,7 +49,8 @@ final class OpenWithTests: XCTestCase {
         controller.tableView.deselectAll(nil)
         var launches: [OpenWithLaunch] = []
         controller.openWithLaunchOverride = { launches.append($0); return .success(()) }
-        controller.openWithApp(try XCTUnwrap(menu.items.first))
+        XCTAssertNotNil(menu.items.first)
+        menu.performActionForItem(at: 0)
         let launch = try XCTUnwrap(launches.first)
         XCTAssertEqual(launches.count, 1)
         XCTAssertEqual(launch.applicationURL, app)
