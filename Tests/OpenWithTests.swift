@@ -76,4 +76,57 @@ final class OpenWithTests: XCTestCase {
         XCTAssertEqual(launches.first?.urls, items.map(\.url))
         XCTAssertEqual(launches.first?.applicationURL, app)
     }
+
+    func testRemoteSelectionPreservesNativeEditorAndDownloadedDocumentRoutes() throws {
+        let host = RemoteHost(displayName: "Remote", sshTarget: "user@remote-alias")
+        let documents = ["first document.md", "second.txt"].map { name in
+            FileItem(name: name, location: .remote(hostID: host.id, path: "/remote/\(name)"),
+                     isDirectory: false, size: 5, dateModified: Date(), icon: NSImage())
+        }
+        let folder = FileItem(name: "Project Folder", location: .remote(hostID: host.id, path: "/remote/Project Folder"),
+                              isDirectory: true, size: nil, dateModified: Date(), icon: NSImage())
+        let controller = controller(documents + [folder])
+        controller.currentRemoteHost = host
+        var launches: [OpenWithLaunch] = []
+        controller.openWithLaunchOverride = { launches.append($0); return .success(()) }
+        let redmargin = URL(fileURLWithPath: "/Applications/Redmargin.app")
+        let sender = NSMenuItem()
+        sender.representedObject = OpenWithRequest(items: documents + [folder], applicationURL: redmargin)
+        controller.tableView.deselectAll(nil)
+        XCTAssertTrue(controller.validateMenuItem(sender))
+        controller.openRemoteWithEditor(sender)
+        let native = try XCTUnwrap(launches.first)
+        XCTAssertEqual(native.route, .nativeRemote)
+        XCTAssertEqual(native.applicationURL, redmargin)
+        XCTAssertEqual(native.items.map(\.location), (documents + [folder]).map(\.location))
+        for (index, url) in native.urls.enumerated() {
+            let components = try XCTUnwrap(URLComponents(url: url, resolvingAgainstBaseURL: false))
+            let query = Dictionary(uniqueKeysWithValues: (components.queryItems ?? []).map { ($0.name, $0.value ?? "") })
+            XCTAssertEqual(query["host"], host.sshTarget)
+            XCTAssertEqual(query["path"], "/remote/" + native.items[index].name)
+            XCTAssertEqual(query["kind"], index == 2 ? "folder" : "file")
+        }
+
+        let otherApp = URL(fileURLWithPath: "/open-with-tests/DocumentEditor.app")
+        controller.finishOpenWithOtherApp(response: .OK, applicationURL: otherApp, items: documents)
+        XCTAssertEqual(launches.count, 2)
+        XCTAssertEqual(launches[1].route, .downloadedDocument)
+        XCTAssertEqual(launches[1].items.map(\.location), documents.map(\.location))
+        XCTAssertTrue(launches[1].urls.isEmpty)
+        XCTAssertThrowsError(try controller.prepareOpenWithLaunch(applicationURL: otherApp, items: documents + [folder])) { error in
+            XCTAssertTrue(error.localizedDescription.contains("Remote folders require"))
+        }
+        XCTAssertEqual(launches.count, 2)
+        XCTAssertTrue(FileListViewController.canOpenWith([folder]))
+        XCTAssertFalse(FileListViewController.canOpenWith([folder, item("local.txt")]))
+        XCTAssertFalse(FileListViewController.canOpenWith([]))
+        controller.dataSource.applier.setRootItems([folder, item("local.txt")])
+        controller.tableView.reloadData()
+        let mixed = controller.buildContextMenu(for: IndexSet([0, 1]), clickedRow: 0)
+        XCTAssertFalse(mixed?.items.contains { $0.title == "Open With" } ?? true)
+        controller.dataSource.applier.setRootItems([folder])
+        controller.tableView.reloadData()
+        let remoteFolderMenu = controller.buildContextMenu(for: IndexSet(integer: 0), clickedRow: 0)
+        XCTAssertNotNil(remoteFolderMenu?.items.first { $0.title == "Open With" })
+    }
 }
