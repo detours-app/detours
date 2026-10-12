@@ -36,13 +36,9 @@ If a connection drops, Remote Operations keeps a record of what finished and wha
 
 ## Cmd-P. Straight to the file.
 
-Open Quick Open to return to recently and frequently visited folders, including places on connected servers. Stars mark those familiar places; host badges distinguish remote locations from folders on your Mac.
+Open Quick Open to return to recently and frequently visited folders, including places on connected servers. Each result shows its name and path; host badges distinguish remote locations from folders on your Mac.
 
-<p align="center"><img src="resources/docs/quick-open.png" width="600" alt="Quick Open showing starred recent folders from client work and TaskFlow, including connected-server locations with devtest badges"></p>
-
-Start typing to find a file or folder. A local tab searches your Mac; a remote tab searches its host, with that host's recent places kept above the matching files.
-
-<p align="center"><img src="resources/docs/quick-open-remote.png" width="600" alt="Quick Open searching devtest for TaskFlow files, with the server scope, paths and host badges visible"></p>
+Start typing to find a file or folder. A local tab searches your Mac; a remote tab searches its host, with that host's recent places kept above the matching files. Matching characters are underlined in the path. Press **Ctrl-R** to search previous queries, or **Cmd-C** with no text selected to copy the selected destination's full path.
 
 ## Space. See what's inside.
 

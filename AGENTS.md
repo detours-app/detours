@@ -198,7 +198,11 @@ src/
 ├── Preferences/   # Settings UI
 └── Utilities/     # Helpers, extensions
 Server/            # Remote helper source
-Shared/            # Shared process/PTY support used by app and helper
+Shared/            # Shared process/PTY and archive support used by app and helper
+RemoteOperationSupport/   # Accepted-operation records, receipts and filesystem contracts
+FilesystemPrimitives/     # Native filesystem identity and commit primitives
+ArchiveStreamBridge/      # C++ archive reader/writer bridge
+SevenZip/                 # Vendored archive codecs used by app and helper
 QualificationSupport/     # Qualification run-root and evidence contracts
 QualificationGuard/       # Qualification path-guard executable
 QualificationSMBMounter/  # Qualification SMB mount helper

@@ -64,7 +64,7 @@ Cmd-K opens Add Remote Host, with suggestions from SSH configuration and stored 
 
 This is stronger than “local and remote browsing”: the benefit is carrying familiar interactions to another machine. It belongs in a substantial section with its own screenshot. Cmd-K demonstrates entry to that workflow; a picker screenshot alone does not prove a completed connection or transfer.
 
-Supported hosts are x86_64 Linux, Intel macOS and Windows OpenSSH with Windows PowerShell as the default shell. Do not claim arbitrary SSH hosts or Apple Silicon remote Macs. Duplicate Structure, system sharing and some other actions remain local-only. Archive capabilities depend on host tools. RAR extraction is built in on macOS/Linux; Windows requires compatible free 7-Zip and supports encrypted RAR extraction, but not encrypted ZIP or 7Z.
+Supported hosts are x86_64 Linux, Intel macOS and Windows OpenSSH with Windows PowerShell as the default shell. Do not claim arbitrary SSH hosts or Apple Silicon remote Macs. Duplicate Structure, system sharing and some other actions remain local-only. Mac/Linux helpers use the bundled archive library; Windows archive capabilities depend on installed tools. RAR extraction is built in on macOS/Linux; Windows requires compatible free 7-Zip and supports encrypted RAR extraction, but not encrypted ZIP or 7Z.
 
 Remote Operations records confirmed, failed, skipped and unknown results, with recovery information retained beyond the tab's lifetime. That supports a concrete explanation of interrupted work, not a promise that connections never fail or files can never be lost.
 
@@ -115,15 +115,15 @@ Use genuine captures of the installed app on Foundry. Keep the primary sequence 
 | Scene | What it should establish | Capture requirement |
 | --- | --- | --- |
 | Main workspace | Navigation depth and a useful everyday layout | Both panes populated, tabs visible, inline folders expanded, legible Git markers, no qualification identifiers |
-| Cmd-P recent places | Return to working locations without typing | Varied local and connected-server folders, automatic frequency/recency stars and host badges; no qualification paths |
-| Cmd-P remote search | Find actual files on another machine | A visible server scope and varied matching sample files, captured through a live connection |
+| Cmd-P recent places | Return to working locations without typing | Varied local and connected-server folders ranked by frequency and recency, with host badges; no qualification paths |
+| Cmd-P remote search | Find actual files on another machine | Host badges, underlined path matches and varied matching sample files, captured through a live connection |
 | Data preview | Inspect structured content in place | Real CSV or spreadsheet content rendered as a table, no placeholder or invalid document |
 | Markdown preview | Read formatted content without an editor | A rendered sample with useful headings and text, not raw markup or a loading frame |
 | Cmd-K | Use an existing SSH target | The real Add Remote Host picker with a suitable target; capture without starting an unnecessary connection |
 
 Each screenshot must add a distinct piece of evidence. Do not add Preferences, menus or another nearly identical main window merely to increase the image count. A connected remote workspace can be added if it demonstrates more than the picker and can be captured without private data or fabricated connection state.
 
-The initial Cmd-P capture showed nearly identical invoice names and did not demonstrate history or remote locations. Marco selected two complementary scenes instead: an empty-query history view and a remote file search. Stars reflect automatic frequency/recency ranking, not manual pins; Cmd-P has no manual pinning. A local tab can include remembered places on connected servers, while live remote search follows the active remote tab.
+The initial Cmd-P capture showed nearly identical invoice names and did not demonstrate history or remote locations. Marco selected two complementary scenes instead: an empty-query recent-places view and a remote file search. The subsequent Cmd-P UI removes stars and the scope header, underlines matches in paths, and adds Ctrl-R query history and Cmd-C destination copying. The earlier two screenshots are omitted from the README because they show removed controls. A local tab can include remembered places on connected servers, while live remote search follows the active remote tab.
 
 Window captures must blend into the page without opaque desktop corners. Marco approved an exact, deterministic corner-transparency mask on 10 October 2026 after native window capture failed inside the guarded runner. Change only corner alpha, preserve all colour values and interior pixels, retain the original capture, and inspect the edge on both dark and light backgrounds.
 

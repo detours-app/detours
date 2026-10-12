@@ -8,6 +8,8 @@ The qualification runner retains the older 100 in-process and 20 installed-app r
 
 All Detours tests, test builds, runtime probes, UI automation, and fixture setup run on Foundry. Spectre is never a test fallback and receives only the final install-only build after Foundry verification.
 
+Start only the single failing test or a run named in the active spec. Broader runs require Marco's explicit approval through the question tool after every targeted test is green individually. The global broad-test guard enforces named filters; historical qualification authorizations below do not authorize a new full suite or whole-target run.
+
 ## Objective
 
 Produce faster, more reliable, and more diagnostic feedback without weakening the capability contract. Blocking qualification test execution must remain at least ten times faster than the historical refresh workflow baseline.
@@ -214,7 +216,7 @@ The full unit suite includes live Windows tests that need `detours-windows` (VM 
 
 Run the unit suite and installed UI qualification sequentially. Installed cleanup rejects a remaining `xctest` process, including one from a concurrent unit run. The prompt guard explicitly stops its detectors before returning from live monitoring and clears its exit trap during cleanup.
 
-This exists because for two weeks only the eight workflow tests ever ran under the guarded runner. The rest of the target kept passing under assumptions the runner does not hold, and nobody could see it: tests wrote fixtures directly, wrote control files into the fixture root, and reached the fixture root by opening one row in the home directory. A harness that covers a subset while reading as the qualification hides that rot. Run the whole target after any change to the runner, the roots, or the control seam.
+This exists because for two weeks only the eight workflow tests ever ran under the guarded runner. The rest of the target kept passing under assumptions the runner does not hold, and nobody could see it: tests wrote fixtures directly, wrote control files into the fixture root, and reached the fixture root by opening one row in the home directory. A harness that covers a subset while reading as the qualification hides that rot. After changing the runner, roots or control seam, fix and prove affected cases individually, then request approval for whole-target qualification.
 
 Supervision of a whole-target run is deliberately thin: xcodebuild reports per-test progress, the live scanners report a failure or a consent dialog the moment it appears, an elapsed line proves the run is not silent, and one absolute deadline bounds it. Counting per-iteration heartbeats belongs to the repetition campaigns that write them; applied to a whole-target run it once failed a run in which every test passed.
 
@@ -284,7 +286,7 @@ Before remote fixture cleanup, navigate both panes outside the owned scenario an
 5. Fix the defect and pass that focused regression.
 6. Run the affected provider contract if the failure crossed a provider boundary.
 7. Run one affected XCUI boundary check only if UI wiring was involved.
-8. Run the three-minute blocking qualification once after the workstream is stable.
+8. Run the three-minute blocking qualification once after the workstream is stable, only when the active spec names it or Marco explicitly approves it.
 9. Leave repetition to a separately authorized reliability exercise.
 
 A single installed-app regression may be selected with `qualification-foundry.sh installed-smoke <group> <context> --smoke-repetitions 1 --test-filter <Class/testMethod> ...`. The filter accepts one XCTest class/method identifier, still performs the normal preflight, fixture, result-bundle, outside-root, and cleanup checks, and is never a reason to replay the full workflow during diagnosis. Repetition markers are checked only when the filter is the group's own workflow test, because only that test writes them; a substituted filter is proved by its result bundle, and the runner records that the marker check did not apply.
@@ -372,7 +374,7 @@ Authorized by Marco on 2026-07-21. Scope:
 
 Authorized by Marco on 2026-07-22 after Gate 1 reported measured runtime, known-defect sensitivity, capability ownership, provider coverage, and cleanup results. This authorizes the bounded whole-app blocking qualification and final evidence work. It does not authorize Layer 4 repetition; that requires a separately stated scope and duration. The 12-hour soak is not part of this gate.
 
-Every campaign must establish the independent prompt sentry after the shared build and before fixture mounting, test work, or app launch. Sentry readiness failure stops the campaign before behavioral work. The bounded `blocking`/`run` commands need no repetition authorization; legacy repetition commands retain the one-invocation authorization guard and are not used for completion.
+Every campaign must establish the independent prompt sentry after the shared build and before fixture mounting, test work, or app launch. Sentry readiness failure stops the campaign before behavioral work. The bounded `blocking`/`run` commands need no separate repetition authorization, but still require the current test-selection approval stated under Authority. Legacy repetition commands retain the one-invocation authorization guard and are not used for completion.
 
 Each 100-cycle in-process workflow has a 600-second absolute deadline enforced by the same descendant-aware watchdog as Gate 1. Installed contexts share the run's blocking deadline (2400 seconds by default across all installed contexts) and keep the exact launchd cancellation record. The external `cancel` route terminates either active form before guarded campaign cleanup; interrupting the launcher must not leave XCTest descendants, mounts, or fixture roots behind.
 

@@ -39,19 +39,19 @@ Remote panes are normal Detours panes for the commands that have been routed thr
 - New Folder and New File
 - Rename
 - Get Info and Copy Path
-- Quick Look and Open With round trips
+- Quick Look, native remote editor opening and downloaded-document editing round trips
 - Drag files out to Finder or other apps
-- Archive and Extract Here, with formats based on host tool availability
+- Archive and Extract Here, with a bundled library on macOS/Linux hosts and tool-dependent formats on Windows
 - Git status markers
 - Automatic listing updates, including recovery from missed notifications, replaced folders, reconnects, and transient listing failures
 
 Current remote exceptions:
 
 - Duplicate and Duplicate Structure are local-only because those commands still operate on local URL selections.
-- Reveal in Finder and Share are local-only because Finder and macOS sharing services require local files. Drag-out and Open With are the supported materialization paths for remote files.
+- Reveal in Finder and Share are local-only because Finder and macOS sharing services require local files. Drag-out and Open With's downloaded-document workflow are the supported materialization paths for remote files.
 - Delete Immediately permanently removes remote items after the same explicit,
   non-recoverable confirmation used for local items.
-- Password-protected ZIP and 7Z work through the bundled helper on supported macOS and Linux hosts. Windows remote hosts support unencrypted archives only.
+- Password-protected ZIP, 7Z and RAR extraction work through the bundled helper on supported macOS and Linux hosts; ZIP and 7Z creation also supports passwords. Windows remote hosts support password-protected RAR extraction with compatible free 7-Zip installed, but not password-protected ZIP or 7Z.
 - Helper deployment accepts only x86_64 Linux and Intel macOS. Apple Silicon macOS, ARM Linux, BSD, and embedded sshd remotes are unsupported.
 
 ## Connection Readiness and Operation Results
@@ -88,7 +88,11 @@ Command-P follows the active tab and never falls back to searching the Mac from 
 
 ## Remote Quick Look
 
-Quick Look opens its themed Detours preview window before downloading a remote file, with a delayed spinner for transfers that are not immediate. Supported text, Markdown, safely rendered HTML, and image previews stay in that window and support normal preview navigation. PDFs and unsupported types fall back to the system Quick Look panel after download. Files over 100 MB are rejected before transfer. A symbolic link previews the file it points at, under that file's name; a link to a folder closes the preview, as selecting a folder does.
+Quick Look opens its themed Detours preview window before downloading a remote file, with a delayed spinner for transfers that are not immediate. Supported text, Markdown, safely rendered HTML, images, delimited tables, Word documents and Excel workbooks stay in that window and support normal preview navigation. PDFs and unsupported types fall back to the system Quick Look panel after download. Files over 100 MB are rejected before transfer. A symbolic link previews the file it points at, under that file's name; a link to a folder closes the preview, as selecting a folder does.
+
+## Remote Open With
+
+Open With acts on the complete document or folder selection. Installed Redmargin, Visual Studio Code, Cursor and Zed editors receive native remote URLs without downloading the items. Redmargin receives a folder as a folder. Other applications use the downloaded-document workflow for documents; choosing one for a remote folder shows an explanatory error without downloading or opening it. Cancelling the application picker opens nothing. Ordinary Open still enters folders inside Detours.
 
 ## Unix Helper and Windows Backend
 
@@ -111,11 +115,11 @@ Windows hosts do not receive a helper binary. Detours detects Windows automatica
 
 ## Password-Protected Archives
 
-Supported macOS and Linux helper hosts can create and extract password-protected ZIP and 7Z archives. ZIP passwords are limited to 80 UTF-8 bytes; the app and helper reject longer input before starting an archive tool. Detours does not impose that limit on 7Z passwords.
+Supported macOS and Linux helper hosts can create and extract password-protected ZIP and 7Z archives. ZIP passwords are limited to 80 UTF-8 bytes; the app and helper reject longer input before starting the operation. Detours does not impose that limit on 7Z passwords.
 
-Password-bearing ZIP and 7Z operations use `7z` or `7zz` through a controlling terminal. Encrypted ZIP archives use AES-256, and encrypted 7Z archives encrypt their headers so filenames are hidden. The password is absent from command-line arguments, environment values, progress frames, and error text. Incorrect passwords return to the Detours password sheet, and failed extraction removes the helper-created temporary output before retrying. This command-line secrecy does not claim protection from privileged memory inspection.
+ZIP and 7Z operations use the helper's bundled archive library. Encrypted ZIP archives use AES-256, and encrypted 7Z archives encrypt their headers so filenames are hidden. The password is absent from command-line arguments, environment values, progress frames, and error text. Incorrect passwords return to the Detours password sheet, and failed extraction removes the helper-created temporary output before retrying. This does not claim protection from privileged memory inspection.
 
-Windows remote hosts do not use the helper and do not support password-protected archive creation or extraction. Their unencrypted ZIP and tool-backed archive behavior is unchanged.
+RAR extraction is built in on macOS and Linux helper hosts, including password-protected and split archives. Windows hosts do not use the helper and require compatible free 7-Zip with its included `7z.dll` for RAR extraction. Windows supports password-protected RAR extraction, but not password-protected ZIP or 7Z creation or extraction.
 
 To remove the helper manually:
 
