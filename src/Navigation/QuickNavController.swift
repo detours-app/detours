@@ -44,7 +44,16 @@ final class QuickNavController {
         case .local: context = .local
         case .remote(let host, _, _, _): context = .remote(host.id)
         }
-        let session = QuickNavSessionState(context: context, history: .shared)
+        let history: QuickNavHistoryStore
+        if UITestEnvironment.isEnabled {
+            guard let controlDirectory = UITestEnvironment.controlDirectory else {
+                preconditionFailure("Quick Open UI tests require their isolated control directory")
+            }
+            history = QuickNavHistoryStore(storageURL: controlDirectory.appendingPathComponent("quick-nav-history.json"))
+        } else {
+            history = .shared
+        }
+        let session = QuickNavSessionState(context: context, history: history)
         self.session = session
         let quickNavView = QuickNavView(
             session: session,
