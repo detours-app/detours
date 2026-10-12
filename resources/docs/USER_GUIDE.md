@@ -199,6 +199,12 @@ Copy Path puts the selected paths on the clipboard wrapped in single quotes, one
 
 On remote selections, Get Info opens a Detours info window with host, path, kind, size, modified date, hidden/readable state, and symlink target when applicable. Reveal in Finder and Share are local-only because Finder and macOS sharing services require local files.
 
+### Open With
+
+Right-click one or more documents, packages or folders and choose Open With. The local submenu lists applications that support every selected item, with a shared default first. Other lets you choose an application even when there are no common choices. Both actions open the complete selection; cancelling the application picker opens nothing.
+
+Remote selections offer installed Redmargin, Visual Studio Code, Cursor and Zed editors using their remote opening support. Redmargin receives folders as folders. Other applications use the downloaded-document workflow for remote documents; remote folders require an editor with remote folder support. Ordinary Open continues to enter folders inside Detours.
+
 ## Previews (Space)
 
 Select a file and press **Space** to inspect it without opening another app. Supported files appear in a Detours window using the active theme. Move to another file to update the preview.

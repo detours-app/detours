@@ -91,6 +91,7 @@ final class OpenWithTests: XCTestCase {
         controller.openWithLaunchOverride = { launches.append($0); return .success(()) }
         let redmargin = URL(fileURLWithPath: "/Applications/Redmargin.app")
         let sender = NSMenuItem()
+        sender.action = #selector(FileListViewController.openRemoteWithEditor(_:))
         sender.representedObject = OpenWithRequest(items: documents + [folder], applicationURL: redmargin)
         controller.tableView.deselectAll(nil)
         XCTAssertTrue(controller.validateMenuItem(sender))

@@ -75,7 +75,7 @@ Each row has these fields:
 | VIEW-008 | Resizable columns | Column widths remain usable, persist where intended, and do not obscure rename or accessory state. | - | P,U,R | `FileListCellTests`; `Q.sessionAppearance` | L1,L3 | Passed | - |
 | VIEW-009 | Quick Look / Space | Local and remote selections preview without stealing pane ownership; toggling and selection changes update or dismiss correctly. | L,A,I,S,D,M,W | P,U | `FileListResponderTests+QuickLook`; `DetoursPreviewGeneratorTests`; `Q.openAndInspect` | L1,L3 | Passed | - |
 | VIEW-010 | Detours text, data, and document preview | Markdown, sanitized HTML, source, structured text, plain text, delimited data, Word documents, Excel workbooks, unsupported, binary, large, and unsafe inputs render or fall back safely in the active theme. | L,A,I,S,D,M,W | P,U | `DetoursPreviewKindTests`; `DetoursPreviewGeneratorTests`; `PreviewWindowContentTests`; `DetoursDelimitedTableTests`; `DetoursOfficeArchiveTests`; `DetoursWordDocumentTests`; `DetoursExcelWorkbookTests`; `Q.openAndInspect` | L1,L3 | Passed | - |
-| VIEW-011 | F4 / Open With | Local items open in an application; remote items expose supported editors and transfer/open without duplicate launch. | L,A,I,S,D,M,W | P,U,X | `OpenWithConflictTests`; `FileOpenHelperTests`; `Q.openAndInspect` | L1,L2,L3 | Passed | - |
+| VIEW-011 | F4 / Open With | Open With sends complete document/folder selections to the chosen application; local choices support every item, remote editors retain host/path and folder kind, and unsupported remote folders explain the restriction. F4 retains its editor action. | L,A,I,S,D,M,W | P,U,X | `OpenWithTests`; `OpenWithUITests`; `OpenWithConflictTests`; `FileOpenHelperTests`; `Q.openAndInspect` | L1,L2,L3 | Passed | - |
 | DRAG-001 | Drag within/between panes | Drop operation, insertion target, copy/move semantics, conflict result, and destination selection are correct. | L,A,I,S,D,M,W | P,U,X | `FileListDragDropTests`; `CopyMoveMatrixTests`; `Q.crossPaneTransfer` | L1,L2,L3 | Passed | - |
 | DRAG-002 | Drag to/from Finder or another app | Local export uses file URLs; remote export stages safely and retires temporary processes/files. | L,A,I,S,D,M,W | P,U,X | `RemoteDragOutTests`; `ProcessTerminationTests`; `Q.crossPaneTransfer` | L1,L2,L3 | Passed | - |
 | DRAG-003 | Drag folder to Favorites / reorder Favorites | Valid folders add once, reorder predictably, persist, and missing favorites fail gracefully. | L,A,I,S | P,U,R | `SidebarTests`; `Q.sidebarVolumes` | L1,L3 | Passed | - |
@@ -135,6 +135,7 @@ The census is mechanically audited by `qualification.sh audit-matrix`: main-menu
 | --- | --- |
 | `src/App/MainMenu.swift` | APP-002..005, FILE-001..019, EDIT-001..008, VIEW-001..006, NAV-001..006, WINDOW-001 |
 | `src/FileList/FileListViewController+ContextMenu.swift` | FILE-001..017, EDIT-003..007, VIEW-011 |
+| `src/FileList/FileListViewController+OpenWith.swift` and `src/FileList/FileListViewController+RemoteEditors.swift` | VIEW-011 |
 | `src/FileList/FileListViewController+Keyboard.swift` and `src/Preferences/Settings.swift` (`ShortcutAction`) | FILE-001, FILE-015..017, EDIT-003..008, VIEW-003, VIEW-009, VIEW-011, NAV-001..011, XFER-001..002, PREF-011 |
 | `src/FileList/FileListViewController+DragDrop.swift`, `src/Panes/DroppablePathControl.swift`, and sidebar drag sources | DRAG-001..004, XFER-001..003, SIDEBAR-003 |
 | `src/Preferences/*SettingsView.swift` | PREF-001..012 |
@@ -186,6 +187,7 @@ The census is mechanically audited by `qualification.sh audit-matrix`: main-menu
 | `260902-symlinks-in-copy-and-move` | FILE-015, VIEW-009, XFER-001..003 |
 | `260925-remote-operation-reliability` | EDIT-001, REMOTE-001..005, XFER-002..003, XFER-005 |
 | `261010-rar-extraction` | FILE-010, REMOTE-001..003 |
+| `261012-open-with-selection` | VIEW-011 |
 | `261012-command-p-navigation` | NAV-001, NAV-009, ACCESS-001 |
 
 ## Final Run Records

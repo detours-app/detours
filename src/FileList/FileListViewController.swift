@@ -211,6 +211,9 @@ final class FileListViewController: NSViewController, FileListKeyHandling, QLPre
             self?.selectionOrigin = origin
         }
         if UITestEnvironment.recordsOpenedItems {
+            openWithLaunchOverride = { launch in
+                Result { try UITestEnvironment.recordOpenWithLaunch(launch) }
+            }
             openingActionOverride = { item, _ in
                 UITestEnvironment.recordOpenedItem(item.name)
                 return .success(())
