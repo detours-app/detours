@@ -2,6 +2,7 @@
 
 | Check | Commit | Result |
 | --- | --- | --- |
+| Open With T8 ordinary navigation, 2026-10-12 | `2be31e71` | FAIL at the final ordinary Open assertion: the existing opening recorder intercepts folder actions as well as files. Folder menu, actual picker, complete folder requests and the mixed three-item selection passed. Relaunch without that recorder for the ordinary navigation regression. Evidence: open-with-local-folder-261012. |
 | Open With T7 captures, 2026-10-12 | `b976579e` | PASS: Inspected both native captures. Two documents remain selected, the common application submenu shows TextEdit as shared default and Other, and the picker clearly names two items. One installed pass, zero failures/skips/runtime warnings; zero-prompt sentries and cleanup passed. |
 | Open With T7 installed, 2026-10-12 | `b976579e` | PASS: OpenWithUITests/testMultipleDocumentsUseMenuAndOtherPicker, one installed test. The two-document TextEdit menu action, real picker message, cancellation and Other with Redmargin dispatched the complete original selection. Native captures await inspection. Evidence: open-with-documents-261012f. |
 | Open With T7 visible picker controls, 2026-10-12 | `a0a6867e` | FAIL at picker cancellation: the unscoped Cancel button query selected a Touch Bar element. The two-document TextEdit menu action and actual picker message passed. Restrict picker buttons to windows and rerun the same case. Evidence: open-with-documents-261012e. |

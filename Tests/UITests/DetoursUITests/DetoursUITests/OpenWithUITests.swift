@@ -60,6 +60,7 @@ final class OpenWithUITests: BaseUITest {
         try openOther(on: "FolderA", message: "Choose an application to open 3 items")
         try chooseApplication(at: editorPath)
         try assertLocalRecord(count: 3, names: ["FolderA", "FolderB", "file1.txt"])
+        relaunchWithoutOpeningRecorder()
         selectRow(named: "FolderA")
         pressKey(.return)
         XCTAssertTrue(waitForRow(named: "SubfolderA1", timeout: 3), "Ordinary Open should enter the folder")
@@ -100,6 +101,7 @@ final class OpenWithUITests: BaseUITest {
         app.windows.buttons["OK"].firstMatch.click()
         XCTAssertEqual(try records().count, 1)
         XCTAssertEqual(try requestRemotePaneState().displayedLocation, before)
+        relaunchWithoutOpeningRecorder()
         selectRow(named: "FolderB")
         pressKey(.return)
         XCTAssertTrue(waitForRow(named: "SubfolderB1", timeout: 3))
@@ -112,6 +114,14 @@ final class OpenWithUITests: BaseUITest {
         XCTAssertTrue(item.isEnabled)
         item.hover()
         XCTAssertTrue(app.menuItems["Other..."].waitForExistence(timeout: 2))
+    }
+
+    private func relaunchWithoutOpeningRecorder() {
+        app.terminate()
+        app.launchEnvironment.removeValue(forKey: "DETOURS_UI_TEST_RECORD_OPENS")
+        app.launch()
+        XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(waitForControlSeamReady())
     }
 
     private func chooseEditor(named name: String = "Redmargin") throws {
