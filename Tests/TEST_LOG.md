@@ -2,6 +2,7 @@
 
 | Check | Commit | Result |
 | --- | --- | --- |
+| Open With T9 error presentation, 2026-10-12 | `8a2cef1d` | FAIL waiting for the unsupported-folder message after choosing TextEdit. Native Redmargin folder host/path/kind and unchanged pane passed. Inspect the actual error presentation before changing its routing. Evidence: open-with-remote-folder-261012. |
 | Open With T8 captures, 2026-10-12 | `c043aff1` | PASS: Both native folder captures inspected. Finder is the shared default, Redmargin and Other are visible, and the picker names FolderA. One installed pass, zero failures/skips/runtime warnings; zero-prompt sentries and cleanup passed. |
 | Open With T8 installed, 2026-10-12 | `c043aff1` | PASS: OpenWithUITests/testLocalFolderUsesMenuAndOtherPicker, one installed test. Folder menu and Other send the folder to Redmargin; a mixed selection opens both folders and the document. Ordinary Open enters FolderA after relaunch without the recorder. Captures await inspection. Evidence: open-with-local-folder-261012b. |
 | Open With T8 ordinary navigation, 2026-10-12 | `2be31e71` | FAIL at the final ordinary Open assertion: the existing opening recorder intercepts folder actions as well as files. Folder menu, actual picker, complete folder requests and the mixed three-item selection passed. Relaunch without that recorder for the ordinary navigation regression. Evidence: open-with-local-folder-261012. |

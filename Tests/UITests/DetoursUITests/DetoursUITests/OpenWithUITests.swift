@@ -95,8 +95,13 @@ final class OpenWithUITests: BaseUITest {
         XCTAssertEqual(try requestRemotePaneState().displayedLocation, before)
         try openOther(on: "FolderB", message: "Choose an application to open \"FolderB\"")
         try chooseApplication(at: "/System/Applications/TextEdit.app")
-        let error = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Remote folders require")).firstMatch
-        XCTAssertTrue(error.waitForExistence(timeout: 3))
+        let error = app.staticTexts.matching(NSPredicate(
+            format: "value CONTAINS %@ OR label CONTAINS %@", "Remote folders require", "Remote folders require"
+        )).firstMatch
+        let errorShown = error.waitForExistence(timeout: 3)
+        let openingRecords = try records()
+        XCTAssertTrue(errorShown, "Remote folder error; applications=\(openingRecords.map(\.application));"
+            + " text=\(app.windows.staticTexts.allElementsBoundByIndex.map { $0.value as? String ?? $0.label })")
         capture("remote-folder-unsupported-application")
         app.windows.buttons["OK"].firstMatch.click()
         XCTAssertEqual(try records().count, 1)
