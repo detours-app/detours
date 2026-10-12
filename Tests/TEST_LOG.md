@@ -2,6 +2,7 @@
 
 | Check | Commit | Result |
 | --- | --- | --- |
+| Command-P C3 isolated installed launch, 2026-10-12 | `a60a5c30` | PASS: QuickNavCmdEnterUITests/testCmdEnterSelectsSearchedItem, one pass, zero failures/skips/runtime warnings; 12.007s result-bundle interval. Signed release build compiled in 50.20s. Census, zero-prompt sentries, outside-root comparison and cleanup passed. Normal history storage remained absent after deleting only the previous check's task-created query file. Evidence: command-p-c3-isolated-261012. |
 | Command-P C3 installed launch proof, 2026-10-12 | `97006f38` | PASS: QuickNavCmdEnterUITests/testCmdEnterSelectsSearchedItem, one pass, zero failures/skips/runtime warnings; 12.499s result-bundle interval. Signed build, 102-row census audit, zero-prompt sentries, outside-root comparison and cleanup passed. Evidence: command-p-c3-launch-261012c. Isolated test-session history storage is being added before the next check. |
 | Command-P C3 guarded-build Linux archive and operation checks, 2026-10-12 | `97006f38` | PASS: 127 selected tests, zero failures, 19.295s. Mandatory helper rebuild during command-p-c3-launch-261012c; installed-app check remains in progress. |
 | Command-P C3 guarded-build Linux process checks, 2026-10-12 | `97006f38` | PASS: 22 selected tests, zero failures, 28.104s. Mandatory helper rebuild during command-p-c3-launch-261012c, including the matcher test. |
