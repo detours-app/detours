@@ -33,7 +33,7 @@ final class OpenWithUITests: BaseUITest {
 
         try openOther(on: "file1.txt", message: "Choose an application to open 2 items")
         capture("multiple-documents-picker")
-        app.buttons["Cancel"].firstMatch.click()
+        app.windows.buttons["Cancel"].firstMatch.click()
         XCTAssertEqual(try records().count, 1)
         try openOther(on: "file1.txt", message: "Choose an application to open 2 items")
         try chooseApplication(at: editorPath)
@@ -97,7 +97,7 @@ final class OpenWithUITests: BaseUITest {
         let error = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Remote folders require")).firstMatch
         XCTAssertTrue(error.waitForExistence(timeout: 3))
         capture("remote-folder-unsupported-application")
-        app.buttons["OK"].firstMatch.click()
+        app.windows.buttons["OK"].firstMatch.click()
         XCTAssertEqual(try records().count, 1)
         XCTAssertEqual(try requestRemotePaneState().displayedLocation, before)
         selectRow(named: "FolderB")
@@ -138,7 +138,7 @@ final class OpenWithUITests: BaseUITest {
         pressCharKey("a", modifiers: .command)
         app.typeText(path)
         pressKey(.return)
-        let open = app.buttons["Open"].firstMatch
+        let open = app.windows.buttons["Open"].firstMatch
         XCTAssertTrue(open.waitForExistence(timeout: 3))
         XCTAssertTrue(waitForCondition { open.isEnabled })
         open.click()

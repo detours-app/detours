@@ -2,6 +2,7 @@
 
 | Check | Commit | Result |
 | --- | --- | --- |
+| Open With T7 visible picker controls, 2026-10-12 | `a0a6867e` | FAIL at picker cancellation: the unscoped Cancel button query selected a Touch Bar element. The two-document TextEdit menu action and actual picker message passed. Restrict picker buttons to windows and rerun the same case. Evidence: open-with-documents-261012e. |
 | Open With T7 scoped menu, 2026-10-12 | `39b766db` | FAIL: The editor lookup under a menu containing Other found no item. The global lookup previously matched macOS Recent Items. Inspect the native submenu before changing application choices. Signed build and test compilation passed. Evidence: open-with-documents-261012d. |
 | Open With T7 diagnostic compile, 2026-10-12 | `2d57feea` | FAIL before UI launch: the diagnostic message called a throwing reader inside XCTest’s non-throwing message closure. The saved Xcode build activity confirms the error. Read the value before forming the assertion and rerun the same focused test. Signed app build and zero-prompt sentries passed. Evidence: open-with-documents-261012c. |
 | Open With captured remote validation, 2026-10-12 | `b02476d7` | PASS: OpenWithTests/testRemoteSelectionPreservesNativeEditorAndDownloadedDocumentRoutes, one test, zero failures, 0.108s. The real remote menu selector stays enabled for its captured selection after deselection; remote routes and folder rejection remain correct. |
