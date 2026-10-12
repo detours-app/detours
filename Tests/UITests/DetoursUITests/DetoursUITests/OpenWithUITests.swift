@@ -151,14 +151,10 @@ final class OpenWithUITests: BaseUITest {
 
     private func assertLocalRecord(count: Int, names: [String]) throws {
         let dispatched = waitForCondition { (try? self.records().count) == count }
-        if !dispatched {
-            print("OPEN_WITH expected count=\(count) names=\(names) recordCount=\(try records().count)")
-            print("OPEN_WITH windows=\(app.windows.allElementsBoundByIndex.map(\.title))")
-            print("OPEN_WITH dialogs=\(app.dialogs.debugDescription)")
-            print("OPEN_WITH sheets=\(app.sheets.debugDescription)")
-            print("OPEN_WITH menuItems=\(app.menuItems.allElementsBoundByIndex.map(\.title))")
-        }
-        XCTAssertTrue(dispatched, "Open With should dispatch all selected items at count \(count)")
+        XCTAssertTrue(dispatched, "Open With count \(count); recorded=\(try records().count);"
+            + " windows=\(app.windows.allElementsBoundByIndex.map(\.title));"
+            + " text=\(app.staticTexts.allElementsBoundByIndex.map(\.label));"
+            + " menus=\(app.menuItems.allElementsBoundByIndex.map(\.title))")
         let record = try XCTUnwrap(records().last)
         XCTAssertEqual(record.route, "local")
         XCTAssertEqual(record.application, editorPath)
