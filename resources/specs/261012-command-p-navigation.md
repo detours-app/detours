@@ -47,11 +47,11 @@ Use the reviewed panel design with clearer matches and Ctrl-R search history. Re
 - [ ] **A4** Ctrl-R finds and reuses previous searches for the current Mac or host; the first Return shows file matches and keeps the panel open.
 - [ ] **A5** Escape from history restores the original text, text selection and selected destination; empty history says "No previous searches" and an unmatched history filter says no previous searches match it.
 - [ ] **A6** Twenty distinct searches per Mac or host survive restarting, without remembering blanks, history filters or an unchanged recalled query merely dismissed.
-- [ ] **A7** Arrows navigate only the active list, and arriving matches do not displace the destination the user selected.
+- [x] **A7** Arrows navigate only the active list, and arriving matches do not displace the destination the user selected.
 - [ ] **A8** Cmd-C copies the selected destination's full, unquoted path without changing the query or closing the panel; selected search text copies normally.
 - [ ] **A9** Tab never completes a path, while ordinary text editing and keyboard focus remain usable.
 - [ ] **A10** Return and Cmd-Return perform their stated file, folder and reveal actions for local and remote destinations.
-- [ ] **A11** Existing local and remote search scopes, discovery, path behavior and limits remain unchanged.
+- [x] **A11** Existing local and remote search scopes, discovery, path behavior and limits remain unchanged.
 - [ ] **A12** The panel follows the prototype in light and dark appearance, including legible path underlines, list headings and keyboard hints.
 
 ### Out of scope
@@ -112,10 +112,10 @@ Keep existing local Return behavior. Fix remote Cmd-Return to reveal a folder in
 
 ### Implementation Plan
 
-- [ ] **C1** Replace the out-of-scope shared matcher with app-local `QuickNavPathHighlight`, used only for displayed-path ranges and history folding.
+- [x] **C1** Replace the out-of-scope shared matcher with app-local `QuickNavPathHighlight`, used only for displayed-path ranges and history folding.
 - [x] **C2** Keep the panel's per-context query-history store and isolated persistence coverage for Ctrl-R.
-- [ ] **C3** Keep history transitions and location-based selection in `QuickNavSessionState`, removing result matching/ranking so existing source results pass through unchanged.
-- [ ] **C4** Remove the out-of-scope discovery work and retain existing local traversal, Spotlight, POSIX find, Windows find, connection scope and path behavior.
+- [x] **C3** Keep history transitions and location-based selection in `QuickNavSessionState`, removing result matching/ranking so existing source results pass through unchanged.
+- [x] **C4** Remove the out-of-scope discovery work and retain existing local traversal, Spotlight, POSIX find, Windows find, connection scope and path behavior.
 - [ ] **C5** Wire Ctrl-R, plain-path Cmd-C and text-selection restoration through the native controller; remove Tab completion and preserve ordinary editing/composition.
 - [ ] **C6** Translate the reviewed panel, rows, path-only underlines, headings, status and footer into native views; remove the scope header and frequency star and make remote Cmd-Return reveal the returned item in its existing parent.
 - [ ] **C7** Update the affected UI helpers, focused interface tests and Quick Open guide; regenerate the HTML guide.
@@ -130,16 +130,16 @@ Pure checks inject query histories, candidate rows and Copy actions without real
 
 ### Pure checks and unchanged search sources
 
-- [ ] **T1** (C1) `QuickNavHighlightTests/testPathUnderlineRangesPreserveOriginalCharacters` covers literal/repeated tokens, parent paths, accents, composed characters, emoji, ordered filename characters and punctuation without discovering or ranking results.
+- [x] **T1** (C1) `QuickNavHighlightTests/testPathUnderlineRangesPreserveOriginalCharacters` covers literal/repeated tokens, parent paths, accents, composed characters, emoji, ordered filename characters and punctuation without discovering or ranking results.
 - [x] **T2** (C2) `QuickNavHistoryTests/testHistoryKeepsTwentyDeduplicatedQueriesPerContext` covers trimming, deduplication, context separation, limits, rename/removal, persistence and preserving unreadable storage.
-- [ ] **T3** (C2, C3) `QuickNavHistoryTests/testHistoryRecordsOnlyUsedOrDismissedEditedSearches` excludes blanks/filters, leaves unchanged recalled dismissal out of recency changes and records acceptance once.
-- [ ] **T4** (C3) `QuickNavHistoryTests/testReturnUsesHistoryQueryWithoutOpeningAResult` covers filtering, boundaries, empty/unmatched history and recall without navigation.
-- [ ] **T5** (C3) `QuickNavHistoryTests/testEscapeRestoresDraftAndSelectedResult` covers the draft, UTF-16 selection, row order, selected identity and stale discovery.
-- [ ] **T6** (C3) `QuickNavSearchStateTests/testStreamedBatchesPreserveOrderAndSelectedLocation` proves source order passes through, duplicate updates do not move selection, arrivals append after navigation, and stale queries or vanished selections do not activate another row.
-- [ ] **T7** (C4) Compare local traversal and Spotlight sources with the reviewed baseline and confirm no discovery changes remain.
-- [ ] **T8** (C4) Compare POSIX find sources with the reviewed baseline and confirm no helper changes remain.
-- [ ] **T9** (C4) Compare Windows find sources with the reviewed baseline and confirm no script changes remain.
-- [ ] **T10** (C4) Compare the connection registry and existing scope-building code with the reviewed baseline and confirm no new connection or path-resolution work remains.
+- [x] **T3** (C2, C3) `QuickNavHistoryTests/testHistoryRecordsOnlyUsedOrDismissedEditedSearches` excludes blanks/filters, leaves unchanged recalled dismissal out of recency changes and records acceptance once.
+- [x] **T4** (C3) `QuickNavHistoryTests/testReturnUsesHistoryQueryWithoutOpeningAResult` covers filtering, boundaries, empty/unmatched history and recall without navigation.
+- [x] **T5** (C3) `QuickNavHistoryTests/testEscapeRestoresDraftAndSelectedResult` covers the draft, UTF-16 selection, row order, selected identity and stale discovery.
+- [x] **T6** (C3) `QuickNavSearchStateTests/testStreamedBatchesPreserveOrderAndSelectedLocation` proves source order passes through, duplicate updates do not move selection, arrivals append after navigation, and stale queries or vanished selections do not activate another row.
+- [x] **T7** (C4) Compare local traversal and Spotlight sources with the reviewed baseline and confirm no discovery changes remain.
+- [x] **T8** (C4) Compare POSIX find sources with the reviewed baseline and confirm no helper changes remain.
+- [x] **T9** (C4) Compare Windows find sources with the reviewed baseline and confirm no script changes remain.
+- [x] **T10** (C4) Compare the connection registry and existing scope-building code with the reviewed baseline and confirm no new connection or path-resolution work remains.
 - [ ] **T11** (C5) `QuickNavCopyTests/testCommandCopyPreservesSelectedTextCopy` covers native editing/composition guards, history, missing results and Copy status using an injected writer.
 - [ ] **T12** (C5) `QuickNavCopyTests/testCopiedPathIsAbsoluteAndUnquoted` covers displayed home abbreviations, spaces/quotes and returned remote paths using the underlying location.
 
@@ -156,6 +156,18 @@ Pure checks inject query histories, candidate rows and Copy actions without real
 ---
 
 ## Build Log
+
+- **C3 / C4 / T7–T10 / A7 / A11** At `708c9656`, the revised state checks pass and the baseline comparison against `22c07f32` is empty for Shared, Server, local traversal, Spotlight, Windows find, the connection registry and navigation scope building. The panel does no matching or ranking.
+
+- **T6** Foundry at `708c9656`: PASS: QuickNavSearchStateTests/testStreamedBatchesPreserveOrderAndSelectedLocation, one test, zero failures, 0.005s. Existing source order, duplicate updates, appended arrivals, selected-row retention, vanished selection and stale-query rejection passed.
+
+- **T5** Foundry at `708c9656`: PASS: QuickNavHistoryTests/testEscapeRestoresDraftAndSelectedResult, one test, zero failures, 0.001s. Exact draft, UTF-16 selection, row order, selected destination and stale-callback guards passed.
+
+- **T3** Foundry at `708c9656`: PASS: QuickNavHistoryTests/testHistoryRecordsOnlyUsedOrDismissedEditedSearches, one test, zero failures, 0.001s. Edited dismissal and acceptance record once; blanks and history filters remain excluded.
+
+- **T4** Foundry at `708c9656`: PASS: QuickNavHistoryTests/testReturnUsesHistoryQueryWithoutOpeningAResult, one test, zero failures, 0.001s. History filtering, boundaries, repeated entry and recall without navigation passed.
+
+- **C1 / T1** Display-only path highlights passed on Foundry at `708c9656`, one test in 0.002s; the signed build compiled in 60.77s using unchanged cached helpers.
 
 - **Scope correction** Marco directed this work to remain a Cmd-P interface change on 12 October 2026. Matching, ranking, discovery, helper and path-resolution changes are excluded. Earlier shared-matcher work is being removed; the query-history and panel-state checks below establish the interface support already verified.
 - **C2 / T2** History persistence passed on Foundry at `d0660ea2` in 0.024s with isolated storage, two host contexts, limits, rename/removal, a round-trip and unreadable bytes preserved beside a new history.
