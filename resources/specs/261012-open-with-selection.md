@@ -75,7 +75,7 @@ All executable verification runs on Foundry. Commit on Spectre, synchronize the 
 - [x] **T5** (C2) OpenWithTests/testRemoteSelectionPreservesNativeEditorAndDownloadedDocumentRoutes checks complete native remote requests, document downloads and unsupported folders without side effects.
 - [x] **T6** (C2) SystemIntegrationTests/testRemoteEditorURLsUseSSHTargetAndPath and testContextMenuBuildsRemoteOpenWithWithoutLocalURLAssumptions check existing editor formats and Redmargin folder kinds.
 - [x] **T7** (C3) OpenWithUITests/testMultipleDocumentsUseMenuAndOtherPicker exercises the installed context menu and actual application picker.
-- [ ] **T8** (C3) OpenWithUITests/testLocalFolderUsesMenuAndOtherPicker exercises a local folder and inspects native menu and picker captures.
+- [x] **T8** (C3) OpenWithUITests/testLocalFolderUsesMenuAndOtherPicker exercises a local folder and inspects native menu and picker captures.
 - [ ] **T9** (C3) OpenWithUITests/testRemoteFolderUsesNativeEditorFolderURL exercises remote folder selection through the installed menu.
 - [ ] **T10** (C3) Build and install on Spectre after all named Foundry checks pass, using the normal build script and confirming the installed signature.
 
@@ -94,3 +94,5 @@ All executable verification runs on Foundry. Commit on Spectre, synchronize the 
 - **C2,T6,A5** Remote complete selections, Redmargin folder kinds and existing editor menu/URL formats passed three focused Foundry checks. Installed picker and error presentation are checked in C3.
 
 - **T7,A3** Installed multiple-document menu, actual Other picker and cancellation passed on Foundry at b976579e: one test, zero failures/skips/runtime warnings. Both native captures inspected; the shared default, complete selection and picker count are readable. Sentries reported zero prompts and cleanup passed.
+
+- **T8** Installed folder menu, actual picker, mixed local selection and ordinary navigation passed on Foundry at c043aff1: one test, zero failures/skips/runtime warnings. Both native folder captures inspected; Redmargin and Other are visible and the picker names FolderA. Zero-prompt sentries and cleanup passed.
