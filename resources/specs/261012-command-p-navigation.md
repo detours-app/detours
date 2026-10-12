@@ -115,7 +115,7 @@ Keep existing local Return behavior. Fix remote Cmd-Return to reveal a folder in
 
 ### Implementation Plan
 
-- [ ] **C1** Add `Shared/QuickNavMatcher.swift` with the decided tiers, folded comparisons and original-character path ranges, exported through the existing shared module.
+- [x] **C1** Add `Shared/QuickNavMatcher.swift` with the decided tiers, folded comparisons and original-character path ranges, exported through the existing shared module.
 - [ ] **C2** Add `src/Navigation/QuickNavHistoryStore.swift` with per-context persistence, deduplication, twenty-query limits, removed-host pruning and setting aside an unreadable file.
 - [ ] **C3** Add `src/Navigation/QuickNavSessionState.swift` and wire `QuickNavView` to history transitions, query generations and location-based selection.
 - [ ] **C4** Wire the matcher and path-entry rules into frecency candidates, `QuickNavView+LocalMatches.swift`, `SpotlightSearch.swift`, `Server/FindOperations.swift`, `WindowsFindScripts.swift` and existing-connection home-path lookup, preserving source boundaries and limits.
@@ -133,7 +133,7 @@ Pure checks inject query histories, candidate rows and Copy actions without real
 
 ### Pure and focused provider tests
 
-- [ ] **T1** (C1) `QuickNavMatchingTests/testMatchTiersAndPathUnderlineRanges` covers every tier, parent-folder matches, repeated tokens, accents, composed characters, shortened names and literal punctuation; titles remain plain.
+- [x] **T1** (C1) `QuickNavMatchingTests/testMatchTiersAndPathUnderlineRanges` covers every tier, parent-folder matches, repeated tokens, accents, composed characters, shortened names and literal punctuation; titles remain plain.
 - [ ] **T2** (C2) `QuickNavHistoryTests/testHistoryKeepsTwentyDeduplicatedQueriesPerContext` covers trimming, folded deduplication, ordering, limits, separate Mac/two-host histories, host rename/removal, isolated persistence round-trip and an unreadable file set aside with a new history saved beside it.
 - [ ] **T3** (C2, C3) `QuickNavHistoryTests/testHistoryRecordsOnlyUsedOrDismissedEditedSearches` excludes blanks and filters, keeps unchanged recalled dismissal out of recency changes and records accepted destinations once.
 - [ ] **T4** (C3) `QuickNavHistoryTests/testReturnUsesHistoryQueryWithoutOpeningAResult` covers filtering, arrows, empty/no-match history and Return returning to file matches without navigation.
@@ -159,3 +159,6 @@ Pure checks inject query histories, candidate rows and Copy actions without real
 ---
 
 ## Build Log
+
+- **C1** Added the Foundation-only shared matcher with five tiers, folded token comparisons and UTF-16 path ranges mapped to original graphemes. Foundry signed release build passed at `2aa1fca1`; Linux and universal Mac helpers rebuilt. Filename styling remains the C6 view task.
+- **T1** The named matcher test passed on Foundry in 0.003s and in the Linux helper's 22-test process check. The helper's 127 archive and operation checks also passed; no build warnings or errors were reported.

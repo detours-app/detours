@@ -2,6 +2,9 @@
 
 | Check | Commit | Result |
 | --- | --- | --- |
+| Command-P T1 and signed Foundry build, 2026-10-12 | `2aa1fca1` | PASS: QuickNavMatchingTests/testMatchTiersAndPathUnderlineRanges, one test, zero failures, 0.003s. Signed release build compiled in 63.08s, icon and bundle checks passed, and codesigning succeeded. No warning or error diagnostics. |
+| Command-P C1 Linux archive and operation checks, 2026-10-12 | `2aa1fca1` | PASS: 127 selected tests, zero failures, 19.904s. Run by the mandatory helper rebuild on devtest from Foundry. Linux and universal Mac helpers rebuilt successfully; signed app compilation remains in progress. |
+| Command-P C1 Linux process checks, 2026-10-12 | `2aa1fca1` | PASS: 22 selected tests, zero failures, 27.993s. Includes QuickNavMatchingTests/testMatchTiersAndPathUnderlineRanges (0.003s) with all matching tiers, Unicode path ranges and literal punctuation. Run by the mandatory helper rebuild on devtest from Foundry. Signed app build remains in progress. |
 | Spectre final delivery after Foundry verification | `1359d86d` | PASS. Normal build completed, signed and installed the app, and relaunched Detours. Both remote helpers rebuilt successfully. Build log contains no warning or error lines. No runtime tests or fixtures ran on Spectre. |
 | devtest Linux helper archive and operation checks during delivery | `1359d86d` | PASS: 127 selected tests, zero failures, 20.457 seconds. Run automatically by the normal delivery build while refreshing the helper cache. |
 | devtest Linux helper process checks during delivery | `1359d86d` | PASS: 21 selected tests, zero failures, 27.947 seconds. Run automatically by the normal delivery build while refreshing the helper cache. |
