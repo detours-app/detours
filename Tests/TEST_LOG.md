@@ -2,6 +2,7 @@
 
 | Check | Commit | Result |
 | --- | --- | --- |
+| Command-P UI-only T19, 2026-10-12 | `2d9ee854` | PASS: normal Spectre build compiled in 80.11s, reused unchanged helpers, created and signed the bundle, installed to Applications and relaunched Detours. Installed signature verification passed. Delivery followed all named Foundry checks and four native capture inspections. No Spectre runtime tests or fixtures ran. |
 | Command-P UI-only T18, 2026-10-12 | `d61fc300` | PASS: RemoteQuickOpenUITests/testLocalPanelIsReadyWithoutScopeHeader, one installed test, zero failures/skips/runtime warnings. The shared helper waits for the search field, typing works without clicking it, and the panel stays header-free. Zero-prompt sentries and cleanup passed. Evidence: command-p-ready-ui-261012. |
 | Command-P UI-only T17, 2026-10-12 | `d61fc300` | PASS: QuickNavCmdEnterUITests/testEnterVsCmdEnter, one installed test, zero failures/skips/runtime warnings. Local Enter versus reveal passed; actual remote Cmd-Return stayed in the parent with FolderB selected, and Return entered FolderB. Zero-prompt sentries and cleanup passed. Evidence: command-p-folder-ui-261012. |
 | Command-P UI-only T16, 2026-10-12 | `d61fc300` | PASS: QuickNavCmdEnterUITests/testCmdEnterSelectsSearchedItem, one installed test, zero failures/skips/runtime warnings, 10.852s result interval. Cmd-Return reveals the searched local file in its parent and selects that exact item. Zero-prompt sentries and cleanup passed. Evidence: command-p-reveal-ui-261012. |
