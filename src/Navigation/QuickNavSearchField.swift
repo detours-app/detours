@@ -29,6 +29,7 @@ struct QuickNavSearchField: NSViewRepresentable {
         if field.stringValue != session.query { field.stringValue = session.query }
         if let selection = session.fieldSelectionToRestore, let editor = field.currentEditor() as? NSTextView {
             editor.setSelectedRange(selection)
+            Self.recordEditorState(editor, phase: "restored")
             DispatchQueue.main.async {
                 if session.fieldSelectionToRestore == selection { session.fieldSelectionToRestore = nil }
             }
@@ -40,6 +41,22 @@ struct QuickNavSearchField: NSViewRepresentable {
     }
 
     func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
+
+    static func recordEditorState(_ editor: NSTextView, phase: String) {
+        guard UITestEnvironment.isEnabled else { return }
+        guard let directory = UITestEnvironment.controlDirectory else {
+            preconditionFailure("Quick Open keyboard checks require their control directory")
+        }
+        let range = editor.selectedRange()
+        do {
+            let data = try JSONSerialization.data(withJSONObject: [
+                "phase": phase, "query": editor.string, "location": range.location, "length": range.length
+            ], options: [.sortedKeys])
+            try data.write(to: directory.appendingPathComponent(".detours-quick-nav-editor.json"), options: .atomic)
+        } catch {
+            preconditionFailure("Could not record Quick Open field state: \(error)")
+        }
+    }
 
     @MainActor
     final class Coordinator: NSObject, NSTextFieldDelegate {
