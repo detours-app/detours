@@ -2,7 +2,7 @@
 
 ## Meta
 
-- Status: Draft
+- Status: Reviewed
 - Branch: feature/command-p-navigation
 - Prototype: [Command-P](261012-command-p-navigation.proto.html)
 
@@ -35,16 +35,16 @@ Use the reviewed panel design with clearer matches and Ctrl-R search history. Re
 - Cmd-C copies the selected file result's full path while keeping the panel and query unchanged. Local home paths are copied as absolute paths, without a tilde, a home variable, quotation marks or a host label. Remote paths retain their host's path format. Selected search text copies normally; history leaves normal Copy behavior alone.
 - Tab moves focus normally and never fills the search field with a path. Modified editing keys and text composition keep their ordinary behavior.
 - Entering a path shows that destination or matching immediate children. A trailing separator lists that folder's children. Home and relative paths refer to the current Mac or host, never a different machine.
-- With no visited folders, the panel invites typing a name or path. Empty history says "No previous searches"; an unmatched history filter says no previous searches match. File searches show "No matches" or "Path not found" as appropriate. A disconnected host retains its existing explicit reconnect action.
+- With no visited folders, the panel invites typing a name or path. Empty history says "No previous searches"; an unmatched history filter says no previous searches match. An entered path that does not exist shows "Path not found"; any other search without results shows "No matches". A disconnected host retains its existing explicit reconnect action.
 - The footer advertises the available keyboard actions. History uses "Esc cancel" and "Return Use search". There is no history button, Tab-completion hint or "Search unavailable" screen.
 
 ### Acceptance Criteria
 
 - [ ] **A1** Command-P opens directly into visited folders, with the search field ready for typing and no scope header or filters.
-- [ ] **A2** Exact, partial, path and shortened-name matches appear in the agreed order, and underlines identify their matching characters only in the path.
+- [ ] **A2** Exact, partial, path and shortened-name matches appear in the order described in Behaviors, and underlines identify their matching characters only in the path.
 - [ ] **A3** Identically named destinations remain distinguishable by their paths and remote host names.
 - [ ] **A4** Ctrl-R finds and reuses previous searches for the current Mac or host; the first Return shows file matches and keeps the panel open.
-- [ ] **A5** Escape from history restores the original text, text selection and selected destination; empty history and unmatched history filters have useful feedback.
+- [ ] **A5** Escape from history restores the original text, text selection and selected destination; empty history says "No previous searches" and an unmatched history filter says no previous searches match it.
 - [ ] **A6** Twenty distinct searches per Mac or host survive restarting, without remembering blanks, history filters or an unchanged recalled query merely dismissed.
 - [ ] **A7** Arrows navigate only the active list, and arriving matches do not displace the destination the user selected.
 - [ ] **A8** Cmd-C copies the selected destination's full, unquoted path without changing the query or closing the panel; selected search text copies normally.
@@ -76,11 +76,11 @@ Keep the current search sources and their boundaries: local frecency, current-fo
 
 Discovery must supply candidates for these rules, rather than applying them only after an older substring search has excluded candidates. Update `QuickNavView.localMatches`, `SpotlightSearch.search`, `FindOperations.find` and `WindowsFindScripts.find` accordingly. Keep POSIX traversal in the OS find process and apply the shared matcher before counting matches toward its result cap. Windows applies the equivalent folded token and ordered-character rules before its cap. Spotlight predicates cover filename and full-path tokens plus shortened-name candidates; literal query punctuation never becomes wildcard or command syntax. Apply final matching before the existing Spotlight candidate limit. Preserve cancellation, pruning and time limits.
 
-Recognize absolute POSIX paths, local or remote home paths, relative paths beginning with dot separators, Windows drive paths and Windows share paths. Resolve relative paths against the tab location captured when the panel opens. Resolve home paths from `FileManager.homeDirectoryForCurrentUser` locally and the existing connection's recorded home path remotely. Expose a read-only lookup of already connected `RemoteConnectionResources.homePath` and carry it into `QuickNavScope`; opening the panel must not establish a connection. Use `FileProvider.stat` and `list` for remote path entry and filesystem metadata/listing locally. Without a trailing separator, an exact destination appears as one result; otherwise list immediate children whose names begin with the final typed component, alphabetically. Normalize Windows separators through `WindowsPath`. Do not expand arbitrary environment variables or execute query text.
+Recognize absolute POSIX paths, local or remote home paths, relative paths beginning with dot separators, Windows drive paths and Windows share paths. Resolve relative paths against the tab location captured when the panel opens. Resolve home paths from `FileManager.homeDirectoryForCurrentUser` locally and the existing connection's recorded home path remotely. `RemoteConnectionRegistry` is an actor, so add an async read-only lookup that returns `RemoteConnectionResources.homePath` only for an already registered connection, never calling `resources(for:create:)`; await it while building the scope in `MainSplitViewController.quickNavScope(for:)` before presenting the panel, and carry it into `QuickNavScope.remote`. Opening the panel must not establish a connection. Use `FileProvider.stat` and `list` for remote path entry and filesystem metadata/listing locally. Without a trailing separator, an exact destination appears as one result; otherwise list immediate children whose names begin with the final typed component, alphabetically. Normalize Windows separators through `WindowsPath`. Do not expand arbitrary environment variables or execute query text.
 
 #### History and selection
 
-Add `src/Navigation/QuickNavHistoryStore.swift`, following the existing application-support persistence pattern. Persist a versioned local history and remote histories keyed by host UUID in `quick-nav-history.json`. Keep twenty entries per context, trim outer whitespace and deduplicate using the same case/accent folding as matching while retaining the latest original spelling. Removed hosts lose their query history; renamed hosts retain it. Storage failures use the existing logging/error conventions and never silently overwrite unreadable history. Tests inject isolated storage.
+Add `src/Navigation/QuickNavHistoryStore.swift`, following the existing application-support persistence pattern. Persist a versioned local history and remote histories keyed by host UUID in `quick-nav-history.json`. Keep twenty entries per context, trim outer whitespace and deduplicate using the same case/accent folding as matching while retaining the latest original spelling. Removed hosts lose their query history; renamed hosts retain it. Prune removed hosts the way `FrecencyStore.pruneUnknownRemoteHosts(knownHostIDs:)` is pruned when the panel opens. Storage failures log through the store's own `Logger`, as `FrecencyStore` does. An unreadable history file is never overwritten: rename it aside with a timestamp suffix, log an error naming both paths, and start a new empty history that records and saves normally. Tests inject isolated storage.
 
 Add `src/Navigation/QuickNavSessionState.swift` for query mode, visible rows, selected identity, whether the user has navigated, history filter and the saved file-search state. File selections use `Location`; history selections use stable query identity. A new query selects its first ranked match and may rerank until the user navigates. After navigation, retain existing row order and append genuinely new rows, updating duplicates in place. A vanished selected location clears selection instead of activating a different row. Keep the display cap without dropping the currently selected visible row to make room for arrivals.
 
@@ -92,7 +92,7 @@ Route Ctrl-R and Cmd-C through `QuickNavController` only while its panel owns th
 
 Translate the prototype's 600-point panel, 12-point corner radius, 16-point search padding, 20-point query text, 354-point fixed list area, 58-point file rows and 44-point history rows. File rows have a plain 15-point name, a 12-point path with 18-point line height, the usual file/folder icon and a Return mark on the selected row. Remove the frequency star. Use the existing theme roles and accent, including selected-row text colors. Keep the fixed area across file, history and empty states. Use headings "Frequently visited", "Matches", "Path matches" and "Search history"; history's placeholder is "Search previous queries...". Keep the clear-field control conditional on nonempty text.
 
-The file footer reads arrows navigate, Cmd-C copy path, Ctrl-R search history, Cmd-Return reveal and Esc close, with the selected row's Return action at the right: "Enter folder", "Open file" locally or "Show in pane" remotely. The history footer reads arrows navigate, Esc cancel and Return Use search. The status line gives the visited-folder, file-match or history-match count; ongoing searches can say "matches so far". Successful Copy says "Path copied" until the next search or selection update. Remove the scope-header view and the generic `remoteSearchFailed` presentation; preserve genuine provider diagnostics through the app's existing error handling and never substitute a local search for a remote one.
+The file footer reads arrows navigate, Cmd-C copy path, Ctrl-R search history, Cmd-Return reveal and Esc close, with the selected row's Return action at the right: "Enter folder", "Open file" locally or "Show in pane" remotely. The history footer reads arrows navigate, Esc cancel and Return Use search. The status line reads "N frequently visited folders", "N matches", or "N previous searches" in history; while discovery is still running it reads "N matches so far · Searching…". Successful Copy says "Path copied" and a failed pasteboard write says "Could not copy path", either until the next search or selection update. Remove the scope-header view and the generic `remoteSearchFailed` presentation; preserve genuine provider diagnostics through the app's existing error handling and never substitute a local search for a remote one.
 
 Keep existing local Return behavior. Fix remote Cmd-Return to reveal a folder in its parent rather than entering it, using the existing parent-and-selection path in `MainSplitViewController.revealRemoteLocationInActivePane`. Remote parent handling must use `WindowsPath` for drive/share locations instead of POSIX-only component handling. Preserve the existing explicit reconnect action and no automatic reconnect on opening.
 
@@ -116,12 +116,12 @@ Keep existing local Return behavior. Fix remote Cmd-Return to reveal a folder in
 ### Implementation Plan
 
 - [ ] **C1** Add `Shared/QuickNavMatcher.swift` with the decided tiers, folded comparisons and original-character path ranges, exported through the existing shared module.
-- [ ] **C2** Add `src/Navigation/QuickNavHistoryStore.swift` with per-context persistence, deduplication, twenty-query limits and removed-host pruning.
+- [ ] **C2** Add `src/Navigation/QuickNavHistoryStore.swift` with per-context persistence, deduplication, twenty-query limits, removed-host pruning and setting aside an unreadable file.
 - [ ] **C3** Add `src/Navigation/QuickNavSessionState.swift` and wire `QuickNavView` to history transitions, query generations and location-based selection.
 - [ ] **C4** Wire the matcher and path-entry rules into frecency candidates, `QuickNavView+LocalMatches.swift`, `SpotlightSearch.swift`, `Server/FindOperations.swift`, `WindowsFindScripts.swift` and existing-connection home-path lookup, preserving source boundaries and limits.
 - [ ] **C5** Translate the companion's keyboard contract into `QuickNavController.swift` and `QuickNavView.swift`, including plain absolute-path Copy, field-selection restoration and removal of Tab completion.
 - [ ] **C6** Translate the companion's panel and rows into native views, remove the scope header and frequency star, add path-only underlines and the agreed headings, status line and footer, and correct remote-folder Cmd-Return in `MainSplitViewController+Navigation.swift`.
-- [ ] **C7** Update Quick Open UI helpers and capture expectations in `Tests/UITests/DetoursUITests/DetoursUITests`, plus the Quick Open section of the maintained user guide, to match the new field, header absence and shortcuts.
+- [ ] **C7** Update Quick Open UI helpers and capture expectations in `Tests/UITests/DetoursUITests/DetoursUITests`, plus the Quick Open section of `resources/docs/USER_GUIDE.md` (regenerating `USER_GUIDE.html` with `node resources/scripts/render-user-guide.mjs`), to match the new field, header absence and shortcuts.
 
 ---
 
@@ -134,7 +134,7 @@ Pure checks inject query histories, candidate rows and Copy actions without real
 ### Pure and focused provider tests
 
 - [ ] **T1** (C1) `QuickNavMatchingTests/testMatchTiersAndPathUnderlineRanges` covers every tier, parent-folder matches, repeated tokens, accents, composed characters, shortened names and literal punctuation; titles remain plain.
-- [ ] **T2** (C2) `QuickNavHistoryTests/testHistoryKeepsTwentyDeduplicatedQueriesPerContext` covers trimming, folded deduplication, ordering, limits, separate Mac/two-host histories, host rename/removal and isolated persistence round-trip.
+- [ ] **T2** (C2) `QuickNavHistoryTests/testHistoryKeepsTwentyDeduplicatedQueriesPerContext` covers trimming, folded deduplication, ordering, limits, separate Mac/two-host histories, host rename/removal, isolated persistence round-trip and an unreadable file set aside with a new history saved beside it.
 - [ ] **T3** (C2, C3) `QuickNavHistoryTests/testHistoryRecordsOnlyUsedOrDismissedEditedSearches` excludes blanks and filters, keeps unchanged recalled dismissal out of recency changes and records accepted destinations once.
 - [ ] **T4** (C3) `QuickNavHistoryTests/testReturnUsesHistoryQueryWithoutOpeningAResult` covers filtering, arrows, empty/no-match history and Return returning to file matches without navigation.
 - [ ] **T5** (C3) `QuickNavHistoryTests/testEscapeRestoresDraftAndSelectedResult` covers input, UTF-16 text selection, selected identity, row order and late discovery events during history.
@@ -143,7 +143,7 @@ Pure checks inject query histories, candidate rows and Copy actions without real
 - [ ] **T8** (C4) `FindOperationsTests/testFindSuppliesPathAndShortenedNameCandidates` covers POSIX discovery using isolated paths, real find traversal, folded names, punctuation and match-before-cap behavior.
 - [ ] **T9** (C4) `WindowsRemoteLiveTests/testFindSuppliesPathAndShortenedNameCandidates` covers the real Windows script's equivalent matching under the captured root, including limits and concurrent listings.
 - [ ] **T10** (C4) `QuickNavPathTests/testPathsResolveAndListOnTheirOwnMachine` covers local/remote home, relative paths, exact files/folders, child-prefix lists, missing paths and Windows drive/share separators.
-- [ ] **T11** (C5) `QuickNavCopyTests/testCommandCopyPreservesSelectedTextCopy` covers collapsed/selected text, history, missing result, extra modifiers and text composition without writing the real clipboard.
+- [ ] **T11** (C5) `QuickNavCopyTests/testCommandCopyPreservesSelectedTextCopy` covers collapsed/selected text, history, missing result, extra modifiers, text composition and the "Path copied"/"Could not copy path" status without writing the real clipboard.
 - [ ] **T12** (C5) `QuickNavCopyTests/testCopiedPathIsAbsoluteAndUnquoted` covers home-abbreviated display text, filenames with spaces/quotes, remote POSIX paths and Windows drive/share paths using the underlying location.
 
 ### Installed-app tests and visual inspection
@@ -153,7 +153,7 @@ Pure checks inject query histories, candidate rows and Copy actions without real
 - [ ] **T15** (C1, C4, C5, C6, C7) `QuickNavUITests/testPanelHasPathUnderlinesWithoutScopeHeaderOrTabCompletion` proves header absence, Tab leaving the query unchanged and the footer; inspect selected/unselected and local/remote captures in light and dark against the companion.
 - [ ] **T16** (C6, C7) `QuickNavCmdEnterUITests/testCmdEnterSelectsSearchedItem` retains local reveal behavior after the panel changes.
 - [ ] **T17** (C6, C7) `QuickNavCmdEnterUITests/testEnterVsCmdEnter` covers entering versus revealing folders, extended to POSIX and Windows remote parents.
-- [ ] **T18** (C6, C7) `RemoteQuickOpenUITests/testLocalPanelIsReadyWithoutScopeHeader` proves query readiness without a header through the updated shared helper, replacing the old header assertion.
+- [ ] **T18** (C6, C7) `RemoteQuickOpenUITests/testLocalPanelIsReadyWithoutScopeHeader` proves query readiness without a header through the updated shared helper, replacing `testLocalTabScopeHeader` and its `scopeText` helper.
 - [ ] **T19** (C1, C2, C3, C4, C5, C6, C7) Obtain Marco's full-suite approval after the named checks pass, run the approved final Foundry confirmation, and complete the signed Spectre install after Foundry evidence is green.
 
 ---
