@@ -23,9 +23,10 @@ struct QuickNavSearchField: NSViewRepresentable {
 
     func updateNSView(_ field: NSTextField, context: Context) {
         context.coordinator.parent = self
-        field.font = font
-        field.placeholderString = placeholder
-        field.textColor = ThemeManager.shared.currentTheme.textPrimary
+        if field.font != font { field.font = font }
+        if field.placeholderString != placeholder { field.placeholderString = placeholder }
+        let color = ThemeManager.shared.currentTheme.textPrimary
+        if field.textColor != color { field.textColor = color }
         if field.stringValue != session.query { field.stringValue = session.query }
         if let selection = session.fieldSelectionToRestore, let editor = field.currentEditor() as? NSTextView {
             editor.setSelectedRange(selection)
