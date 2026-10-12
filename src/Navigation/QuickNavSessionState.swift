@@ -42,6 +42,7 @@ final class QuickNavSessionState {
     }
 
     var selectedResult: QuickNavResult? { rows.first { $0.location == selectedLocation } }
+    var restoredSearchRows: [QuickNavResult] { preserveRestoredSelection ? rows : [] }
     var selectedHistoryQuery: String? {
         historyRows.first { QuickNavPathHighlight.folded($0) == selectedHistoryIdentity }
     }

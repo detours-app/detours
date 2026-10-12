@@ -17,7 +17,7 @@ struct QuickNavView: View {
     @State var scopedSearchInFlight = false
     @State var spotlightInFlight = false
     @State var lastUITestQuickNavCommandID: String?
-    @FocusState private var isTextFieldFocused: Bool
+    @State private var focusRequest = 0
 
     var scope: QuickNavScope = .local
     var searchRoots: [URL] = []
@@ -25,7 +25,6 @@ struct QuickNavView: View {
     var onSelectLocation: ((Location, Bool) -> Void)?
     let onReveal: (_ folder: URL, _ itemToSelect: URL) -> Void
     let onDismiss: () -> Void
-    var onRestoreFieldSelection: () -> Void = {}
 
     static let panelWidth: CGFloat = 600
     static let cornerRadius: CGFloat = 12
@@ -70,9 +69,6 @@ struct QuickNavView: View {
         }
         .frame(width: Self.panelWidth)
         .background(Color(theme.floatingPanel))
-        .onAppear {
-            DispatchQueue.main.async { isTextFieldFocused = true }
-        }
         .task {
             loadInitialResults()
             if UITestEnvironment.isEnabled {
@@ -97,23 +93,18 @@ struct QuickNavView: View {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 21, weight: .regular))
                 .foregroundStyle(Color(theme.textSecondary))
-            TextField(session.mode == .history ? "Search previous queries..." : "Search files and folders...",
-                text: Binding(get: { session.query }, set: { session.editQuery($0) }))
-                .textFieldStyle(.plain)
-                .font(Font(theme.uiFont(size: 20)))
-                .focused($isTextFieldFocused)
-                .accessibilityIdentifier("quickNavSearchField")
-                .onSubmit {
+            QuickNavSearchField(session: session,
+                placeholder: session.mode == .history ? "Search previous queries..." : "Search files and folders...",
+                font: theme.uiFont(size: 20), focusRequest: focusRequest,
+                onSubmit: {
                     if isDisconnectedRemote && session.mode == .files { reconnect() } else { selectCurrent() }
-                }
-                .onChange(of: session.generation) { _, _ in
-                    performSearch(session.query)
-                    onRestoreFieldSelection()
-                }
+                })
+                .frame(maxWidth: .infinity)
+                .onChange(of: session.generation) { _, _ in performSearch(session.query) }
             if !query.isEmpty {
                 Button {
                     session.editQuery("")
-                    isTextFieldFocused = true
+                    focusRequest += 1
                 } label: {
                     Image(systemName: "xmark")
                         .font(.system(size: 13))
@@ -188,7 +179,7 @@ struct QuickNavView: View {
                                 .onTapGesture {
                                     session.selectHistory(previousQuery)
                                     session.useSelectedHistoryQuery()
-                                    isTextFieldFocused = true
+                                    focusRequest += 1
                                 }
                             }
                         }

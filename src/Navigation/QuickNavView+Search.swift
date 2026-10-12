@@ -31,7 +31,7 @@ extension QuickNavView {
             remoteSearchInFlight = false
             return
         }
-        resumedRows = session.fieldSelectionToRestore == nil ? [] : session.rows
+        resumedRows = session.restoredSearchRows
         let generation = session.generation
         if isRemoteScope {
             performRemoteSearch(newQuery)
