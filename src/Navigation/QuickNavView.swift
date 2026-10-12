@@ -26,6 +26,7 @@ struct QuickNavView: View {
     var onSelectLocation: ((Location, Bool) -> Void)?
     let onReveal: (_ folder: URL, _ itemToSelect: URL) -> Void
     let onDismiss: () -> Void
+    var onRestoreFieldSelection: () -> Void = {}
 
     static let panelWidth: CGFloat = 600
     static let cornerRadius: CGFloat = 12
@@ -55,6 +56,7 @@ struct QuickNavView: View {
                 }
                 .onChange(of: session.generation) { _, _ in
                     performSearch(session.query)
+                    onRestoreFieldSelection()
                 }
 
             Divider()
@@ -111,7 +113,7 @@ struct QuickNavView: View {
                 Text("↑↓ navigate")
                 Text("↵ open")
                 Text("⌘↵ reveal")
-                Text("⇥ autocomplete")
+                Text("⌃R search history")
             }
             .font(Font(ThemeManager.shared.currentTheme.font(size: 12)))
             .foregroundColor(Color(ThemeManager.shared.currentTheme.textSecondary))
@@ -136,34 +138,6 @@ struct QuickNavView: View {
                     isTextFieldFocused = true
                 }
             }
-        }
-        .onKeyPress(.upArrow) {
-            moveSelection(by: -1)
-            return .handled
-        }
-        .onKeyPress(.downArrow) {
-            moveSelection(by: 1)
-            return .handled
-        }
-        .onKeyPress(.escape) {
-            if session.mode == .history {
-                session.cancelHistory()
-            } else {
-                onDismiss()
-            }
-            return .handled
-        }
-        .onKeyPress(.tab) {
-            autocomplete()
-            return .handled
-        }
-        .onKeyPress(.return) {
-            if NSEvent.modifierFlags.contains(.command) {
-                revealCurrent()
-                return .handled
-            }
-            // Plain Return is handled by onSubmit
-            return .ignored
         }
         .onDisappear {
             session.recordDismissal()
@@ -315,10 +289,6 @@ struct QuickNavView: View {
 
     // MARK: - Actions
 
-    private func moveSelection(by delta: Int) {
-        session.moveSelection(by: delta)
-    }
-
     func selectCurrent() {
         if session.mode == .history {
             session.useSelectedHistoryQuery()
@@ -348,10 +318,6 @@ struct QuickNavView: View {
         }
     }
 
-    private func autocomplete() {
-        guard let selected = session.selectedResult else { return }
-        session.editQuery(selected.subtitle)
-    }
 }
 
 // MARK: - Result Row

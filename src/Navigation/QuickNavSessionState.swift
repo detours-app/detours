@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import Observation
 
 @MainActor
@@ -107,6 +107,19 @@ final class QuickNavSessionState {
     func selectHistory(_ query: String) {
         guard mode == .history, historyRows.contains(query) else { return }
         selectedHistoryIdentity = QuickNavPathHighlight.folded(query)
+    }
+
+    func copySelectedPath(
+        modifiers: NSEvent.ModifierFlags,
+        fieldSelection: NSRange,
+        isComposing: Bool,
+        write: (String) -> Bool
+    ) -> Bool {
+        guard modifiers.intersection(.deviceIndependentFlagsMask).subtracting(.capsLock) == .command,
+              mode == .files, fieldSelection.length == 0, !isComposing,
+              let result = selectedResult else { return false }
+        statusMessage = write(result.location.path) ? "Path copied" : "Could not copy path"
+        return true
     }
 
     func moveSelection(by delta: Int) {
