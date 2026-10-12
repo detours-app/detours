@@ -103,7 +103,8 @@ final class OpenWithUITests: BaseUITest {
         XCTAssertTrue(errorShown, "Remote folder error; applications=\(openingRecords.map(\.application));"
             + " text=\(app.windows.staticTexts.allElementsBoundByIndex.map { $0.value as? String ?? $0.label })")
         capture("remote-folder-unsupported-application")
-        app.windows.buttons["OK"].firstMatch.click()
+        pressKey(.return)
+        XCTAssertTrue(error.doesNotExistOrWait(timeout: 3))
         XCTAssertEqual(try records().count, 1)
         XCTAssertEqual(try requestRemotePaneState().displayedLocation, before)
         relaunchWithoutOpeningRecorder()
