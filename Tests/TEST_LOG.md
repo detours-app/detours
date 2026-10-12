@@ -2,6 +2,7 @@
 
 | Check | Commit | Result |
 | --- | --- | --- |
+| Command-P UI-only C6 build, 2026-10-12 | `43ec0895` | PASS: signed Foundry app compiled in 74.76s; QuickNavCopyTests/testCommandCopyPreservesSelectedTextCopy passed, one test, zero failures, 0.001s. The old row-icon initializer was corrected and test compilation is green. Guide generation and desktop/narrow browser inspection passed. |
 | Command-P layout focused-check compilation, 2026-10-12 | `1450693b` | FAIL before test execution: FileListCellTests still constructed the old result-row initializer and read its newly private icon. Signed app build passed in 64.78s. Update this icon assertion for the new row signature, retain test access to the icon and rerun QuickNavCopyTests/testCommandCopyPreservesSelectedTextCopy. |
 | Command-P UI-only T12, 2026-10-12 | `92f6ac50` | PASS: QuickNavCopyTests/testCopiedPathIsAbsoluteAndUnquoted, one test, zero failures, 0.001s. Displayed home abbreviation, spaces, quotation marks and returned POSIX/Windows locations copy their underlying paths unchanged. |
 | Command-P UI-only T11, 2026-10-12 | `92f6ac50` | PASS: QuickNavCopyTests/testCommandCopyPreservesSelectedTextCopy, one test, zero failures, 0.001s. Native editing guards, history, missing selection and Copy status passed. Signed release build compiled in 63.40s. |

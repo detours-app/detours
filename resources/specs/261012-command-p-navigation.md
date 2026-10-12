@@ -157,6 +157,8 @@ Pure checks inject query histories, candidate rows and Copy actions without real
 
 ## Build Log
 
+- **C6 build** Foundry at `43ec0895`: PASS: signed Foundry app compiled in 74.76s; QuickNavCopyTests/testCommandCopyPreservesSelectedTextCopy passed, one test, zero failures, 0.001s. The old row-icon initializer was corrected and test compilation is green. Guide generation and desktop/narrow browser inspection passed.
+
 - **T12** Foundry at `92f6ac50`: PASS: QuickNavCopyTests/testCopiedPathIsAbsoluteAndUnquoted, one test, zero failures, 0.001s. Displayed home abbreviation, spaces, quotation marks and returned POSIX/Windows locations copy their underlying paths unchanged.
 
 - **T11** Foundry at `92f6ac50`: PASS: QuickNavCopyTests/testCommandCopyPreservesSelectedTextCopy, one test, zero failures, 0.001s. Native editing guards, history, missing selection and Copy status passed. Signed release build compiled in 63.40s.
