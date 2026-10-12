@@ -1,4 +1,3 @@
-import DetoursProcess
 import Foundation
 import os.log
 
@@ -43,8 +42,8 @@ final class QuickNavHistoryStore {
     func record(_ query: String, in context: Context) {
         let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return }
-        let identity = QuickNavMatcher.folded(query)
-        let queries = [query] + queries(in: context).filter { QuickNavMatcher.folded($0) != identity }
+        let identity = QuickNavPathHighlight.folded(query)
+        let queries = [query] + queries(in: context).filter { QuickNavPathHighlight.folded($0) != identity }
         switch context {
         case .local: document.local = Array(queries.prefix(20))
         case .remote(let hostID): document.remote[hostID.uuidString] = Array(queries.prefix(20))
@@ -99,7 +98,7 @@ final class QuickNavHistoryStore {
         var seen = Set<String>()
         return Array(queries.compactMap { query in
             let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !trimmed.isEmpty, seen.insert(QuickNavMatcher.folded(trimmed)).inserted else { return nil }
+            guard !trimmed.isEmpty, seen.insert(QuickNavPathHighlight.folded(trimmed)).inserted else { return nil }
             return trimmed
         }.prefix(20))
     }
