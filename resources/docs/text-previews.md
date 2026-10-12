@@ -46,7 +46,7 @@ Office files are ZIP containers of XML parts, read one part at a time. Encrypted
 
 Word previews carry headings, paragraphs, bulleted and numbered lists, tables and bold, italic and underlined runs. Heading level is resolved from the style's own name or outline level rather than an English style identifier, so a document written in another language keeps its structure. Pictures, drawings and embedded objects become labelled placeholders and their contents are never read. Hyperlink text is kept and its destination dropped, so a link reads as plain text.
 
-Workbook previews show the first sheet that is not hidden. Cell text resolves from the shared string table, an inline string, a formula's cached result, a boolean shown as `TRUE` or `FALSE`, or an error's own text. A date is a number whose style says to show it as a date: built-in format identifiers 14 to 22 and 45 to 47 count as dates, custom format codes are sniffed for date and time tokens, and the serial is converted against the workbook's own date system with Excel's phantom 29 February 1900 corrected. Everything else is left exactly as stored.
+Workbook previews show the first sheet that is not hidden, or the first sheet when all are hidden. Cell text resolves from the shared string table, an inline string, a formula's cached result, a boolean shown as `TRUE` or `FALSE`, or an error's own text. A date is a number whose style says to show it as a date: built-in format identifiers 14 to 22 and 45 to 47 count as dates, custom format codes are sniffed for date and time tokens, and the serial is converted against the workbook's own date system with Excel's phantom 29 February 1900 corrected. Everything else is left exactly as stored.
 
 Password-protected files, damaged files, PowerPoint files, strict-format workbooks and the older binary Word and Excel formats keep their system Quick Look preview. So does an Office file that is too large, too slow to read, or that trips an expansion cap, because reading a container as text shows a screenful of compressed bytes.
 
@@ -66,7 +66,7 @@ The Source view always shows the original HTML. The Rendered view shows only the
 
 Remote Quick Look opens the same themed Detours preview window used for local files, then downloads the selected file into the local cache. A delayed spinner appears in that window when the transfer is not immediate. Files over 100 MB are rejected before download.
 
-After download, supported text, Markdown, HTML, and image files remain in the Detours preview window. PDFs and unsupported types fall back to the system Quick Look panel. A symbolic link previews the file it points at, under that file's name; a link to a folder closes the preview, as selecting a folder does.
+After download, supported text, Markdown, HTML, images, delimited tables, Word documents and Excel workbooks remain in the Detours preview window. PDFs and unsupported types fall back to the system Quick Look panel. A symbolic link previews the file it points at, under that file's name; a link to a folder closes the preview, as selecting a folder does.
 
 ## Presentation
 

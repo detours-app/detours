@@ -4,7 +4,7 @@
 
 Find files, inspect their contents, and work across folders and SSH hosts without leaving your file manager.
 
-This guide covers Detours 1.16.0, reviewed on 11 October 2026. Shortcuts below are the defaults; Preferences lets you change the main actions.
+This guide covers Detours 1.16.0 and the subsequent Cmd-P and Open With changes, reviewed on 12 October 2026. Shortcuts below are the defaults; Preferences lets you change the main actions.
 
 ---
 
@@ -260,7 +260,7 @@ Create and extract **ZIP, 7Z, TAR.GZ, TAR.BZ2 and TAR.XZ** directly from the fil
 - ZIP passwords longer than 80 UTF-8 bytes remain in the prompt with a validation message and do not start extraction.
 - Conflict dialog when extracting over existing items (Skip/Replace/Keep Both)
 
-Archive and Extract Here work locally and on supported remote hosts. Password-protected ZIP and 7Z work locally and through the bundled helper on supported macOS and Linux hosts. Windows remote hosts support password-protected RAR extraction, but not password-protected ZIP or 7Z. Windows can always create and extract unencrypted ZIP through its built-in PowerShell backend. Other formats depend on installed tools, except RAR extraction on the Mac and macOS/Linux helper hosts, which is built in.
+Archive and Extract Here work locally and on supported remote hosts. Password-protected ZIP and 7Z work locally and through the bundled helper on supported macOS and Linux hosts. Windows remote hosts support password-protected RAR extraction, but not password-protected ZIP or 7Z. Windows can always create and extract unencrypted ZIP through its built-in PowerShell backend. Local formats other than RAR depend on installed tools; macOS and Linux helpers use the bundled archive library. Windows formats other than ZIP depend on installed tools.
 
 ### Extracting RAR archives
 
@@ -366,18 +366,18 @@ Remote panes support normal Detours workflows:
 - New Folder and New File, with the same taken-name message as local folders
 - Rename
 - Get Info and Copy Path
-- Quick Look and Open With round trips
+- Quick Look, native remote editor opening and downloaded-document editing round trips
 - Drag files and folders within a remote host, across remote hosts, and between
   local and remote panes
 - Drag remote files out to Finder or other apps
-- Archive and Extract Here, with formats based on host tool availability
+- Archive and Extract Here, with a bundled library on macOS/Linux hosts and tool-dependent formats on Windows
 - Git status markers
 - Automatic updates after external changes, replaced folders, reconnects, and transient listing failures
 
 Current remote exceptions:
 
 - Duplicate and Duplicate Structure are local-only because those commands still operate on local URL selections.
-- Reveal in Finder and Share are local-only because Finder and macOS sharing services need local files. Use drag-out or Open With when you need a local materialized copy.
+- Reveal in Finder and Share are local-only because Finder and macOS sharing services need local files. Use drag-out or Open With's downloaded-document workflow when you need a local materialized copy.
 - Delete Immediately permanently removes remote items after the same explicit,
   non-recoverable confirmation used for local items.
 - Windows remote hosts support password-protected RAR extraction with compatible free 7-Zip installed; password-protected ZIP and 7Z remain unsupported there. Supported macOS and Linux helper hosts support password-protected ZIP, 7Z and RAR without placing passwords in process arguments.
