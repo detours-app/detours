@@ -25,6 +25,8 @@ extension QuickNavView {
         spotlightSearch.cancel()
         scopedSearchTask?.cancel()
         remoteSearchTask?.cancel()
+        scopedSearchInFlight = false
+        spotlightInFlight = false
         guard session.mode == .files else {
             remoteSearchInFlight = false
             return
@@ -60,6 +62,8 @@ extension QuickNavView {
 
         let roots = searchRoots
         let includeHidden = SettingsManager.shared.searchIncludesHidden
+        scopedSearchInFlight = true
+        spotlightInFlight = true
         scopedSearchTask = Task { @MainActor in
             let urls = await Self.localMatches(
                 for: newQuery,
@@ -69,6 +73,7 @@ extension QuickNavView {
             )
             guard !Task.isCancelled, session.generation == generation, session.mode == .files else { return }
             scopedResults = urls
+            scopedSearchInFlight = false
             updateMergedResults()
         }
 
@@ -163,7 +168,6 @@ extension QuickNavView {
     /// search. Local Spotlight / scoped walk are never used here.
     func performRemoteSearch(_ newQuery: String) {
         remoteSearchTask?.cancel()
-        remoteSearchFailed = false
         let generation = session.generation
 
         guard !isDisconnectedRemote, let host = remoteHost, let provider = remoteProvider else {
@@ -227,11 +231,9 @@ extension QuickNavView {
                 // Superseded by a newer keystroke; the new search owns the in-flight state.
             } catch {
                 guard session.generation == generation, session.mode == .files else { return }
-                // The whole-host search failed (e.g. the helper rejected it); surface it instead of
-                // silently showing "No matches", and never fall back to a local search.
                 remoteSearchInFlight = false
-                remoteSearchFailed = true
                 updateRemoteMergedResults()
+                FileOperationQueue.shared.presentError(error)
             }
         }
     }

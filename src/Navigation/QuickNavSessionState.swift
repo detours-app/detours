@@ -83,6 +83,7 @@ final class QuickNavSessionState {
 
     func updateRows(_ candidates: [QuickNavResult], generation: UInt64, limit: Int = 50) {
         guard mode == .files, generation == self.generation else { return }
+        let previousSelection = selectedLocation
         var seen = Set<Location>()
         let unique = candidates.filter { seen.insert($0.location).inserted }
         if hasNavigated || preserveRestoredSelection {
@@ -94,6 +95,7 @@ final class QuickNavSessionState {
             rows = Array(unique.prefix(limit))
             selectedLocation = rows.first?.location
         }
+        if selectedLocation != previousSelection { statusMessage = nil }
     }
 
     func select(_ location: Location) {
