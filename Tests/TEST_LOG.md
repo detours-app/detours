@@ -2,6 +2,7 @@
 
 | Check | Commit | Result |
 | --- | --- | --- |
+| Open With T7 first installed, 2026-10-12 | `70c0ec1f` | FAIL: OpenWithUITests/testMultipleDocumentsUseMenuAndOtherPicker timed out waiting for an opening record at its shared assertion. Signed build passed in 63.47s. Add count, picker and window diagnostics to identify the failing action before changing its implementation. Evidence: open-with-documents-261012. |
 | Open With T6 remote menu, 2026-10-12 | `7a021191` | PASS: SystemIntegrationTests/testContextMenuBuildsRemoteOpenWithWithoutLocalURLAssumptions, one test, zero failures, 0.118s. The remote single-document menu retains installed native editor choices and Other. |
 | Open With T6 URL formats, 2026-10-12 | `7a021191` | PASS: SystemIntegrationTests/testRemoteEditorURLsUseSSHTargetAndPath, one test, zero failures, 0.001s. Existing file URL formats remain correct and Redmargin folder requests preserve spaces, ampersands and SSH targets. |
 | Open With T5, 2026-10-12 | `7a021191` | PASS: OpenWithTests/testRemoteSelectionPreservesNativeEditorAndDownloadedDocumentRoutes, one test, zero failures, 0.077s. Complete remote editor requests preserve host/path and distinguish folders; unsupported folders fail before opening, document download requests remain complete, and mixed local/remote menus omit Open With. Signed Foundry build passed in 63.16s. |
