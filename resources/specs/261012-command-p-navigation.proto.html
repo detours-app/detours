@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Detours Command-P prototype</title>
+<style>
+:root{color-scheme:dark;--content:#1e1d1c;--panel:#252423;--fg:#eceae6;--secondary:#9a968f;--line:#2f2d2b;--accent:#40b5aa;--selected:#14827a;--selected-text:#fff;--hover:rgba(236,234,230,.06);--radius:12px;--font:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+:root.light{color-scheme:light;--content:#fff;--panel:#fbfbfa;--fg:#1c1b1a;--secondary:#6e6b66;--line:#e6e4e0;--accent:#0f766e;--selected:#0f766e;--hover:rgba(28,27,26,.06)}
+*{box-sizing:border-box}body{margin:0;background:var(--content);color:var(--fg);font:14px var(--font);min-height:100vh}button,select,input{font:inherit;color:inherit}button,select{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 10px}button{cursor:pointer}button:hover{background:var(--hover)}button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}button[aria-pressed=true]{color:var(--accent);background:var(--hover)}a{color:var(--accent);text-decoration:none}.review{max-width:1040px;margin:auto;padding:26px 24px}.review h1{font-size:20px;font-weight:600;margin:8px 0}.review p{color:var(--secondary);line-height:1.5;margin:8px 0 18px}.tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.tools label{color:var(--secondary);margin-left:8px}.stage{padding:36px 0 28px;display:grid;place-items:start center}.panel{width:600px;max-width:100%;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 22px 60px #0005;overflow:hidden}.search{display:flex;gap:12px;align-items:center;padding:16px}.search svg{width:21px;height:21px;color:var(--secondary);flex:none}.search input{width:100%;font-size:20px;border:0;background:transparent;outline:0;min-width:0}.search:focus-within{box-shadow:inset 0 -2px var(--accent)}.icon{padding:5px;border:0;display:grid;place-items:center;flex:none}.icon svg{width:18px;height:18px}.scope{display:flex;align-items:center;gap:8px;padding:9px 16px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);font-size:12px}.scope button{font-size:12px;padding:4px 7px}.scope select{margin-left:auto;font-size:12px;padding:4px}.host{color:var(--secondary);white-space:nowrap}.recall{padding:9px 16px;display:flex;align-items:center;gap:8px;font-size:12px;color:var(--accent);background:var(--hover)}.recall button{margin-left:auto;font-size:11px;padding:3px 6px}.results{height:354px;overflow:auto;padding:4px 8px}.section{color:var(--secondary);font-size:11px;font-weight:600;padding:10px 9px 6px}.row{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:7px;cursor:pointer;min-height:58px}.row[aria-selected=true]{background:var(--selected);color:var(--selected-text)}.row svg{width:21px;height:21px;flex:none;color:var(--accent)}.row[aria-selected=true] svg{color:var(--selected-text)}.row-content{min-width:0;flex:1}.name{font-size:15px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.path{font-size:12px;color:var(--secondary);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:rtl;text-align:left;unicode-bidi:plaintext}.row[aria-selected=true] .path{color:var(--selected-text);opacity:.85}.badge{display:inline-block;font-size:10px;padding:2px 5px;border:1px solid currentColor;border-radius:4px;margin-left:6px;font-weight:400}.primary-key{font-size:13px;opacity:.85}mark{background:none;color:inherit;text-decoration:underline;text-decoration-color:var(--accent);text-underline-offset:3px}.row[aria-selected=true] mark{text-decoration-color:var(--selected-text)}.message{height:100%;display:grid;align-content:center;justify-items:center;text-align:center;padding:24px;gap:12px}.message strong{font-size:16px;font-weight:500}.message p{font-size:13px;max-width:350px;margin:0;color:var(--secondary)}.notice{padding:7px 16px;font-size:12px;color:var(--secondary);border-top:1px solid var(--line)}.footer{display:flex;align-items:center;gap:14px;padding:11px 16px;border-top:1px solid var(--line);font-size:11px;color:var(--secondary);flex-wrap:wrap}.footer .action{margin-left:auto;color:var(--fg)}kbd{font:inherit;color:var(--fg)}.result-status{font-size:12px;color:var(--secondary);margin-top:20px;min-height:20px}.guide{max-width:600px;margin:auto;font-size:12px;line-height:1.6;color:var(--secondary)}.guide p{font-size:12px}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}#index{max-width:700px;margin:40px auto;padding:24px}#index h1{font-size:24px}#index a{display:block;padding:18px;border:1px solid var(--line);border-radius:10px;margin-top:24px}#index p{color:var(--secondary);line-height:1.6}[hidden]{display:none!important}@media(max-width:650px){.review{padding:18px 12px}.stage{padding-top:22px}.scope{flex-wrap:wrap}.host{width:100%}.scope select{margin-left:auto}.footer{gap:9px}.tools label{margin-left:0}.search input{font-size:18px}}@media(prefers-reduced-motion:no-preference){button{transition:background .1s}} 
+.path{line-height:1.5}
+.history-row{min-height:44px}
+</style>
+</head>
+<body>
+<div id="index" hidden>
+<h1>Detours prototypes</h1>
+<p>Interactive design studies using sample files and searches.</p>
+<a href="/proto/command-p">Command-P: search history and file navigation</a>
+</div>
+<main class="review" id="review">
+<a href="/proto">← Prototypes</a>
+<h1>Command-P</h1>
+<p>Interactive design study. Type a name or path. Press Ctrl-R to search your previous queries.</p>
+<div class="tools" aria-label="Prototype scenarios">
+<label for="context">Location</label><select id="context"><option value="mac">This Mac</option><option value="remote">devtest</option><option value="windows">buildhost</option></select>
+<label for="scenario">Scenario</label><select id="scenario"><option value="normal">Populated history</option><option value="fresh">First use</option><option value="stream">Delayed matches</option><option value="none">No matches</option><option value="disconnected">Disconnected host</option></select>
+<button id="appearance" type="button">Light appearance</button><button id="reset" type="button">Reset example</button>
+</div>
+<div class="stage">
+<section class="panel" id="panel" aria-label="Quick Open" role="dialog">
+<div class="search">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" style="stroke-width:1.7" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+<label class="sr-only" for="query">Search files and folders</label>
+<input id="query" placeholder="Search files and folders…" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-controls="results" aria-expanded="true">
+<button id="clear" class="icon" title="Clear search" aria-label="Clear search" type="button" hidden>×</button>
+</div>
+<div class="results" id="results" role="listbox" aria-label="Matching files and folders"></div>
+<div class="notice" id="notice" role="status" aria-live="polite"></div>
+<div class="footer" id="footer"></div>
+</section>
+<button id="reopen" type="button" hidden>Open Command-P</button>
+</div>
+<div class="guide"><p>All destinations and searches are sample data.</p><p>Ctrl-R opens search history. Type to narrow previous queries, use Up and Down to select one, and Return to use it and show its file matches. Escape cancels history search and restores what you were typing. In file results, arrows navigate, Cmd-C copies the selected result’s full path, Return opens the selected result, and Escape closes the panel. Selected search text copies normally.</p><p>Try “contracts” for identical names in different folders, “taskflow” for an exact folder match, “rme” for a shortened filename, or “~/Projects/taskflow/” to browse that path. In Delayed matches, choose a result, then add the late match to see that your selection stays on the same item.</p><button id="late" type="button" hidden>Add late match</button><p class="result-status" id="outcome" role="status" aria-live="polite"></p></div>
+</main>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const folderIcon = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2 6a2 2 0 0 1 2-2h5l2 2h9a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z"/></svg>';
+const fileIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M5 2h9l5 5v15H5zM14 2v6h5M8 12h8M8 16h6"/></svg>';
+const historyIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7M12 7v5l3 2"/></svg>';
+const escapeHTML = (value) => value.replace(/[&<>"']/g, (character) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[character]));
+const configs = {
+    mac: {host:"This Mac",base:"~/Projects/taskflow",home:"~",copyHome:"/Users/alex",root:"~/Projects",hint:"~/Projects/taskflow/",fileAction:"Open file"},
+    remote: {host:"devtest",base:"/home/alex/Projects/taskflow",home:"/home/alex",root:"/home/alex/Projects",hint:"/home/alex/Projects/taskflow/",fileAction:"Show in pane"},
+    windows: {host:"buildhost",base:"C:/Projects/taskflow",home:"C:/Users/alex",root:"C:/Projects",hint:"C:/Projects/taskflow/",fileAction:"Show in pane"}
+};
+let context = "mac", mode = "fresh", selectedID = null, rows = [], historySnapshot = [], draft = null, hasLate = false;
+let histories = {mac:["contracts","taskflow","readme"],remote:["taskflow","contracts","readme"],windows:["contracts","taskflow","readme"]};
+let edited = false, recalledUnchanged = false, closed = false;
+function data() {
+    const c = configs[context];
+    return [
+        {id:"taskflow",name:"taskflow",path:c.base,folder:true,visits:40},
+        {id:"acme",name:"acme-corp",path:c.root+"/acme-corp",folder:true,visits:25},
+        {id:"contract-task",name:"contracts",path:c.base+"/contracts",folder:true,visits:8},
+        {id:"contract-acme",name:"contracts",path:c.root+"/acme-corp/contracts",folder:true,visits:20},
+        {id:"contract-archive",name:"contracts",path:c.root+"/archive/contracts",folder:true,visits:2},
+        {id:"source",name:"src",path:c.base+"/src",folder:true,visits:12},
+        {id:"readme",name:"README.md",path:c.base+"/README.md",folder:false,visits:0},
+        {id:"report",name:"Quarterly report.pdf",path:c.base+"/contracts/Quarterly report.pdf",folder:false,visits:0},
+        {id:"plan",name:"taskflow-plan.md",path:c.root+"/acme-corp/taskflow-plan.md",folder:false,visits:0},
+        {id:"component",name:"TaskCard.tsx",path:c.base+"/src/TaskCard.tsx",folder:false,visits:0},
+        {id:"other-readme",name:"README.md",path:c.root+"/acme-corp/README.md",folder:false,visits:0}
+    ];
+}
+const normalize = (value) => value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+function isPath(query) { return query.startsWith("/") || query.startsWith("~") || query.startsWith("./") || query.startsWith("../") || /^[a-z]:[\\/]/i.test(query); }
+function resolvePath(query) {
+    let value = query.replace(/\\/g,"/");
+    if (value.startsWith("~")) value = configs[context].home + value.slice(1);
+    if (value.startsWith("./")) value = configs[context].base + value.slice(1);
+    if (value.startsWith("../")) value = configs[context].root + value.slice(2);
+    return value;
+}
+function subsequence(token, name) {
+    let position = 0;
+    for (const character of name) { if (character === token[position]) position++; }
+    return position === token.length;
+}
+function matchTier(item, query) {
+    const name = normalize(item.name), path = normalize(item.path), text = normalize(query), tokens = text.split(/\s+/).filter(Boolean);
+    if (name === text) return 0;
+    if (name.startsWith(text)) return 1;
+    if (tokens.every((token) => name.includes(token))) return 2;
+    if (tokens.every((token) => path.includes(token))) return 3;
+    if (tokens.every((token) => subsequence(token,name))) return 4;
+    return Infinity;
+}
+function highlightMatches(value, query, filename) {
+    const text = query.trim();
+    if (!text) return escapeHTML(value);
+    const segments = [...new Intl.Segmenter(undefined,{granularity:"grapheme"}).segment(value)];
+    const offsets = [], matched = new Set();
+    let folded = "";
+    for (const segment of segments) {
+        const part = normalize(segment.segment);
+        for (let index = 0; index < part.length; index++) offsets.push(segment.index);
+        folded += part;
+    }
+    const tokens = isPath(text) ? [normalize(resolvePath(text))] : normalize(text).split(/\s+/).filter(Boolean);
+    for (const token of tokens) {
+        let index = folded.indexOf(token);
+        if (index >= 0) {
+            while (index >= 0) {
+                for (let position = index; position < index+token.length; position++) matched.add(offsets[position]);
+                index = folded.indexOf(token,index+token.length);
+            }
+        } else if (!isPath(text) && subsequence(token,normalize(filename))) {
+            const start = folded.lastIndexOf(normalize(filename));
+            let position = 0;
+            for (let index = start; index < folded.length && position < token.length; index++) {
+                if (folded[index] === token[position]) {matched.add(offsets[index]);position++;}
+            }
+        }
+    }
+    let result = "", marked = false;
+    for (const segment of segments) {
+        const next = matched.has(segment.index);
+        if (next !== marked) result += next ? "<mark>" : "</mark>";
+        result += escapeHTML(segment.segment); marked = next;
+    }
+    return result + (marked ? "</mark>" : "");
+}
+function candidates() {
+    const query = $("query").value.trim(), scenario = $("scenario").value;
+    if (mode === "history") {
+        const tokens = normalize(query).split(/\s+/).filter(Boolean);
+        return historySnapshot.map((name,index) => ({id:"history-"+index,name,query:name}))
+            .filter((item) => tokens.every((token) => normalize(item.name).includes(token)));
+    }
+    if (scenario === "disconnected" || scenario === "none") return [];
+    let items = data();
+    if (scenario === "fresh" && !query) return [];
+    if (isPath(query)) {
+        const path = resolvePath(query), exact = items.find((item) => item.path === path);
+        if (exact && !query.endsWith("/")) return [exact];
+        const separator = path.lastIndexOf("/"), parent = path.slice(0,separator+1), partial = path.slice(separator+1);
+        return items.filter((item) => item.path.startsWith(parent) && !item.path.slice(parent.length).includes("/") && normalize(item.name).startsWith(normalize(partial))).sort((a,b) => a.name.localeCompare(b.name));
+    }
+    if (!query) return items.filter((item) => item.folder && item.visits > 0).sort((a,b) => b.visits-a.visits);
+    items = items.map((item) => ({...item,tier:matchTier(item,query)})).filter((item) => Number.isFinite(item.tier));
+    if (scenario === "stream" && !hasLate) items = items.filter((item) => item.id !== "contract-archive");
+    return items.sort((a,b) => a.tier-b.tier || b.visits-a.visits || a.path.localeCompare(b.path));
+}
+function updateResults(fresh = true) {
+    const next = candidates();
+    if (!fresh && mode === "results" && selectedID) {
+        const oldIDs = new Set(rows.map((row) => row.id)), nextByID = new Map(next.map((row) => [row.id,row]));
+        rows = rows.filter((row) => nextByID.has(row.id)).map((row) => nextByID.get(row.id)).concat(next.filter((row) => !oldIDs.has(row.id)));
+        if (!rows.some((row) => row.id === selectedID)) selectedID = null;
+    } else { rows = next; selectedID = rows[0]?.id ?? null; }
+    render();
+}
+function render() {
+    const query = $("query").value, scenario = $("scenario").value, selected = rows.find((row) => row.id === selectedID);
+    $("clear").hidden = query.length === 0;
+    $("late").hidden = mode === "history" || scenario !== "stream" || hasLate;
+    $("results").setAttribute("aria-label",mode === "history" ? "Previous search queries" : "Matching files and folders");
+    document.querySelector('label[for="query"]').textContent = mode === "history" ? "Search previous queries" : "Search files and folders";
+    $("query").setAttribute("aria-activedescendant",selected ? "result-"+selected.id : "");
+    $("query").setAttribute("aria-expanded",String(!closed));
+    $("query").placeholder = mode === "history" ? "Search previous queries…" : isPath(query) ? "Enter a path…" : "Search files and folders…";
+    const heading = mode === "history" ? "Search history" : query ? (isPath(query) ? "Path matches" : "Matches") : "Frequently visited";
+    $("results").innerHTML = rows.length ? '<div class="section" role="presentation">'+heading+'</div>'+rows.map((item) => {
+        if (mode === "history") return '<div class="row history-row" role="option" id="result-'+item.id+'" data-id="'+item.id+'" aria-selected="'+String(item.id===selectedID)+'">'+historyIcon+'<div class="row-content"><div class="name">'+escapeHTML(item.name)+'</div></div>'+(item.id===selectedID?'<span class="primary-key" aria-hidden="true">↵</span>':"")+'</div>';
+        const name = escapeHTML(item.name);
+        const path = highlightMatches(item.path,query,item.name);
+        return '<div class="row" role="option" id="result-'+item.id+'" data-id="'+item.id+'" aria-selected="'+String(item.id===selectedID)+'">'+(item.folder?folderIcon:fileIcon)+'<div class="row-content"><div class="name">'+name+(context!=="mac"?'<span class="badge">'+escapeHTML(configs[context].host)+'</span>':"")+'</div><div class="path" title="'+escapeHTML(item.path)+'">'+path+'</div></div>'+(item.id===selectedID?'<span class="primary-key" aria-hidden="true">↵</span>':"")+'</div>';
+    }).join("") : message();
+    $("notice").textContent = mode === "history" ? rows.length+" previous searches" : scenario === "stream" && !hasLate ? rows.length+" matches so far · Searching…" : !query ? rows.length+" frequently visited folders" : rows.length+" matches";
+    $("footer").innerHTML = mode === "history" ? '<span><kbd>↑↓</kbd> navigate</span><span><kbd>Esc</kbd> cancel</span><span class="action"><kbd>↵</kbd> Use search</span>' : '<span><kbd>↑↓</kbd> navigate</span><span><kbd>⌘C</kbd> copy path</span><span><kbd>⌃R</kbd> search history</span><span><kbd>⌘↵</kbd> reveal</span><span><kbd>Esc</kbd> close</span><span class="action"><kbd>↵</kbd> '+(selected?(selected.folder?"Enter folder":configs[context].fileAction):"No selection")+'</span>';
+    for (const row of $("results").querySelectorAll("[data-id]")) row.addEventListener("click",() => { selectedID=row.dataset.id; activate(false); });
+}
+function message() {
+    const scenario = $("scenario").value, query = $("query").value;
+    if (mode === "history") return historySnapshot.length ? '<div class="message"><strong>No previous searches match “'+escapeHTML(query)+'”</strong><p>Try fewer characters. Escape cancels history search.</p></div>' : '<div class="message"><strong>No previous searches</strong><p>Queries you use will appear here. Escape cancels history search.</p></div>';
+    if (scenario === "disconnected") return '<div class="message"><strong>Connection lost</strong><p>Reconnect to search this location.</p><button type="button" id="reconnect">Reconnect to '+escapeHTML(configs[context].host)+'</button></div>';
+    if (query && isPath(query)) return '<div class="message"><strong>Path not found</strong><p>Check the path.</p></div>';
+    if (query) return '<div class="message"><strong>No matches for “'+escapeHTML(query)+'”</strong><p>Try a shorter name.</p></div>';
+    return '<div class="message"><strong>Find your next destination</strong><p>Type a file or folder name, or enter a path. Folders you visit will appear here.</p></div>';
+}
+function enterHistory() {
+    if (mode === "history") return;
+    draft = {query:$("query").value,selectedID,mode,edited,recalledUnchanged,hasLate,start:$("query").selectionStart,end:$("query").selectionEnd};
+    historySnapshot = [...histories[context]];
+    mode = "history"; $("query").value=""; updateResults(); $("query").focus();
+}
+function restoreSearch() {
+    const selected = rows.find((row) => row.id === selectedID); if (!selected) return;
+    $("query").value=selected.query; mode="results"; edited=false; recalledUnchanged=true;
+    draft=null; historySnapshot=[]; updateResults(); $("query").focus();
+}
+function restoreDraft() {
+    $("query").value=draft.query; mode=draft.mode; edited=draft.edited; recalledUnchanged=draft.recalledUnchanged; hasLate=draft.hasLate;
+    updateResults(); selectedID=rows.some((row) => row.id===draft.selectedID)?draft.selectedID:null; render();
+    $("query").focus(); $("query").setSelectionRange(draft.start,draft.end); draft=null; historySnapshot=[];
+}
+function saveQuery() {
+    const query = $("query").value.trim();
+    if (mode === "history" || !query || (recalledUnchanged && !edited)) return;
+    histories[context] = [query,...histories[context].filter((item) => normalize(item)!==normalize(query))].slice(0,20);
+}
+function closePanel() {
+    saveQuery(); closed=true; $("panel").hidden=true; $("reopen").hidden=false; $("reopen").focus(); render();
+}
+function activate(reveal) {
+    if (mode === "history") {restoreSearch();return;}
+    const selected = rows.find((row) => row.id === selectedID); if (!selected) return;
+    recalledUnchanged=false; saveQuery();
+    const action = reveal ? "Revealed" : selected.folder ? "Entered" : context === "mac" ? "Opened" : "Selected in pane";
+    $("outcome").textContent = action + ": " + selected.path;
+    closePanel();
+}
+function move(delta) {
+    if (mode !== "history") mode="results";
+    const index = rows.findIndex((row) => row.id === selectedID), next = index<0 ? (delta>0?0:rows.length-1) : index+delta;
+    if (next>=0 && next<rows.length) selectedID=rows[next].id;
+    render(); $("result-"+selectedID)?.scrollIntoView({block:"nearest"});
+}
+function openPanel() {
+    closed=false; mode="fresh"; edited=false; recalledUnchanged=false; draft=null; historySnapshot=[]; hasLate=false;
+    $("query").value=""; $("panel").hidden=false; $("reopen").hidden=true; updateResults(); $("query").focus();
+}
+$("query").addEventListener("input",() => {if (mode !== "history") {mode="results";edited=true;recalledUnchanged=false;hasLate=false;}updateResults();});
+$("query").addEventListener("keydown",(event) => {
+    if (!event.isComposing && event.metaKey && !event.shiftKey && !event.altKey && !event.ctrlKey && event.key.toLowerCase()==="c" && mode !== "history" && $("query").selectionStart === $("query").selectionEnd) {
+        const selected = rows.find((row) => row.id === selectedID); if (!selected) return;
+        event.preventDefault();
+        const path = context === "mac" && selected.path.startsWith("~/") ? configs.mac.copyHome + selected.path.slice(1) : selected.path;
+        navigator.clipboard.writeText(path).then(() => {$("notice").textContent="Path copied";},() => {$("notice").textContent="Could not copy path";});
+        return;
+    }
+    if (event.isComposing || event.shiftKey || event.altKey || event.ctrlKey || (event.metaKey && event.key!=="Enter")) return;
+    if (event.key === "ArrowUp") {event.preventDefault();move(-1);}
+    else if (event.key === "ArrowDown") {event.preventDefault();move(1);}
+    else if (event.key === "Enter") {event.preventDefault();activate(event.metaKey);}
+    else if (event.key === "Escape") {event.preventDefault();mode === "history" ? restoreDraft() : closePanel();}
+});
+document.addEventListener("keydown",(event) => {
+    if (event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && event.key.toLowerCase()==="r" && !closed && !$("review").hidden) {event.preventDefault();enterHistory();}
+    if ((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==="p") {event.preventDefault();closed?openPanel():$("query").focus();}
+});
+$("clear").addEventListener("click",() => {$("query").value="";if (mode !== "history") {mode="fresh";edited=true;recalledUnchanged=false;}updateResults();$("query").focus();});
+$("context").addEventListener("change",() => {if (mode === "history") restoreDraft();saveQuery();context=$("context").value;openPanel();});
+$("scenario").addEventListener("change",() => {if ($("scenario").value==="fresh") histories[context]=[];if ($("scenario").value==="disconnected" && context==="mac") {context="remote";$("context").value="remote";}openPanel();if ($("scenario").value==="none") {$("query").value="missing report";mode="results";updateResults();}if ($("scenario").value==="stream") {$("query").value="contracts";mode="results";updateResults();}});
+$("appearance").addEventListener("click",() => {document.documentElement.classList.toggle("light");$("appearance").textContent=document.documentElement.classList.contains("light")?"Dark appearance":"Light appearance";});
+$("reset").addEventListener("click",() => {histories={mac:["contracts","taskflow","readme"],remote:["taskflow","contracts","readme"],windows:["contracts","taskflow","readme"]};$("outcome").textContent="";openPanel();});
+$("reopen").addEventListener("click",openPanel);
+$("late").addEventListener("click",() => {hasLate=true;updateResults(false);$("query").focus();});
+$("results").addEventListener("click",(event) => {if (event.target.id==="reconnect") {$("scenario").value="normal";updateResults();$("query").focus();}});
+if (window.location.protocol === "file:") {
+    document.querySelector("#review > a").addEventListener("click",(event) => {event.preventDefault();$("review").hidden=true;$("index").hidden=false;});
+    document.querySelector("#index a").addEventListener("click",(event) => {event.preventDefault();$("index").hidden=true;$("review").hidden=false;openPanel();});
+}
+if (window.location.pathname === "/proto" || window.location.pathname === "/proto/") {$("review").hidden=true;$("index").hidden=false;} else openPanel();
+</script>
+</body>
+</html>
