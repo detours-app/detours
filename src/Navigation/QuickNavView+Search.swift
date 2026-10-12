@@ -253,7 +253,7 @@ extension QuickNavView {
         let merged = FrecencyStore.shared.mergeLocationResults(
             frecency: frecencyResults,
             spotlight: scopedResults + spotlightResults,
-            limit: maxResults
+            limit: Int.max
         )
         session.updateRows(merged + resumedRows, generation: session.generation, limit: query.isEmpty ? emptyQueryLimit : maxResults)
     }

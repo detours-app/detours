@@ -1,4 +1,3 @@
-import DetoursProcess
 import Foundation
 import Observation
 
@@ -44,7 +43,7 @@ final class QuickNavSessionState {
 
     var selectedResult: QuickNavResult? { rows.first { $0.location == selectedLocation } }
     var selectedHistoryQuery: String? {
-        historyRows.first { QuickNavMatcher.folded($0) == selectedHistoryIdentity }
+        historyRows.first { QuickNavPathHighlight.folded($0) == selectedHistoryIdentity }
     }
     var historyIsEmpty: Bool { historySnapshot.isEmpty }
 
@@ -82,28 +81,17 @@ final class QuickNavSessionState {
         statusMessage = nil
     }
 
-    func updateRows(_ candidates: [QuickNavResult], generation: UInt64, limit: Int = 50, isPathSearch: Bool = false) {
+    func updateRows(_ candidates: [QuickNavResult], generation: UInt64, limit: Int = 50) {
         guard mode == .files, generation == self.generation else { return }
         var seen = Set<Location>()
         let unique = candidates.filter { seen.insert($0.location).inserted }
-        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        let ranked = unique.compactMap { row -> (QuickNavResult, QuickNavMatcher.Tier?)? in
-            if trimmed.isEmpty || isPathSearch { return (row, nil) }
-            guard let match = QuickNavMatcher.match(query: query, filename: row.title, path: row.location.path) else { return nil }
-            return (row, match.tier)
-        }.sorted { lhs, rhs in
-            if isPathSearch { return lhs.0.title.localizedStandardCompare(rhs.0.title) == .orderedAscending }
-            if lhs.1 != rhs.1 { return (lhs.1?.rawValue ?? 0) < (rhs.1?.rawValue ?? 0) }
-            if lhs.0.score != rhs.0.score { return lhs.0.score > rhs.0.score }
-            return lhs.0.location.path < rhs.0.location.path
-        }.map(\.0)
         if hasNavigated || preserveRestoredSelection {
-            let next = Dictionary(uniqueKeysWithValues: ranked.map { ($0.location, $0) })
+            let next = Dictionary(uniqueKeysWithValues: unique.map { ($0.location, $0) })
             let oldIDs = Set(rows.map(\.location))
-            rows = Array((rows.compactMap { next[$0.location] } + ranked.filter { !oldIDs.contains($0.location) }).prefix(limit))
+            rows = Array((rows.compactMap { next[$0.location] } + unique.filter { !oldIDs.contains($0.location) }).prefix(limit))
             if !rows.contains(where: { $0.location == selectedLocation }) { selectedLocation = nil }
         } else {
-            rows = Array(ranked.prefix(limit))
+            rows = Array(unique.prefix(limit))
             selectedLocation = rows.first?.location
         }
     }
@@ -118,16 +106,16 @@ final class QuickNavSessionState {
 
     func selectHistory(_ query: String) {
         guard mode == .history, historyRows.contains(query) else { return }
-        selectedHistoryIdentity = QuickNavMatcher.folded(query)
+        selectedHistoryIdentity = QuickNavPathHighlight.folded(query)
     }
 
     func moveSelection(by delta: Int) {
         statusMessage = nil
         if mode == .history {
-            let current = historyRows.firstIndex { QuickNavMatcher.folded($0) == selectedHistoryIdentity }
+            let current = historyRows.firstIndex { QuickNavPathHighlight.folded($0) == selectedHistoryIdentity }
             let next = current.map { $0 + delta } ?? (delta > 0 ? 0 : historyRows.count - 1)
             guard historyRows.indices.contains(next) else { return }
-            selectedHistoryIdentity = QuickNavMatcher.folded(historyRows[next])
+            selectedHistoryIdentity = QuickNavPathHighlight.folded(historyRows[next])
         } else {
             hasNavigated = true
             preserveRestoredSelection = false
@@ -194,11 +182,11 @@ final class QuickNavSessionState {
     }
 
     private func filterHistory() {
-        let tokens = QuickNavMatcher.tokens(in: query)
+        let tokens = QuickNavPathHighlight.tokens(in: query)
         historyRows = historySnapshot.filter { item in
-            let folded = QuickNavMatcher.folded(item)
+            let folded = QuickNavPathHighlight.folded(item)
             return tokens.allSatisfy { folded.contains($0) }
         }
-        selectedHistoryIdentity = historyRows.first.map(QuickNavMatcher.folded)
+        selectedHistoryIdentity = historyRows.first.map(QuickNavPathHighlight.folded)
     }
 }
