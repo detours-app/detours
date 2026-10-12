@@ -111,15 +111,15 @@ Quick Open follows the active tab:
 3. Press **Enter** to enter a folder. A local file opens in its default app; a remote file is revealed in its remote parent folder.
 4. Press **Cmd-Enter** to reveal a result in its enclosing folder instead of opening it.
 
-Results take both frequency and recency into account. Stars mark automatically ranked places, not manually pinned files. There is no pin/unpin action in Quick Open. Local recent places can include connected remote locations; use a tab on the relevant remote host to search that host.
+Recent places take both frequency and recency into account. Each result shows its filename and path, with matching characters underlined only in the path. Remote results also name their host. Local recent places can include connected remote locations; use a tab on the relevant remote host to search that host.
 
-![Quick Open recent places with automatic stars and remote host labels](quick-open.png)
+Press **Ctrl-R** to search previous queries for the Mac or the current remote host. Type to filter them, choose one with the arrows and press Return to use it. The panel stays open so you can choose a destination. Escape cancels history and restores your original text, text selection and selected result; Escape from file results closes the panel. The latest twenty distinct queries are remembered separately for each context, including after restarting Detours.
+
+Press **Cmd-C** with a collapsed caret to copy the selected destination's full, unquoted path. Local paths use the absolute home path rather than `~`; remote paths retain their host format. Selected text copies normally. Copy keeps the query and panel open. Tab moves focus normally and does not complete a path.
 
 **Tip:** Local Quick Open combines Spotlight with a search of the active folder. "Include hidden files in Quick Open" applies to local search; it does not enable hidden folders in remote search.
 
 Remote Quick Open keeps recent places scoped to the active host and searches names case-insensitively. On macOS and Linux helper hosts, it searches the remote home folder and `/opt` first, then the rest of the host with hidden folders, `node_modules`, pseudo filesystems and external mounts left out, and streams results as the helper finds them. On Windows hosts, it searches from the active folder through the PowerShell backend.
-
-![Quick Open searching TypeScript files on a connected SSH host](quick-open-remote.png)
 
 ### Selection
 

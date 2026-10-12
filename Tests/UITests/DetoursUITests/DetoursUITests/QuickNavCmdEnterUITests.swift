@@ -40,5 +40,23 @@ final class QuickNavCmdEnterUITests: BaseUITest {
         // Verify SubfolderB2 is selected (not SubfolderB1 which is first)
         let selectedName = selectedRowName()
         XCTAssertEqual(selectedName, "SubfolderB2", "SubfolderB2 should be selected after Cmd-Enter")
+
+        app.terminate()
+        app.launchEnvironment["DETOURS_UI_TEST_REMOTE"] = "connected"
+        app.launch()
+        XCTAssertTrue(waitForRow(named: "FolderB", timeout: 5))
+        openQuickNavForKeyboardInput()
+        app.typeText("FolderB")
+        let panel = app.windows.containing(.textField, identifier: "quickNavSearchField").firstMatch
+        XCTAssertTrue(panel.staticTexts["FolderB"].waitForExistence(timeout: 5))
+        pressKey(.return, modifiers: .command)
+        XCTAssertTrue(waitForCondition { !self.app.textFields["quickNavSearchField"].exists })
+        XCTAssertTrue(waitForRow(named: "FolderA", timeout: 3), "Remote reveal should stay in the parent")
+        XCTAssertEqual(selectedRowName(), "FolderB")
+        openQuickNavForKeyboardInput()
+        app.typeText("FolderB")
+        XCTAssertTrue(panel.staticTexts["FolderB"].waitForExistence(timeout: 5))
+        pressKey(.return)
+        XCTAssertTrue(waitForRow(named: "SubfolderB1", timeout: 3), "Remote Return should enter the folder")
     }
 }
