@@ -156,6 +156,7 @@ final class FileListViewController: NSViewController, FileListKeyHandling, QLPre
     var openingConfirmationOverride: FileItemOpeningDispatcher.ConfirmationHandler?
     var openingActionOverride: FileItemOpeningDispatcher.ActionPerformer?
     var openingResultObserver: ((FileItemOpenBatchResult) -> Void)?
+    var openWithLaunchOverride: ((OpenWithLaunch) -> Result<Void, Error>)?
 
     // Filter bar
     let filterBar = FilterBarView()
