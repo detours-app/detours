@@ -185,6 +185,7 @@ The census is mechanically audited by `qualification.sh audit-matrix`: main-menu
 | `260811-data-and-document-previews` | VIEW-009..010 |
 | `260902-symlinks-in-copy-and-move` | FILE-015, VIEW-009, XFER-001..003 |
 | `260925-remote-operation-reliability` | EDIT-001, REMOTE-001..005, XFER-002..003, XFER-005 |
+| `261010-rar-extraction` | FILE-010, REMOTE-001..003 |
 
 ## Final Run Records
 
