@@ -136,7 +136,7 @@ final class QuickNavUITests: BaseUITest {
 
     private func selectedResultPath() -> String? {
         let rows = panel.descendants(matching: .any).matching(identifier: "quickNavResultRow").allElementsBoundByIndex
-        guard let path = rows.first(where: { $0.staticTexts["↵"].exists })?.staticTexts["quickNavResultPath"],
+        guard let path = rows.first(where: { $0.isSelected })?.staticTexts["quickNavResultPath"],
               path.exists else { return nil }
         return path.label.isEmpty ? path.value as? String : path.label
     }
