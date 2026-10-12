@@ -1,10 +1,5 @@
 import XCTest
 
-private func chromePolishScopeText(_ element: XCUIElement) -> String {
-    if !element.label.isEmpty { return element.label }
-    return (element.value as? String) ?? ""
-}
-
 final class ChromePolishUITests: BaseUITest {
     private let quickNavCommandFileName = ".detours-quick-nav-command.json"
     private let screenshotSparseBundleName = "Specs.sparsebundle"
@@ -21,7 +16,7 @@ final class ChromePolishUITests: BaseUITest {
 
     func testQuickNavStillOpensFromCommandP() throws {
         launchChromePolishApp()
-        openQuickNavWithCommandP(expectedScopeHeader: "This Mac")
+        openQuickNavWithCommandP()
 
         sendQuickNavCommand(query: "unique-in-B", action: "commandEnter")
         sleep(1)
@@ -31,7 +26,7 @@ final class ChromePolishUITests: BaseUITest {
         app.terminate()
 
         launchChromePolishApp(remoteMode: "connected")
-        openQuickNavWithCommandP(expectedScopeHeader: "Searching UITest Server - entire host")
+        openQuickNavWithCommandP()
 
         sendQuickNavCommand(query: "unique-in-B", action: "enter")
         sleep(2)
@@ -196,13 +191,12 @@ final class ChromePolishUITests: BaseUITest {
         XCTAssertTrue(waitForRow(named: "FolderA", timeout: 5), "Test fixture rows should load before opening Quick Nav")
     }
 
-    private func openQuickNavWithCommandP(expectedScopeHeader: String) {
+    private func openQuickNavWithCommandP() {
         removeQuickNavCommand()
         pressCharKey("p", modifiers: .command)
 
-        let scopeHeader = app.staticTexts["quickNavScopeHeader"]
-        XCTAssertTrue(scopeHeader.waitForExistence(timeout: 3), "Cmd-P should open Quick Nav")
-        XCTAssertEqual(chromePolishScopeText(scopeHeader), expectedScopeHeader)
+        XCTAssertTrue(app.textFields["quickNavSearchField"].waitForExistence(timeout: 3), "Cmd-P should open Quick Nav")
+        XCTAssertFalse(app.staticTexts["quickNavScopeHeader"].exists)
     }
 
     private func removeQuickNavCommand() {

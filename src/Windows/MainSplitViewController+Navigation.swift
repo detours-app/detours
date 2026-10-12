@@ -111,8 +111,14 @@ extension MainSplitViewController {
         if isDirectory {
             fileList.loadRemoteDirectory(host: host, path: path, provider: provider)
         } else {
-            let parentPath = location.deletingLastPathComponent().path
-            fileList.loadRemoteDirectory(host: host, path: parentPath, provider: provider, selectingItemPath: path)
+            do {
+                let parentPath = host.kind == .windows
+                    ? try WindowsPath(remotePath: path).parent.remotePath
+                    : location.deletingLastPathComponent().path
+                fileList.loadRemoteDirectory(host: host, path: parentPath, provider: provider, selectingItemPath: path)
+            } catch {
+                FileOperationQueue.shared.presentError(error)
+            }
         }
         FrecencyStore.shared.recordVisit(location)
         view.window?.makeFirstResponder(fileList.tableView)

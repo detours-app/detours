@@ -200,8 +200,8 @@ final class FileListCellTests: XCTestCase {
             let rowIcon = try XCTUnwrap(cell.imageView?.image)
             let quickNavIcon = QuickNavResultRow(
                 result: QuickNavResult.local(url: url, score: 1, isDirectory: isDirectory),
-                isSelected: false,
-                isFrecent: false
+                query: "",
+                isSelected: false
             ).icon
 
             if isDirectory {

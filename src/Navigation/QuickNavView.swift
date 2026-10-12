@@ -1,22 +1,23 @@
 import SwiftUI
 
-/// SwiftUI view for the Cmd-P quick navigation popover.
 struct QuickNavView: View {
-    @State private var query: String = ""
-    @State private var results: [QuickNavResult] = []
-    @State private var frecencyResults: [QuickNavResult] = []
-    @State private var scopedResults: [URL] = []
-    @State private var spotlightResults: [URL] = []
-    @State private var selectedIndex: Int = 0
-    @State private var spotlightSearch = SpotlightSearch()
-    @State private var spotlightDebounce: Task<Void, Never>?
-    @State private var scopedSearchTask: Task<Void, Never>?
-    @State private var remoteSearchTask: Task<Void, Never>?
-    @State private var remoteLiveResults: [QuickNavResult] = []
-    @State private var remoteSearchInFlight = false
-    @State private var remoteSearchFailed = false
-    @State private var lastUITestQuickNavCommandID: String?
-    @FocusState private var isTextFieldFocused: Bool
+    let session: QuickNavSessionState
+    var query: String { session.query }
+    var results: [QuickNavResult] { session.rows }
+    @State var frecencyResults: [QuickNavResult] = []
+    @State var scopedResults: [URL] = []
+    @State var spotlightResults: [URL] = []
+    @State var resumedRows: [QuickNavResult] = []
+    @State var spotlightSearch = SpotlightSearch()
+    @State var spotlightDebounce: Task<Void, Never>?
+    @State var scopedSearchTask: Task<Void, Never>?
+    @State var remoteSearchTask: Task<Void, Never>?
+    @State var remoteLiveResults: [QuickNavResult] = []
+    @State var remoteSearchInFlight = false
+    @State var scopedSearchInFlight = false
+    @State var spotlightInFlight = false
+    @State var lastUITestQuickNavCommandID: String?
+    @State private var focusRequest = 0
 
     var scope: QuickNavScope = .local
     var searchRoots: [URL] = []
@@ -27,137 +28,59 @@ struct QuickNavView: View {
 
     static let panelWidth: CGFloat = 600
     static let cornerRadius: CGFloat = 12
-    static let listHeight: CGFloat = 400
-
-    private let maxResults = 50
-    private let emptyQueryLimit = 12
-    private let spotlightDebounceInterval: UInt64 = 150_000_000
-    private let remoteSearchCap = 1_000
+    static let listHeight: CGFloat = 354
+    let maxResults = 50
+    let emptyQueryLimit = 12
+    let spotlightDebounceInterval: UInt64 = 150_000_000
+    let remoteSearchCap = 1_000
+    private var theme: Theme { ThemeManager.shared.currentTheme }
+    private var isSearching: Bool { remoteSearchInFlight || scopedSearchInFlight || spotlightInFlight }
 
     var body: some View {
         VStack(spacing: 0) {
-            // Search field
-            TextField("Quick Open...", text: $query)
-                .textFieldStyle(.plain)
-                .font(Font(ThemeManager.shared.currentTheme.font(size: 20)))
-                .padding(.horizontal, 16)
-                .padding(.vertical, 14)
-                .focused($isTextFieldFocused)
-                .accessibilityIdentifier("quickNavSearchField")
-                .onSubmit {
-                    if isDisconnectedRemote {
-                        reconnect()
-                    } else {
-                        selectCurrent()
-                    }
-                }
-                .onChange(of: query) { _, newValue in
-                    performSearch(newValue)
-                }
-
+            searchField
             Divider()
-
-            scopeHeader
-
-            // Results list
-            if isDisconnectedRemote {
-                reconnectAffordance
-            } else if results.isEmpty && remoteSearchInFlight {
-                searchingIndicator
-            } else if results.isEmpty && remoteSearchFailed {
-                centeredMessage("Search unavailable", systemImage: "exclamationmark.triangle")
-            } else if results.isEmpty && !query.isEmpty {
-                centeredMessage("No matches", systemImage: nil)
-            } else {
-                ScrollViewReader { proxy in
-                    ScrollView {
-                        LazyVStack(spacing: 0) {
-                            ForEach(results.indices, id: \.self) { index in
-                                let result = results[index]
-                                QuickNavResultRow(
-                                    result: result,
-                                    isSelected: index == selectedIndex,
-                                    isFrecent: FrecencyStore.shared.isFrecent(result.location)
-                                )
-                                .id(index)
-                                .onTapGesture {
-                                    selectedIndex = index
-                                    selectCurrent()
-                                }
-                            }
-                        }
-                        .padding(.vertical, 4)
-                    }
-                    .frame(height: Self.listHeight)
-                    .onChange(of: selectedIndex) { _, newIndex in
-                        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
-                            proxy.scrollTo(newIndex, anchor: .center)
-                        } else {
-                            withAnimation {
-                                proxy.scrollTo(newIndex, anchor: .center)
-                            }
-                        }
-                    }
+            VStack(spacing: 0) {
+                if !results.isEmpty || session.mode == .history {
+                    Text(listHeading)
+                        .font(Font(theme.uiFont(size: 11, weight: .semibold)))
+                        .foregroundStyle(Color(theme.textSecondary))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 17)
+                        .padding(.top, 10)
+                        .padding(.bottom, 6)
+                        .accessibilityIdentifier("quickNavListHeading")
+                }
+                if session.mode == .history {
+                    historyList
+                } else if isDisconnectedRemote {
+                    reconnectAffordance
+                } else if results.isEmpty {
+                    emptyMessage
+                } else {
+                    fileList
                 }
             }
-
-            // Footer with keyboard hints
+            .frame(height: Self.listHeight)
             Divider()
-            HStack(spacing: 16) {
-                Text("↑↓ navigate")
-                Text("↵ open")
-                Text("⌘↵ reveal")
-                Text("⇥ autocomplete")
-            }
-            .font(Font(ThemeManager.shared.currentTheme.font(size: 12)))
-            .foregroundColor(Color(ThemeManager.shared.currentTheme.textSecondary))
-            .padding(.vertical, 8)
+            statusLine
+            Divider()
+            footer
         }
         .frame(width: Self.panelWidth)
-        .background(Color(ThemeManager.shared.currentTheme.floatingPanel))
+        .background(Color(theme.floatingPanel))
         .task {
             loadInitialResults()
             if UITestEnvironment.isEnabled {
                 lastUITestQuickNavCommandID = UITestEnvironment.currentQuickNavCommand()?.id
                 await runUITestQuickNavCommandLoop()
-            } else {
-                // Delay focus slightly to ensure window is ready
-                try? await Task.sleep(nanoseconds: 50_000_000)
-                isTextFieldFocused = true
             }
         }
-        .onAppear {
-            if !UITestEnvironment.isEnabled {
-                DispatchQueue.main.async {
-                    isTextFieldFocused = true
-                }
-            }
-        }
-        .onKeyPress(.upArrow) {
-            moveSelection(by: -1)
-            return .handled
-        }
-        .onKeyPress(.downArrow) {
-            moveSelection(by: 1)
-            return .handled
-        }
-        .onKeyPress(.escape) {
-            onDismiss()
-            return .handled
-        }
-        .onKeyPress(.tab) {
-            autocomplete()
-            return .handled
-        }
-        .onKeyPress(.return) {
-            if NSEvent.modifierFlags.contains(.command) {
-                revealCurrent()
-                return .handled
-            }
-            // Plain Return is handled by onSubmit
-            return .ignored
+        .onReceive(NotificationCenter.default.publisher(for: .NSMetadataQueryDidFinishGathering)) { _ in
+            spotlightInFlight = false
         }
         .onDisappear {
+            session.recordDismissal()
             spotlightDebounce?.cancel()
             scopedSearchTask?.cancel()
             remoteSearchTask?.cancel()
@@ -165,507 +88,230 @@ struct QuickNavView: View {
         }
     }
 
-    // MARK: - Scope
+    private var searchField: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 21, weight: .regular))
+                .foregroundStyle(Color(theme.textSecondary))
+            QuickNavSearchField(session: session,
+                placeholder: session.mode == .history ? "Search previous queries..." : "Search files and folders...",
+                font: theme.uiFont(size: 20), focusRequest: focusRequest,
+                onSubmit: {
+                    if isDisconnectedRemote && session.mode == .files { reconnect() } else { selectCurrent() }
+                })
+                .frame(maxWidth: .infinity)
+                .onChange(of: session.generation) { _, _ in performSearch(session.query) }
+            if !query.isEmpty {
+                Button {
+                    session.editQuery("")
+                    focusRequest += 1
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 13))
+                        .foregroundStyle(Color(theme.textSecondary))
+                        .frame(width: 24, height: 24)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Clear search")
+                .accessibilityIdentifier("quickNavClearSearch")
+            }
+        }
+        .padding(16)
+    }
 
-    private var isRemoteScope: Bool {
+    private var listHeading: String {
+        if session.mode == .history { return "Search history" }
+        if query.isEmpty { return "Frequently visited" }
+        let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let isPath = ["/", "~", "./", "../"].contains { text.hasPrefix($0) }
+            || text.range(of: "^[A-Za-z]:[/\\\\]", options: .regularExpression) != nil
+        return isPath ? "Path matches" : "Matches"
+    }
+
+    private var fileList: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    ForEach(results) { result in
+                        QuickNavResultRow(result: result, query: query, isSelected: result.location == session.selectedLocation)
+                            .id(result.location)
+                            .onTapGesture {
+                                session.select(result.location)
+                                selectCurrent()
+                            }
+                    }
+                }
+                .padding(.bottom, 4)
+            }
+            .onChange(of: session.selectedLocation) { _, location in
+                if let location { proxy.scrollTo(location, anchor: .center) }
+            }
+        }
+    }
+
+    private var historyList: some View {
+        Group {
+            if session.historyRows.isEmpty {
+                centeredMessage(session.historyIsEmpty ? "No previous searches" : "No previous searches match “\(query)”")
+            } else {
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        LazyVStack(spacing: 0) {
+                            ForEach(session.historyRows, id: \.self) { previousQuery in
+                                let selected = session.selectedHistoryQuery == previousQuery
+                                HStack(spacing: 12) {
+                                    Image(systemName: "clock.arrow.circlepath")
+                                        .font(.system(size: 20))
+                                    Text(previousQuery).font(Font(theme.uiFont(size: 15)))
+                                        .lineLimit(1)
+                                    Spacer()
+                                    if selected { Text("↵") }
+                                }
+                                .foregroundStyle(Color(selected ? theme.selectionText : theme.textPrimary))
+                                .padding(.horizontal, 12)
+                                .frame(height: 44)
+                                .background(selected ? Color(theme.selectionFill) : Color.clear,
+                                    in: RoundedRectangle(cornerRadius: 7))
+                                .padding(.horizontal, 8)
+                                .contentShape(Rectangle())
+                                .id(previousQuery)
+                                .accessibilityIdentifier("quickNavHistoryRow")
+                                .onTapGesture {
+                                    session.selectHistory(previousQuery)
+                                    session.useSelectedHistoryQuery()
+                                    focusRequest += 1
+                                }
+                            }
+                        }
+                    }
+                    .onChange(of: session.selectedHistoryQuery) { _, query in
+                        if let query { proxy.scrollTo(query, anchor: .center) }
+                    }
+                }
+            }
+        }
+    }
+
+    private var emptyMessage: some View {
+        centeredMessage(query.isEmpty ? "Type a file or folder name, or enter a path."
+            : isSearching ? "Searching..." : "No matches")
+    }
+
+    private func centeredMessage(_ text: String) -> some View {
+        Text(text)
+            .font(Font(theme.uiFont(size: 14)))
+            .foregroundStyle(Color(theme.textSecondary))
+            .multilineTextAlignment(.center)
+            .padding(24)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var statusLine: some View {
+        HStack(spacing: 6) {
+            if isSearching && session.mode == .files {
+                ProgressView().controlSize(.mini).accessibilityIdentifier("quickNavSearchSpinner")
+            }
+            Text(statusText).accessibilityIdentifier("quickNavMatchCount")
+            Spacer()
+        }
+        .font(Font(theme.uiFont(size: 12)))
+        .foregroundStyle(Color(theme.textSecondary))
+        .padding(.horizontal, 16)
+        .frame(height: 31)
+    }
+
+    private var statusText: String {
+        if let message = session.statusMessage { return message }
+        if session.mode == .history { return "\(session.historyRows.count) previous searches" }
+        if query.isEmpty { return "\(results.count) frequently visited folders" }
+        if isSearching { return "\(results.count) matches so far · Searching…" }
+        return "\(results.count) matches"
+    }
+
+    private var footer: some View {
+        HStack(spacing: 12) {
+            Text("↑↓ navigate")
+            if session.mode == .history {
+                Text("Esc cancel")
+                Spacer()
+                Text("↵ Use search").foregroundStyle(Color(theme.textPrimary))
+            } else {
+                Text("⌘C copy path")
+                Text("⌃R search history")
+                Text("⌘↵ reveal")
+                Text("Esc close")
+                Spacer(minLength: 0)
+                Text("↵ \(returnAction)").foregroundStyle(Color(theme.textPrimary))
+            }
+        }
+        .font(Font(theme.uiFont(size: 11)))
+        .foregroundStyle(Color(theme.textSecondary))
+        .padding(.horizontal, 16)
+        .frame(height: 37)
+        .accessibilityIdentifier("quickNavFooter")
+    }
+
+    private var returnAction: String {
+        guard let result = session.selectedResult else { return "No selection" }
+        if result.isDirectory { return "Enter folder" }
+        return result.isRemote ? "Show in pane" : "Open file"
+    }
+
+    var isRemoteScope: Bool {
         if case .remote = scope { return true }
         return false
     }
-
-    private var remoteHost: RemoteHost? {
+    var remoteHost: RemoteHost? {
         if case .remote(let host, _, _, _) = scope { return host }
         return nil
     }
-
-    private var remoteProvider: (any FileProvider)? {
+    var remoteProvider: (any FileProvider)? {
         if case .remote(_, let provider, _, _) = scope { return provider }
         return nil
     }
-
-    private var remoteSearchRoot: Location? {
-        if case .remote(_, _, _, let searchRoot) = scope { return searchRoot }
+    var remoteSearchRoot: Location? {
+        if case .remote(_, _, _, let root) = scope { return root }
         return nil
     }
-
-    private var isDisconnectedRemote: Bool {
-        if case .remote(_, _, let isConnected, _) = scope { return !isConnected }
+    var isDisconnectedRemote: Bool {
+        if case .remote(_, _, let connected, _) = scope { return !connected }
         return false
     }
 
-    private var scopeHeaderText: String {
-        if case .remote(let host, _, _, _) = scope {
-            return "Searching \(host.displayName) - entire host"
-        }
-        return "This Mac"
-    }
-
-    private var scopeHeader: some View {
-        HStack(spacing: 6) {
-            if isRemoteScope {
-                Image(systemName: "globe")
-                    .font(.system(size: 11))
-            }
-            Text(scopeHeaderText)
-                .accessibilityIdentifier("quickNavScopeHeader")
-            if remoteSearchInFlight {
-                ProgressView()
-                    .controlSize(.small)
-                    .padding(.leading, 4)
-                    .accessibilityIdentifier("quickNavSearchSpinner")
-            }
-            Spacer()
-            if !query.isEmpty, !results.isEmpty {
-                Text(results.count == 1 ? "1 match" : "\(results.count) matches")
-                    .monospacedDigit()
-                    .accessibilityIdentifier("quickNavMatchCount")
-            }
-        }
-        .font(Font(ThemeManager.shared.currentTheme.font(size: 11)))
-        .foregroundColor(Color(ThemeManager.shared.currentTheme.textSecondary))
-        .padding(.horizontal, 16)
-        .padding(.vertical, 7)
-    }
-
-    private var searchingIndicator: some View {
-        VStack(spacing: 12) {
-            ProgressView()
-                .controlSize(.large)
-            Text("Searching...")
-                .foregroundColor(Color(ThemeManager.shared.currentTheme.textSecondary))
-        }
-        .frame(height: Self.listHeight)
-        .frame(maxWidth: .infinity)
-        .accessibilityIdentifier("quickNavSearchingIndicator")
-    }
-
-    private func centeredMessage(_ text: String, systemImage: String?) -> some View {
-        VStack(spacing: 10) {
-            if let systemImage {
-                Image(systemName: systemImage)
-                    .font(.system(size: 24, weight: .light))
-            }
-            Text(text)
-        }
-        .foregroundColor(Color(ThemeManager.shared.currentTheme.textSecondary))
-        .frame(height: Self.listHeight)
-        .frame(maxWidth: .infinity)
-    }
-
     private var reconnectAffordance: some View {
-        Button {
-            reconnect()
-        } label: {
-            HStack(spacing: 8) {
-                Image(systemName: "arrow.clockwise")
-                Text("Reconnect to \(remoteHost?.displayName ?? "server")")
-            }
-            .font(Font(ThemeManager.shared.currentTheme.font(size: 14)))
-            .foregroundColor(Color(ThemeManager.shared.currentTheme.selectionText))
-            .padding(.horizontal, 18)
-            .padding(.vertical, 12)
-            .background(Color(ThemeManager.shared.currentTheme.selectionFill))
-            .clipShape(RoundedRectangle(cornerRadius: 8))
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("quickNavReconnectButton")
-        .padding(.vertical, 24)
-        .frame(height: Self.listHeight)
+        Button("Reconnect to \(remoteHost?.displayName ?? "server")", action: reconnect)
+            .buttonStyle(.borderedProminent)
+            .accessibilityIdentifier("quickNavReconnectButton")
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private func reconnect() {
         guard let host = remoteHost else { return }
-        let hostID = host.id
-        Task { try? await RemoteConnectionRegistry.shared.reconnect(hostID: hostID) }
+        Task { try? await RemoteConnectionRegistry.shared.reconnect(hostID: host.id) }
         onDismiss()
     }
 
-    // MARK: - Actions
-
-    private func loadInitialResults() {
-        // Drop stale entries for hosts that no longer exist before showing anything
-        FrecencyStore.shared.pruneUnknownRemoteHosts(knownHostIDs: knownHostIDs())
-
-        if isRemoteScope {
-            performRemoteSearch("")
+    func selectCurrent() {
+        if session.mode == .history {
+            session.useSelectedHistoryQuery()
             return
         }
-
-        // Show top frecent directories on initial load
-        frecencyResults = FrecencyStore.shared.frecencyLocationMatches(
-            for: "", connectedHostIDs: connectedHostIDs(), limit: emptyQueryLimit
-        )
-        spotlightResults = []
-        scopedResults = []
-        updateMergedResults()
-        selectedIndex = 0
+        guard let result = session.selectedResult else { return }
+        session.recordAcceptedDestination()
+        if let url = result.localURL { onSelect(url) } else { onSelectLocation?(result.location, result.isDirectory) }
     }
 
-    private func performSearch(_ newQuery: String) {
-        if isRemoteScope {
-            performRemoteSearch(newQuery)
+    func revealCurrent() {
+        if session.mode == .history {
+            session.useSelectedHistoryQuery()
             return
         }
-
-        // Cancel any in-flight Spotlight work
-        spotlightDebounce?.cancel()
-        spotlightSearch.cancel()
-        scopedSearchTask?.cancel()
-
-        let connected = connectedHostIDs()
-
-        // Empty query: just show frecency
-        if newQuery.trimmingCharacters(in: .whitespaces).isEmpty {
-            frecencyResults = FrecencyStore.shared.frecencyLocationMatches(
-                for: "", connectedHostIDs: connected, limit: emptyQueryLimit
-            )
-            spotlightResults = []
-            scopedResults = []
-            updateMergedResults()
-            return
-        }
-
-        // INSTANTLY show frecency matches (no blocking)
-        frecencyResults = FrecencyStore.shared.frecencyLocationMatches(
-            for: newQuery, connectedHostIDs: connected, limit: maxResults
-        )
-        updateMergedResults()
-
-        let roots = searchRoots
-        let includeHidden = SettingsManager.shared.searchIncludesHidden
-        scopedSearchTask = Task { @MainActor in
-            let urls = await Self.localMatches(
-                for: newQuery,
-                in: roots,
-                includeHidden: includeHidden,
-                limit: maxResults
-            )
-            guard !Task.isCancelled else { return }
-            scopedResults = urls
-            updateMergedResults()
-        }
-
-        // Debounce the filesystem-wide Spotlight search so fast typing doesn't
-        // spin up an NSMetadataQuery on every keystroke.
-        spotlightDebounce = Task { @MainActor in
-            try? await Task.sleep(nanoseconds: spotlightDebounceInterval)
-            guard !Task.isCancelled else { return }
-            spotlightSearch.search(for: newQuery) { urls in
-                spotlightResults = urls
-                updateMergedResults()
-            }
-        }
-    }
-
-    private func runUITestQuickNavCommandLoop() async {
-        while !Task.isCancelled {
-            if let command = UITestEnvironment.currentQuickNavCommand(),
-               command.id != lastUITestQuickNavCommandID {
-                lastUITestQuickNavCommandID = command.id
-                await applyUITestQuickNavCommand(command)
-            }
-            try? await Task.sleep(nanoseconds: 100_000_000)
-        }
-    }
-
-    private func applyUITestQuickNavCommand(_ command: UITestEnvironment.QuickNavCommand) async {
-        query = command.query
-        performSearch(command.query)
-
-        guard let action = command.action else { return }
-        if action == "dismiss" {
-            onDismiss()
-            return
-        }
-
-        await waitForUITestQuickNavMatch(query: command.query)
-        selectUITestQuickNavMatch(query: command.query)
-
-        switch action {
-        case "enter":
-            selectCurrent()
-        case "commandEnter":
-            revealCurrent()
-        default:
-            break
-        }
-    }
-
-    private func waitForUITestQuickNavMatch(query: String) async {
-        for _ in 0..<50 {
-            if quickNavResultsContainUITestMatch(query: query) || (!results.isEmpty && query.isEmpty) {
-                return
-            }
-            try? await Task.sleep(nanoseconds: 100_000_000)
-        }
-    }
-
-    private func selectUITestQuickNavMatch(query: String) {
-        guard !query.isEmpty,
-              let index = results.firstIndex(where: { quickNavResult($0, matches: query) }) else {
-            return
-        }
-        selectedIndex = index
-    }
-
-    private func quickNavResultsContainUITestMatch(query: String) -> Bool {
-        guard !query.isEmpty else { return !results.isEmpty }
-        return results.contains { quickNavResult($0, matches: query) }
-    }
-
-    private func quickNavResult(_ result: QuickNavResult, matches query: String) -> Bool {
-        result.title.localizedCaseInsensitiveContains(query) ||
-            result.subtitle.localizedCaseInsensitiveContains(query)
-    }
-
-    /// IDs of remote hosts with a live connection right now.
-    private func connectedHostIDs() -> Set<UUID> {
-        Set(RemoteConnectionStateStore.shared.snapshot()
-            .filter { $0.value == .connected }
-            .map { $0.key })
-    }
-
-    /// IDs of all remote hosts that still exist in the host store.
-    private func knownHostIDs() -> Set<UUID> {
-        Set(RemoteHostStore.shared.hosts.map { $0.id })
-    }
-
-    /// Remote-scope search (A2-A6): show this host's recent locations immediately, then stream
-    /// whole-host name matches from the server, debounced and cancelling the previous keystroke's
-    /// search. Local Spotlight / scoped walk are never used here.
-    private func performRemoteSearch(_ newQuery: String) {
-        remoteSearchTask?.cancel()
-        remoteSearchFailed = false
-
-        guard !isDisconnectedRemote, let host = remoteHost, let provider = remoteProvider else {
-            results = []
-            remoteSearchInFlight = false
-            return
-        }
-
-        // Recent remote places for THIS host only (A6), shown instantly alongside live results.
-        frecencyResults = FrecencyStore.shared.frecencyLocationMatches(
-            for: newQuery,
-            remoteHosts: [host],
-            connectedHostIDs: connectedHostIDs(),
-            includeRemote: true,
-            limit: maxResults
-        ).filter {
-            if case .remote(let hostID, _) = $0.location { return hostID == host.id }
-            return false
-        }
-        remoteLiveResults = []
-
-        let trimmed = newQuery.trimmingCharacters(in: .whitespaces)
-        guard !trimmed.isEmpty else {
-            remoteSearchInFlight = false
-            updateRemoteMergedResults()
-            return
-        }
-
-        // Spinner shows immediately (including during the debounce) so it is clear a search is running.
-        remoteSearchInFlight = true
-        updateRemoteMergedResults()
-
-        let cap = remoteSearchCap
-        let searchRoot = remoteSearchRoot
-        remoteSearchTask = Task { @MainActor in
-            try? await Task.sleep(nanoseconds: spotlightDebounceInterval)
-            guard !Task.isCancelled else { return }
-
-            var collected: [QuickNavResult] = []
-            do {
-                for try await batch in provider.find(query: trimmed, cap: cap, root: searchRoot) {
-                    guard !Task.isCancelled else { return }
-                    collected.append(contentsOf: batch.map { item in
-                        QuickNavResult.remote(
-                            location: item.location,
-                            host: host,
-                            isConnected: true,
-                            score: 0,
-                            isDirectory: item.isDirectory
-                        )
-                    })
-                    remoteLiveResults = collected
-                    updateRemoteMergedResults()
-                }
-                // If a newer keystroke superseded this search, leave the in-flight state to it.
-                guard !Task.isCancelled else { return }
-                remoteSearchInFlight = false
-                updateRemoteMergedResults()
-            } catch is CancellationError {
-                // Superseded by a newer keystroke; the new search owns the in-flight state.
-            } catch {
-                // The whole-host search failed (e.g. the helper rejected it); surface it instead of
-                // silently showing "No matches", and never fall back to a local search.
-                remoteSearchInFlight = false
-                remoteSearchFailed = true
-                updateRemoteMergedResults()
-            }
-        }
-    }
-
-    /// Merge this host's recent places (frecency, on top) with the live find results (server order:
-    /// home and /opt first), de-duplicated by location. Server ordering is preserved, not re-sorted,
-    /// so priority-root matches stay first (A3).
-    private func updateRemoteMergedResults() {
-        var seen = Set<Location>()
-        var merged: [QuickNavResult] = []
-        for result in frecencyResults + remoteLiveResults where !seen.contains(result.location) {
-            seen.insert(result.location)
-            merged.append(result)
-        }
-        results = Array(merged.prefix(maxResults))
-        selectedIndex = results.isEmpty ? 0 : min(selectedIndex, results.count - 1)
-    }
-
-    private func updateMergedResults() {
-        results = FrecencyStore.shared.mergeLocationResults(
-            frecency: frecencyResults,
-            spotlight: scopedResults + spotlightResults,
-            limit: maxResults
-        )
-        selectedIndex = results.isEmpty ? 0 : min(selectedIndex, results.count - 1)
-    }
-
-    private func moveSelection(by delta: Int) {
-        guard !results.isEmpty else { return }
-        let newIndex = selectedIndex + delta
-        if newIndex >= 0 && newIndex < results.count {
-            selectedIndex = newIndex
-        }
-    }
-
-    private func selectCurrent() {
-        guard !results.isEmpty && selectedIndex < results.count else { return }
-        let result = results[selectedIndex]
-        if let localURL = result.localURL {
-            onSelect(localURL)
+        guard let result = session.selectedResult else { return }
+        session.recordAcceptedDestination()
+        if let url = result.localURL {
+            onReveal(url.deletingLastPathComponent(), url)
         } else {
-            onSelectLocation?(result.location, result.isDirectory)
+            onSelectLocation?(result.location, false)
         }
-    }
-
-    private func revealCurrent() {
-        guard !results.isEmpty && selectedIndex < results.count else { return }
-        let result = results[selectedIndex]
-        if let selected = result.localURL {
-            // Navigate to containing folder and select the item
-            onReveal(selected.deletingLastPathComponent(), selected)
-        } else {
-            onSelectLocation?(result.location, result.isDirectory)
-        }
-    }
-
-    private func autocomplete() {
-        guard !results.isEmpty && selectedIndex < results.count else { return }
-        let selected = results[selectedIndex]
-        query = selected.subtitle
     }
 }
-
-// MARK: - Result Row
-
-struct QuickNavResultRow: View {
-    let result: QuickNavResult
-    let isSelected: Bool
-    let isFrecent: Bool
-    let icon: NSImage
-
-    private static let rowHeight: CGFloat = 40
-
-    init(result: QuickNavResult, isSelected: Bool, isFrecent: Bool) {
-        self.result = result
-        self.isSelected = isSelected
-        self.isFrecent = isFrecent
-
-        let systemIcon: NSImage
-        if result.isRemote {
-            systemIcon = NSImage(systemSymbolName: "network", accessibilityDescription: nil) ?? NSImage()
-        } else if let localURL = result.localURL {
-            let values = try? localURL.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey])
-            let workspaceIcon = NSWorkspace.shared.icon(forFile: localURL.path)
-            let isFolder = values?.isDirectory == true && values?.isPackage != true
-            systemIcon = isFolder ? FileItem.tintedFolderIcon(workspaceIcon) : workspaceIcon
-        } else {
-            systemIcon = NSImage()
-        }
-        systemIcon.size = NSSize(width: 20, height: 20)
-        self.icon = systemIcon
-    }
-
-    var body: some View {
-        HStack(alignment: .center, spacing: 10) {
-            // File/folder icon
-            Image(nsImage: icon)
-                .frame(width: 20, height: 20)
-
-            let theme = ThemeManager.shared.currentTheme
-
-            // Two-line display: filename + path
-            VStack(alignment: .leading, spacing: 2) {
-                // Line 1: Filename with star if frecent
-                HStack(spacing: 6) {
-                    Text(result.title)
-                        .font(Font(theme.font(size: 13)))
-                        .foregroundColor(Color(isSelected ? theme.selectionText : theme.textPrimary))
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-
-                    if isFrecent {
-                        Image(systemName: "star.fill")
-                            .font(.system(size: 9))
-                            .foregroundColor(Color(isSelected ? theme.selectionText : theme.textSecondary))
-                    }
-
-                    if let hostLabel = result.hostLabel {
-                        Text(hostLabel)
-                            .font(Font(theme.uiFont(size: 10, weight: .medium)))
-                            .foregroundColor(Color(theme.textSecondary))
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(Color(theme.raised))
-                            .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color(theme.hairline), lineWidth: 1))
-                            .clipShape(RoundedRectangle(cornerRadius: 4))
-                    }
-                }
-
-                // Line 2: Full path (secondary, smaller)
-                Text(result.subtitle)
-                    .font(Font(theme.font(size: 11)))
-                    .foregroundColor(Color(isSelected ? theme.selectionText : theme.textSecondary))
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-            }
-
-            Spacer()
-
-            // Enter symbol for selected row
-            if isSelected {
-                Text("↵")
-                    .font(Font(theme.font(size: 12)))
-                    .foregroundColor(Color(theme.selectionText))
-            }
-        }
-        .padding(.horizontal, 10)
-        .frame(height: Self.rowHeight)
-        .background(
-            RoundedRectangle(cornerRadius: 6)
-                .fill(isSelected ? Color(ThemeManager.shared.currentTheme.selectionFill) : Color.clear)
-        )
-        .padding(.horizontal, 8)
-        .contentShape(Rectangle())
-        .accessibilityIdentifier("quickNavResultRow")
-    }
-
-    static var height: CGFloat { rowHeight }
-}
-
-#if canImport(PreviewsMacros)
-    #Preview {
-        QuickNavView(
-            onSelect: { url in print("Selected: \(url)") },
-            onReveal: { folder, item in print("Reveal: \(item) in \(folder)") },
-            onDismiss: { print("Dismissed") }
-        )
-    }
-#endif
