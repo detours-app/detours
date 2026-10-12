@@ -115,7 +115,8 @@ final class OpenWithUITests: BaseUITest {
     }
 
     private func chooseEditor() throws {
-        let editor = app.menuItems.matching(NSPredicate(format: "title BEGINSWITH[c] %@", "Redmargin")).firstMatch
+        let submenu = app.menus.containing(.menuItem, identifier: "Other...").firstMatch
+        let editor = submenu.menuItems.matching(NSPredicate(format: "title BEGINSWITH[c] %@", "Redmargin")).firstMatch
         XCTAssertTrue(editor.waitForExistence(timeout: 2), "The installed folder-capable editor should be listed")
         XCTAssertTrue(editor.isEnabled)
         editor.click()
@@ -151,10 +152,9 @@ final class OpenWithUITests: BaseUITest {
 
     private func assertLocalRecord(count: Int, names: [String]) throws {
         let dispatched = waitForCondition { (try? self.records().count) == count }
-        XCTAssertTrue(dispatched, "Open With count \(count); recorded=\(try records().count);"
-            + " windows=\(app.windows.allElementsBoundByIndex.map(\.title));"
-            + " text=\(app.staticTexts.allElementsBoundByIndex.map(\.label));"
-            + " menus=\(app.menuItems.allElementsBoundByIndex.map(\.title))")
+        let recordedCount = try records().count
+        XCTAssertTrue(dispatched, "Open With count \(count); recorded=\(recordedCount);"
+            + " windows=\(app.windows.allElementsBoundByIndex.map(\.title))")
         let record = try XCTUnwrap(records().last)
         XCTAssertEqual(record.route, "local")
         XCTAssertEqual(record.application, editorPath)
