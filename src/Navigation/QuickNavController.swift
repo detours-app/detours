@@ -70,9 +70,6 @@ final class QuickNavController {
             },
             onDismiss: { [weak self] in
                 self?.dismiss()
-            },
-            onRestoreFieldSelection: { [weak self] in
-                self?.restoreFieldSelection()
             }
         )
 
@@ -176,16 +173,6 @@ final class QuickNavController {
             return true
         }
         return false
-    }
-
-    private func restoreFieldSelection() {
-        DispatchQueue.main.async { [weak self] in
-            guard let self, let session = self.session, let selection = session.fieldSelectionToRestore,
-                  let editor = self.panel?.firstResponder as? NSTextView,
-                  editor.isFieldEditor, editor.string == session.query else { return }
-            editor.setSelectedRange(selection)
-            session.fieldSelectionToRestore = nil
-        }
     }
 
     /// Dismiss the panel.
