@@ -15,7 +15,8 @@ struct QuickNavResultRow: View {
         if let url = result.localURL {
             let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey])
             let original = NSWorkspace.shared.icon(forFile: url.path)
-            image = values?.isDirectory == true && values?.isPackage != true ? FileItem.tintedFolderIcon(original) : original
+            image = values?.isDirectory == true && values?.isPackage != true
+                ? FileItem.tintedFolderIcon(original, onSelection: isSelected) : original
         } else {
             image = NSImage(systemSymbolName: result.isDirectory ? "folder.fill" : "doc", accessibilityDescription: nil) ?? NSImage()
         }

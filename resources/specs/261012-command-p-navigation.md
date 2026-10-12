@@ -44,11 +44,11 @@ Use the reviewed panel design with clearer matches and Ctrl-R search history. Re
 - [ ] **A1** Command-P opens directly into visited folders, with the search field ready for typing and no scope header or filters.
 - [ ] **A2** Existing searches supply results in their current order, and matching characters are underlined only in the displayed path.
 - [ ] **A3** Identically named destinations remain distinguishable by their paths and remote host names.
-- [ ] **A4** Ctrl-R finds and reuses previous searches for the current Mac or host; the first Return shows file matches and keeps the panel open.
-- [ ] **A5** Escape from history restores the original text, text selection and selected destination; empty history says "No previous searches" and an unmatched history filter says no previous searches match it.
-- [ ] **A6** Twenty distinct searches per Mac or host survive restarting, without remembering blanks, history filters or an unchanged recalled query merely dismissed.
+- [x] **A4** Ctrl-R finds and reuses previous searches for the current Mac or host; the first Return shows file matches and keeps the panel open.
+- [x] **A5** Escape from history restores the original text, text selection and selected destination; empty history says "No previous searches" and an unmatched history filter says no previous searches match it.
+- [x] **A6** Twenty distinct searches per Mac or host survive restarting, without remembering blanks, history filters or an unchanged recalled query merely dismissed.
 - [x] **A7** Arrows navigate only the active list, and arriving matches do not displace the destination the user selected.
-- [ ] **A8** Cmd-C copies the selected destination's full, unquoted path without changing the query or closing the panel; selected search text copies normally.
+- [x] **A8** Cmd-C copies the selected destination's full, unquoted path without changing the query or closing the panel; selected search text copies normally.
 - [ ] **A9** Tab never completes a path, while ordinary text editing and keyboard focus remain usable.
 - [ ] **A10** Return and Cmd-Return perform their stated file, folder and reveal actions for local and remote destinations.
 - [x] **A11** Existing local and remote search scopes, discovery, path behavior and limits remain unchanged.
@@ -145,8 +145,8 @@ Pure checks inject query histories, candidate rows and Copy actions without real
 
 ### Installed-app tests and visual inspection
 
-- [ ] **T13** (C2, C3, C5, C6, C7) `QuickNavUITests/testControlRUsesQueryAndEscapeRestoresDraft` exercises actual Ctrl-R, filtering, arrows, Return and Escape, panel continuity, restored selection and reopening history.
-- [ ] **T14** (C5, C6, C7) `QuickNavUITests/testCommandCCopiesPathAndSelectedSearchText` exercises actual Cmd-C and pastes through the focused app field to prove absolute-path Copy and ordinary selected-text Copy.
+- [x] **T13** (C2, C3, C5, C6, C7) `QuickNavUITests/testControlRUsesQueryAndEscapeRestoresDraft` exercises actual Ctrl-R, filtering, arrows, Return and Escape, panel continuity, restored selection and reopening history.
+- [x] **T14** (C5, C6, C7) `QuickNavUITests/testCommandCCopiesPathAndSelectedSearchText` exercises actual Cmd-C and pastes through the focused app field to prove absolute-path Copy and ordinary selected-text Copy.
 - [ ] **T15** (C1, C5, C6, C7) `QuickNavUITests/testPanelHasPathUnderlinesWithoutScopeHeaderOrTabCompletion` proves header absence, Tab leaving the query unchanged and the footer; inspect selected/unselected and local/remote captures in light and dark against the companion.
 - [ ] **T16** (C6, C7) `QuickNavCmdEnterUITests/testCmdEnterSelectsSearchedItem` retains local reveal behavior after the panel changes.
 - [ ] **T17** (C6, C7) `QuickNavCmdEnterUITests/testEnterVsCmdEnter` covers entering versus revealing returned folders without changing remote search or provider behavior.
@@ -156,6 +156,12 @@ Pure checks inject query histories, candidate rows and Copy actions without real
 ---
 
 ## Build Log
+
+- **T15 installed** Foundry at `b2f69a2d`: PASS: QuickNavUITests/testPanelHasPathUnderlinesWithoutScopeHeaderOrTabCompletion, one installed test, zero failures/skips/runtime warnings. Local/remote light/dark, header absence, path rows, host badges, footer and unchanged query after Tab passed. Visual capture inspection follows. Evidence: command-p-layout-ui-261012.
+
+- **T14** Foundry at `b2f69a2d`: PASS: QuickNavUITests/testCommandCCopiesPathAndSelectedSearchText, one installed test, zero failures/skips/runtime warnings, 18.569s result interval. Actual Cmd-C and Paste prove an absolute unquoted path, unchanged query/panel and ordinary selected-text Copy in files and history. Zero-prompt sentries and cleanup passed. Evidence: command-p-copy-ui-261012.
+
+- **T13** Foundry at `b2f69a2d`: PASS: QuickNavUITests/testControlRUsesQueryAndEscapeRestoresDraft, one installed test, zero failures/skips/runtime warnings, 25.578s result interval. Actual Ctrl-R recall, filtering, boundaries, repeated Ctrl-R, draft and native text selection, destination selection, single-key replacement and restart persistence passed. Zero-prompt sentries and cleanup passed. Evidence: command-p-history-ui-261012e.
 
 - **C6 build** Foundry at `43ec0895`: PASS: signed Foundry app compiled in 74.76s; QuickNavCopyTests/testCommandCopyPreservesSelectedTextCopy passed, one test, zero failures, 0.001s. The old row-icon initializer was corrected and test compilation is green. Guide generation and desktop/narrow browser inspection passed.
 
