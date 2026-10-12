@@ -81,8 +81,7 @@ final class SystemIntegrationTests: XCTestCase {
 
         let titles = menu?.items.map { $0.title } ?? []
         XCTAssertTrue(titles.contains("Open"), "Menu should have Open item")
-        // Open With should not appear for folders
-        XCTAssertFalse(titles.contains("Open With"), "Menu should NOT have Open With item for folder")
+        XCTAssertTrue(titles.contains("Open With"), "Menu should have Open With item for folder")
     }
 
     @MainActor
@@ -113,8 +112,7 @@ final class SystemIntegrationTests: XCTestCase {
         XCTAssertTrue(titles.contains("Move to Trash"), "Menu should have Move to Trash item")
         // Rename should not appear for multiple selection
         XCTAssertFalse(titles.contains("Rename"), "Menu should NOT have Rename item for multi-selection")
-        // Open With should not appear for multiple files
-        XCTAssertFalse(titles.contains("Open With"), "Menu should NOT have Open With item for multi-selection")
+        XCTAssertTrue(titles.contains("Open With"), "Menu should have Open With item for multi-selection")
     }
 
     @MainActor
