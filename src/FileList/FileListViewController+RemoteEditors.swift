@@ -4,11 +4,12 @@ extension FileListViewController {
     nonisolated static func remoteEditorURL(
         scheme: RemoteEditorApplication.RemoteScheme,
         sshTarget: String,
-        path: String
+        path: String,
+        isDirectory: Bool = false
     ) -> URL? {
         switch scheme {
         case .redmargin:
-            return redmarginRemoteURL(sshTarget: sshTarget, path: path)
+            return redmarginRemoteURL(sshTarget: sshTarget, path: path, isDirectory: isDirectory)
         case .vscodeRemote(let urlScheme):
             return vsCodeFamilyRemoteURL(urlScheme: urlScheme, sshTarget: sshTarget, path: path)
         case .zedSSH:
@@ -16,14 +17,14 @@ extension FileListViewController {
         }
     }
 
-    nonisolated private static func redmarginRemoteURL(sshTarget: String, path: String) -> URL? {
+    nonisolated private static func redmarginRemoteURL(sshTarget: String, path: String, isDirectory: Bool) -> URL? {
         var components = URLComponents()
         components.scheme = "redmargin"
         components.host = "open"
         components.queryItems = [
             URLQueryItem(name: "host", value: sshTarget),
             URLQueryItem(name: "path", value: path),
-            URLQueryItem(name: "kind", value: "file"),
+            URLQueryItem(name: "kind", value: isDirectory ? "folder" : "file"),
         ]
         return components.url
     }
@@ -170,8 +171,8 @@ struct RemoteEditorApplication: Equatable {
     let appURL: URL
     let scheme: RemoteScheme
 
-    func remoteURL(sshTarget: String, path: String) -> URL? {
-        FileListViewController.remoteEditorURL(scheme: scheme, sshTarget: sshTarget, path: path)
+    func remoteURL(sshTarget: String, path: String, isDirectory: Bool = false) -> URL? {
+        FileListViewController.remoteEditorURL(scheme: scheme, sshTarget: sshTarget, path: path, isDirectory: isDirectory)
     }
 }
 

@@ -28,7 +28,8 @@ extension FileListViewController: NSMenuItemValidation {
         case #selector(openFromContextMenu(_:)):
             return !selectedLocations.isEmpty
         case #selector(openWithApp(_:)), #selector(openRemoteWithEditor(_:)), #selector(openWithOtherApp(_:)):
-            return !selectedLocations.isEmpty && !isSharedTopLevelView
+            guard let request = menuItem.representedObject as? OpenWithRequest else { return false }
+            return Self.canOpenWith(request.items) && !isSharedTopLevelView
         case #selector(duplicateStructureFromContextMenu(_:)):
             if let item = menuItem.representedObject as? FileItem {
                 return item.isLocal && item.isNavigableFolder && !isSharedTopLevelView

@@ -192,6 +192,14 @@ final class SystemIntegrationTests: XCTestCase {
             redmarginURL.absoluteString,
             "redmargin://open?host=foundry&path=/Users/smith/dev/detours/remote%20file.txt&kind=file"
         )
+        let folderURL = try XCTUnwrap(FileListViewController.remoteEditorURL(
+            scheme: .redmargin, sshTarget: "user@foundry", path: "/remote/Folder & Project", isDirectory: true
+        ))
+        let components = try XCTUnwrap(URLComponents(url: folderURL, resolvingAgainstBaseURL: false))
+        let query = Dictionary(uniqueKeysWithValues: (components.queryItems ?? []).map { ($0.name, $0.value) })
+        XCTAssertEqual(query["host"], "user@foundry")
+        XCTAssertEqual(query["path"], "/remote/Folder & Project")
+        XCTAssertEqual(query["kind"], "folder")
     }
 
     @MainActor

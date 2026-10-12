@@ -27,8 +27,7 @@ extension FileListViewController: FileListContextMenuDelegate {
             }
 
             // Open With submenu
-            let supportsOpenWith = !hasRemoteSelection || (items.count == 1 && singleItem?.isNavigableFolder == false)
-            if !isSharedTopLevelView, items.allSatisfy({ !$0.isSymbolicLink }), supportsOpenWith {
+            if !isSharedTopLevelView, Self.canOpenWith(items) {
                 let openWithMenu = buildOpenWithMenu(for: items)
                 let openWithItem = NSMenuItem(title: "Open With", action: nil, keyEquivalent: "")
                 openWithItem.submenu = openWithMenu
