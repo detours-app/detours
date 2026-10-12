@@ -70,6 +70,9 @@ final class QuickNavController {
             },
             onDismiss: { [weak self] in
                 self?.dismiss()
+            },
+            onRestoreFieldSelection: { [weak self] in
+                self?.restoreFieldSelection()
             }
         )
 
@@ -118,12 +121,70 @@ final class QuickNavController {
         panel.makeKeyAndOrderFront(nil)
 
         // Monitor for clicks outside to dismiss
-        eventMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
+        eventMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .keyDown]) { [weak self] event in
             guard let self = self, let panel = self.panel else { return event }
+            if event.type == .keyDown {
+                return self.handleKeyDown(event) ? nil : event
+            }
             if event.window != panel {
                 self.dismiss()
             }
             return event
+        }
+    }
+
+    private func handleKeyDown(_ event: NSEvent) -> Bool {
+        guard let panel, event.window == panel, let session else { return false }
+        let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting(.capsLock)
+        let editor = panel.firstResponder as? NSTextView
+        let ownsField = editor?.isFieldEditor == true && editor?.isEditable == true
+        guard editor?.hasMarkedText() != true else { return false }
+        if modifiers.isEmpty, event.keyCode == 53 {
+            if session.mode == .history {
+                session.cancelHistory()
+            } else {
+                dismiss()
+            }
+            return true
+        }
+        guard ownsField, let editor else { return false }
+        if modifiers == .control, event.charactersIgnoringModifiers == "r" {
+            session.enterHistory(fieldSelection: editor.selectedRange())
+            return true
+        }
+        if event.charactersIgnoringModifiers == "c" {
+            return session.copySelectedPath(modifiers: modifiers, fieldSelection: editor.selectedRange(), isComposing: false) { path in
+                NSPasteboard.general.clearContents()
+                return NSPasteboard.general.setString(path, forType: .string)
+            }
+        }
+        if modifiers.isEmpty, event.keyCode == 125 || event.keyCode == 126 {
+            session.moveSelection(by: event.keyCode == 125 ? 1 : -1)
+            return true
+        }
+        if modifiers == .command, event.keyCode == 36 {
+            if session.mode == .history {
+                session.useSelectedHistoryQuery()
+            } else if let result = session.selectedResult {
+                session.recordAcceptedDestination()
+                if let url = result.localURL {
+                    handleReveal(folder: url.deletingLastPathComponent(), itemToSelect: url)
+                } else {
+                    handleSelectLocation(result.location, isDirectory: false)
+                }
+            }
+            return true
+        }
+        return false
+    }
+
+    private func restoreFieldSelection() {
+        DispatchQueue.main.async { [weak self] in
+            guard let self, let session = self.session, let selection = session.fieldSelectionToRestore,
+                  let editor = self.panel?.firstResponder as? NSTextView,
+                  editor.isFieldEditor, editor.string == session.query else { return }
+            editor.setSelectedRange(selection)
+            session.fieldSelectionToRestore = nil
         }
     }
 
