@@ -53,9 +53,7 @@ final class ReleaseQuickOpenCaptureTests: BaseUITest {
         app.leftPaneOutlineView.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
         openQuickNavForKeyboardInput()
         app.textFields["quickNavSearchField"].typeText(".tsx")
-        let scope = app.staticTexts["quickNavScopeHeader"]
-        let scopeText = scope.label.isEmpty ? (scope.value as? String ?? "") : scope.label
-        XCTAssertTrue(scopeText.contains(target), "The remote search must name its host")
+        XCTAssertFalse(app.staticTexts["quickNavScopeHeader"].exists)
         XCTAssertTrue(waitForCondition(timeout: 30) { !self.app.descendants(matching: .any)["quickNavSearchSpinner"].exists },
                       "Capture completed results, not a loading state")
         let searchPanel = app.windows.containing(.textField, identifier: "quickNavSearchField").firstMatch
@@ -69,6 +67,8 @@ final class ReleaseQuickOpenCaptureTests: BaseUITest {
         ).firstMatch
         XCTAssertTrue(matchingFile.exists, "The remote search must display a matching file, not just recent folders")
         XCTAssertTrue(searchPanel.staticTexts["TaskCard.tsx"].exists, "The sample project must be visible in the captured results")
+        XCTAssertTrue(searchPanel.staticTexts.matching(identifier: "quickNavHostBadge").firstMatch.exists,
+                      "The remote results must name their host")
         attachScreenshot("release-dark-quick-open-remote", of: searchPanel)
         pressKey(.escape)
     }

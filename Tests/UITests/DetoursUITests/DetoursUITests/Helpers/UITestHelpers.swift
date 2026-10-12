@@ -576,12 +576,7 @@ extension BaseUITest {
     func openQuickNav(timeout: TimeInterval = 3) {
         chooseGoMenuItem("Quick Open", timeout: timeout)
 
-        let scopeHeader = app.staticTexts["quickNavScopeHeader"]
         let searchField = app.textFields["quickNavSearchField"]
-        XCTAssertTrue(
-            scopeHeader.waitForExistence(timeout: timeout),
-            "Quick Open scope should become ready"
-        )
         XCTAssertTrue(
             searchField.waitForExistence(timeout: timeout),
             "Quick Open search field should become ready"
