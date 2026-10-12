@@ -145,6 +145,10 @@ final class QuickNavController {
             return true
         }
         guard ownsField, let editor else { return false }
+        if modifiers.contains(.command), [123, 124, 125, 126].contains(event.keyCode) {
+            editor.keyDown(with: event)
+            return true
+        }
         if modifiers == .control, event.charactersIgnoringModifiers == "r" {
             QuickNavSearchField.recordEditorState(editor, phase: "history-entry")
             session.enterHistory(fieldSelection: editor.selectedRange())
