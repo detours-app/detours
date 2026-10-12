@@ -28,8 +28,8 @@ final class OpenWithUITests: BaseUITest {
         XCTAssertEqual(try requestRemotePaneState().selectedLocations.count, 2)
         try openSubmenu(on: "file1.txt")
         capture("multiple-documents-menu")
-        try chooseEditor()
-        try assertLocalRecord(count: 1, names: ["file1.txt", "file2.txt"])
+        try chooseEditor(named: "TextEdit")
+        try assertLocalRecord(count: 1, names: ["file1.txt", "file2.txt"], application: "/System/Applications/TextEdit.app")
 
         try openOther(on: "file1.txt", message: "Choose an application to open 2 items")
         capture("multiple-documents-picker")
@@ -114,10 +114,10 @@ final class OpenWithUITests: BaseUITest {
         XCTAssertTrue(app.menuItems["Other..."].waitForExistence(timeout: 2))
     }
 
-    private func chooseEditor() throws {
+    private func chooseEditor(named name: String = "Redmargin") throws {
         let submenu = app.menus.containing(.menuItem, identifier: "Other...").firstMatch
-        let editor = submenu.menuItems.matching(NSPredicate(format: "title BEGINSWITH[c] %@", "Redmargin")).firstMatch
-        XCTAssertTrue(editor.waitForExistence(timeout: 2), "The installed folder-capable editor should be listed")
+        let editor = submenu.menuItems.matching(NSPredicate(format: "title BEGINSWITH[c] %@", name)).firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 2), "The installed application should be listed: \(name)")
         XCTAssertTrue(editor.isEnabled)
         editor.click()
     }
@@ -150,14 +150,14 @@ final class OpenWithUITests: BaseUITest {
         return try JSONDecoder().decode([Record].self, from: Data(contentsOf: url))
     }
 
-    private func assertLocalRecord(count: Int, names: [String]) throws {
+    private func assertLocalRecord(count: Int, names: [String], application: String? = nil) throws {
         let dispatched = waitForCondition { (try? self.records().count) == count }
         let recordedCount = try records().count
         XCTAssertTrue(dispatched, "Open With count \(count); recorded=\(recordedCount);"
             + " windows=\(app.windows.allElementsBoundByIndex.map(\.title))")
         let record = try XCTUnwrap(records().last)
         XCTAssertEqual(record.route, "local")
-        XCTAssertEqual(record.application, editorPath)
+        XCTAssertEqual(record.application, application ?? editorPath)
         XCTAssertEqual(record.sources.map(\.name), names)
         XCTAssertEqual(record.sources.map(\.path), names.map { uiTestRootURL.appendingPathComponent($0).path })
         XCTAssertEqual(record.urls.compactMap { URL(string: $0)?.path }, record.sources.map(\.path))
