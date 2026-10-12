@@ -33,7 +33,7 @@ Do not offer Open With for a selection combining local and remote items. Preserv
 - [x] **A2** Application choices support every selected local item, with a shared default shown first only when applicable.
 - [ ] **A3** Menu choices and Other open the complete original selection; cancelling opens nothing.
 - [x] **A4** Other remains available when no common application is found.
-- [ ] **A5** Remote editors receive every selected document or folder with its correct host and path; Redmargin distinguishes folders from documents.
+- [x] **A5** Remote editors receive every selected document or folder with its correct host and path; Redmargin distinguishes folders from documents.
 - [ ] **A6** Unsupported applications cannot download remote folders and show an explanatory error.
 - [ ] **A7** Ordinary Open and single-document Open With retain their behavior.
 - [ ] **A8** The changed menu and picker run without a launch crash on Foundry and the verified app is installed on Spectre.
@@ -61,7 +61,7 @@ Application associations can differ between selected items. Use their intersecti
 ### Implementation Plan
 
 - [x] **C1** Extend local Open With menus and Other to captured selections in FileListViewController+OpenWith.swift; split existing remote helpers into FileListViewController+RemoteEditors.swift and add focused deterministic tests.
-- [ ] **C2** Extend remote Open With to all captured items and folder-aware Redmargin URLs, retaining document download routes and existing menu restrictions.
+- [x] **C2** Extend remote Open With to all captured items and folder-aware Redmargin URLs, retaining document download routes and existing menu restrictions.
 - [ ] **C3** Add installed OpenWithUITests using the existing guarded opening workflow and final-opening recording; update the user guide and qualification matrix.
 
 ## Testing
@@ -72,8 +72,8 @@ All executable verification runs on Foundry. Commit on Spectre, synchronize the 
 - [x] **T2** (C1) OpenWithTests/testMenuIncludesOnlyApplicationsForEverySelectedItem checks intersection, ordering, shared defaults, mixed folders/documents and Other without common applications.
 - [x] **T3** (C1) OpenWithTests/testMenuActionUsesCompleteCapturedSelection checks full opening after the current selection changes.
 - [x] **T4** (C1) OpenWithTests/testOtherActionUsesCapturedSelectionAndCancellationDoesNothing checks the captured picker completion and cancellation.
-- [ ] **T5** (C2) OpenWithTests/testRemoteSelectionPreservesNativeEditorAndDownloadedDocumentRoutes checks complete native remote requests, document downloads and unsupported folders without side effects.
-- [ ] **T6** (C2) SystemIntegrationTests/testRemoteEditorURLsUseSSHTargetAndPath and testContextMenuBuildsRemoteOpenWithWithoutLocalURLAssumptions check existing editor formats and Redmargin folder kinds.
+- [x] **T5** (C2) OpenWithTests/testRemoteSelectionPreservesNativeEditorAndDownloadedDocumentRoutes checks complete native remote requests, document downloads and unsupported folders without side effects.
+- [x] **T6** (C2) SystemIntegrationTests/testRemoteEditorURLsUseSSHTargetAndPath and testContextMenuBuildsRemoteOpenWithWithoutLocalURLAssumptions check existing editor formats and Redmargin folder kinds.
 - [ ] **T7** (C3) OpenWithUITests/testMultipleDocumentsUseMenuAndOtherPicker exercises the installed context menu and actual application picker.
 - [ ] **T8** (C3) OpenWithUITests/testLocalFolderUsesMenuAndOtherPicker exercises a local folder and inspects native menu and picker captures.
 - [ ] **T9** (C3) OpenWithUITests/testRemoteFolderUsesNativeEditorFolderURL exercises remote folder selection through the installed menu.
@@ -88,3 +88,7 @@ All executable verification runs on Foundry. Commit on Spectre, synchronize the 
 - **T4** Captured picker completion and cancellation passed on Foundry at 8e900dd5.
 
 - **C1,T1,A1,A2,A4** Local captured menus and Other passed the signed build and all five named Foundry checks. Application choices support the entire selection and Other stays available.
+
+- **T5** Complete native remote requests, remote folder rejection, downloaded-document requests and mixed-selection menus passed on Foundry at 7a021191.
+
+- **C2,T6,A5** Remote complete selections, Redmargin folder kinds and existing editor menu/URL formats passed three focused Foundry checks. Installed picker and error presentation are checked in C3.

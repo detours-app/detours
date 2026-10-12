@@ -2,6 +2,9 @@
 
 | Check | Commit | Result |
 | --- | --- | --- |
+| Open With T6 remote menu, 2026-10-12 | `7a021191` | PASS: SystemIntegrationTests/testContextMenuBuildsRemoteOpenWithWithoutLocalURLAssumptions, one test, zero failures, 0.118s. The remote single-document menu retains installed native editor choices and Other. |
+| Open With T6 URL formats, 2026-10-12 | `7a021191` | PASS: SystemIntegrationTests/testRemoteEditorURLsUseSSHTargetAndPath, one test, zero failures, 0.001s. Existing file URL formats remain correct and Redmargin folder requests preserve spaces, ampersands and SSH targets. |
+| Open With T5, 2026-10-12 | `7a021191` | PASS: OpenWithTests/testRemoteSelectionPreservesNativeEditorAndDownloadedDocumentRoutes, one test, zero failures, 0.077s. Complete remote editor requests preserve host/path and distinguish folders; unsupported folders fail before opening, document download requests remain complete, and mixed local/remote menus omit Open With. Signed Foundry build passed in 63.16s. |
 | Open With T1 multiple, 2026-10-12 | `8e900dd5` | PASS: SystemIntegrationTests/testContextMenuBuildsForMultipleSelection, one test, zero failures, 0.132s. Two real temporary documents expose Open With. |
 | Open With T1 folder, 2026-10-12 | `8e900dd5` | PASS: SystemIntegrationTests/testContextMenuBuildsForFolder, one test, zero failures, 0.132s. A real temporary folder exposes Open With. |
 | Open With T4, 2026-10-12 | `8e900dd5` | PASS: OpenWithTests/testOtherActionUsesCapturedSelectionAndCancellationDoesNothing, one test, zero failures, 0.098s. Picker completion opened both original documents after selection changed; cancel and missing application opened nothing. |
