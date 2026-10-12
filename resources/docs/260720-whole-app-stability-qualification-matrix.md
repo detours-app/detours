@@ -60,7 +60,7 @@ Each row has these fields:
 | VIEW-004 | View > Show/Hide Status Bar | Both status bars toggle together and report correct selected/visible/total counts when shown. | L,A,I,S,D,M,W | P,U | `StatusBarCountTests`; `Q.sessionAppearance` | L1,L3 | Passed | - |
 | VIEW-005 | View > Toggle Sidebar / Command-0 | The sidebar fully collapses or restores, preserving equal content panes and persisted visibility. | L,A,I,S,D,M,W | P,U,R | `SidebarTests`; `WindowPaneGeometryUITests`; `Q.sessionAppearance` | L1,L3 | Passed | - |
 | VIEW-006 | View > Equalize Panes / Control-Command-= | Content panes become equal width independent of sidebar width and persist usable geometry. | - | P,U,R | `EqualSplitIndicatorViewTests`; `WindowPaneGeometryUITests` | L1,L3 | Passed | - |
-| NAV-001 | Go > Quick Open / Command-P | Search is scoped to the active local or remote tab, ranks results, handles hidden policy, and opens/navigates selected results. | L,A,I,S,D,M,W | P,U,X | `QuickNavTests`; `RemoteQuickOpenUITests`; `QuickNavCmdEnterUITests`; `Q.openAndInspect` | L1,L2,L3 | Passed | - |
+| NAV-001 | Go > Quick Open / Command-P | Existing local/remote searches retain their scope, ranking and hidden policy; the panel opens/reveals destinations, recalls queries with Control-R and copies unquoted paths while preserving native text editing. | L,A,I,S,D,M,W | P,U,X | `QuickNavTests`; `QuickNavHistoryTests`; `QuickNavCopyTests`; `QuickNavUITests`; `RemoteQuickOpenUITests`; `QuickNavCmdEnterUITests`; `Q.openAndInspect` | L1,L2,L3 | Passed | - |
 | NAV-002 | Go > Back / Command-Left | Back navigates the active tab history without changing pane or tab ownership. | L,A,I,S,D,M,W | P,U | `PaneViewControllerTests`; `Q.refreshAndView` | L1,L3 | Passed | - |
 | NAV-003 | Go > Forward / Command-Right | Forward navigates the active tab history without changing pane or tab ownership. | L,A,I,S,D,M,W | P,U | `PaneViewControllerTests`; `Q.refreshAndView` | L1,L3 | Passed | - |
 | NAV-004 | Go > Enclosing Folder / Command-Up | Parent navigation selects the directory just left when possible. | L,A,I,S,D,M,W | P,U | `FileListResponderTests+Navigation`; `Q.refreshAndView` | L1,L3 | Passed | - |
@@ -186,6 +186,7 @@ The census is mechanically audited by `qualification.sh audit-matrix`: main-menu
 | `260902-symlinks-in-copy-and-move` | FILE-015, VIEW-009, XFER-001..003 |
 | `260925-remote-operation-reliability` | EDIT-001, REMOTE-001..005, XFER-002..003, XFER-005 |
 | `261010-rar-extraction` | FILE-010, REMOTE-001..003 |
+| `261012-command-p-navigation` | NAV-001, NAV-009, ACCESS-001 |
 
 ## Final Run Records
 

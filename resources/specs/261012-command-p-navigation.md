@@ -41,18 +41,18 @@ Use the reviewed panel design with clearer matches and Ctrl-R search history. Re
 
 ### Acceptance Criteria
 
-- [ ] **A1** Command-P opens directly into visited folders, with the search field ready for typing and no scope header or filters.
-- [ ] **A2** Existing searches supply results in their current order, and matching characters are underlined only in the displayed path.
-- [ ] **A3** Identically named destinations remain distinguishable by their paths and remote host names.
+- [x] **A1** Command-P opens directly into visited folders, with the search field ready for typing and no scope header or filters.
+- [x] **A2** Existing searches supply results in their current order, and matching characters are underlined only in the displayed path.
+- [x] **A3** Identically named destinations remain distinguishable by their paths and remote host names.
 - [x] **A4** Ctrl-R finds and reuses previous searches for the current Mac or host; the first Return shows file matches and keeps the panel open.
 - [x] **A5** Escape from history restores the original text, text selection and selected destination; empty history says "No previous searches" and an unmatched history filter says no previous searches match it.
 - [x] **A6** Twenty distinct searches per Mac or host survive restarting, without remembering blanks, history filters or an unchanged recalled query merely dismissed.
 - [x] **A7** Arrows navigate only the active list, and arriving matches do not displace the destination the user selected.
 - [x] **A8** Cmd-C copies the selected destination's full, unquoted path without changing the query or closing the panel; selected search text copies normally.
-- [ ] **A9** Tab never completes a path, while ordinary text editing and keyboard focus remain usable.
-- [ ] **A10** Return and Cmd-Return perform their stated file, folder and reveal actions for local and remote destinations.
+- [x] **A9** Tab never completes a path, while ordinary text editing and keyboard focus remain usable.
+- [x] **A10** Return and Cmd-Return perform their stated file, folder and reveal actions for local and remote destinations.
 - [x] **A11** Existing local and remote search scopes, discovery, path behavior and limits remain unchanged.
-- [ ] **A12** The panel follows the prototype in light and dark appearance, including legible path underlines, list headings and keyboard hints.
+- [x] **A12** The panel follows the prototype in light and dark appearance, including legible path underlines, list headings and keyboard hints.
 
 ### Out of scope
 
@@ -60,6 +60,7 @@ Use the reviewed panel design with clearer matches and Ctrl-R search history. Re
 - History buttons, history-management controls, operating-system badges and Tab completion.
 - Search-engine work: matching or ranking changes, discovery predicates, remote helper changes, new path resolution, new search roots or indexes, and provider changes.
 - New failure demonstrations or a generic unavailable-search screen.
+- Open With for multiple documents and folders, including folder-capable apps such as Redmargin, is a separate change after this interface work is on main, as agreed on 12 October 2026.
 
 ---
 
@@ -117,8 +118,8 @@ Keep existing local Return behavior. Fix remote Cmd-Return to reveal a folder in
 - [x] **C3** Keep history transitions and location-based selection in `QuickNavSessionState`, removing result matching/ranking so existing source results pass through unchanged.
 - [x] **C4** Remove the out-of-scope discovery work and retain existing local traversal, Spotlight, POSIX find, Windows find, connection scope and path behavior.
 - [x] **C5** Wire Ctrl-R, plain-path Cmd-C and text-selection restoration through the native controller; remove Tab completion and preserve ordinary editing/composition.
-- [ ] **C6** Translate the reviewed panel, rows, path-only underlines, headings, status and footer into native views; remove the scope header and frequency star and make remote Cmd-Return reveal the returned item in its existing parent.
-- [ ] **C7** Update the affected UI helpers, focused interface tests and Quick Open guide; regenerate the HTML guide.
+- [x] **C6** Translate the reviewed panel, rows, path-only underlines, headings, status and footer into native views; remove the scope header and frequency star and make remote Cmd-Return reveal the returned item in its existing parent.
+- [x] **C7** Update the affected UI helpers, focused interface tests and Quick Open guide; regenerate the HTML guide.
 
 ---
 
@@ -147,15 +148,27 @@ Pure checks inject query histories, candidate rows and Copy actions without real
 
 - [x] **T13** (C2, C3, C5, C6, C7) `QuickNavUITests/testControlRUsesQueryAndEscapeRestoresDraft` exercises actual Ctrl-R, filtering, arrows, Return and Escape, panel continuity, restored selection and reopening history.
 - [x] **T14** (C5, C6, C7) `QuickNavUITests/testCommandCCopiesPathAndSelectedSearchText` exercises actual Cmd-C and pastes through the focused app field to prove absolute-path Copy and ordinary selected-text Copy.
-- [ ] **T15** (C1, C5, C6, C7) `QuickNavUITests/testPanelHasPathUnderlinesWithoutScopeHeaderOrTabCompletion` proves header absence, Tab leaving the query unchanged and the footer; inspect selected/unselected and local/remote captures in light and dark against the companion.
-- [ ] **T16** (C6, C7) `QuickNavCmdEnterUITests/testCmdEnterSelectsSearchedItem` retains local reveal behavior after the panel changes.
-- [ ] **T17** (C6, C7) `QuickNavCmdEnterUITests/testEnterVsCmdEnter` covers entering versus revealing returned folders without changing remote search or provider behavior.
-- [ ] **T18** (C6, C7) `RemoteQuickOpenUITests/testLocalPanelIsReadyWithoutScopeHeader` proves query readiness without a header through the updated shared helper, replacing `testLocalTabScopeHeader` and its `scopeText` helper.
+- [x] **T15** (C1, C5, C6, C7) `QuickNavUITests/testPanelHasPathUnderlinesWithoutScopeHeaderOrTabCompletion` proves header absence, Tab leaving the query unchanged and the footer; inspect selected/unselected and local/remote captures in light and dark against the companion.
+- [x] **T16** (C6, C7) `QuickNavCmdEnterUITests/testCmdEnterSelectsSearchedItem` retains local reveal behavior after the panel changes.
+- [x] **T17** (C6, C7) `QuickNavCmdEnterUITests/testEnterVsCmdEnter` covers entering versus revealing returned folders without changing remote search or provider behavior.
+- [x] **T18** (C6, C7) `RemoteQuickOpenUITests/testLocalPanelIsReadyWithoutScopeHeader` proves query readiness without a header through the updated shared helper, replacing `testLocalTabScopeHeader` and its `scopeText` helper.
 - [ ] **T19** (C1, C2, C3, C4, C5, C6, C7) Complete the signed Spectre install after the named Foundry checks and visual inspection are green; no full-suite campaign is included.
 
 ---
 
 ## Build Log
+
+- **C6 / C7 / A1–A12** The six named installed-app cases passed individually on Foundry, with zero prompts, skips or runtime warnings and clean teardown. Four native light/dark local/remote captures were inspected against the companion. The generated guide passed freshness/link/image validation and desktop/narrow browser inspection. Search-engine and connection sources remain byte-identical to `22c07f32`; navigation changes only the existing returned-item reveal action. Qualification census now includes this spec and its UI checks; the 102-row audit passes. Open With for multiple documents and folders is explicitly held for a separate change after main.
+
+- **T18** Foundry at `d61fc300`: PASS: RemoteQuickOpenUITests/testLocalPanelIsReadyWithoutScopeHeader, one installed test, zero failures/skips/runtime warnings. The shared helper waits for the search field, typing works without clicking it, and the panel stays header-free. Zero-prompt sentries and cleanup passed. Evidence: command-p-ready-ui-261012.
+
+- **T17** Foundry at `d61fc300`: PASS: QuickNavCmdEnterUITests/testEnterVsCmdEnter, one installed test, zero failures/skips/runtime warnings. Local Enter versus reveal passed; actual remote Cmd-Return stayed in the parent with FolderB selected, and Return entered FolderB. Zero-prompt sentries and cleanup passed. Evidence: command-p-folder-ui-261012.
+
+- **T16** Foundry at `d61fc300`: PASS: QuickNavCmdEnterUITests/testCmdEnterSelectsSearchedItem, one installed test, zero failures/skips/runtime warnings, 10.852s result interval. Cmd-Return reveals the searched local file in its parent and selects that exact item. Zero-prompt sentries and cleanup passed. Evidence: command-p-reveal-ui-261012.
+
+- **T15** Foundry at `d61fc300`: PASS: one installed test, zero failures/skips/runtime warnings, 28.001s result interval; zero-prompt sentries and cleanup passed. Inspected all four native captures against the companion: selected/unselected rows, plain filenames, path-only underlines including parent components, local/remote icons, host badges, headings and footer fit in light/dark. The selected-icon contrast defect is fixed. Evidence: command-p-layout-ui-261012b.
+
+- **T15 corrected installed** Foundry at `d61fc300`: PASS: QuickNavUITests/testPanelHasPathUnderlinesWithoutScopeHeaderOrTabCompletion, one installed test, zero failures/skips/runtime warnings. Signed build passed in 49.72s, all local/remote light/dark assertions passed; corrected-icon captures await inspection. Evidence: command-p-layout-ui-261012b.
 
 - **T15 installed** Foundry at `b2f69a2d`: PASS: QuickNavUITests/testPanelHasPathUnderlinesWithoutScopeHeaderOrTabCompletion, one installed test, zero failures/skips/runtime warnings. Local/remote light/dark, header absence, path rows, host badges, footer and unchanged query after Tab passed. Visual capture inspection follows. Evidence: command-p-layout-ui-261012.
 
