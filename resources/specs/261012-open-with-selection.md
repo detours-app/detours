@@ -29,10 +29,10 @@ Do not offer Open With for a selection combining local and remote items. Preserv
 
 ### Acceptance Criteria
 
-- [ ] **A1** Open With appears for multiple local documents and local folders.
-- [ ] **A2** Application choices support every selected local item, with a shared default shown first only when applicable.
+- [x] **A1** Open With appears for multiple local documents and local folders.
+- [x] **A2** Application choices support every selected local item, with a shared default shown first only when applicable.
 - [ ] **A3** Menu choices and Other open the complete original selection; cancelling opens nothing.
-- [ ] **A4** Other remains available when no common application is found.
+- [x] **A4** Other remains available when no common application is found.
 - [ ] **A5** Remote editors receive every selected document or folder with its correct host and path; Redmargin distinguishes folders from documents.
 - [ ] **A6** Unsupported applications cannot download remote folders and show an explanatory error.
 - [ ] **A7** Ordinary Open and single-document Open With retain their behavior.
@@ -60,7 +60,7 @@ Application associations can differ between selected items. Use their intersecti
 
 ### Implementation Plan
 
-- [ ] **C1** Extend local Open With menus and Other to captured selections in FileListViewController+OpenWith.swift; split existing remote helpers into FileListViewController+RemoteEditors.swift and add focused deterministic tests.
+- [x] **C1** Extend local Open With menus and Other to captured selections in FileListViewController+OpenWith.swift; split existing remote helpers into FileListViewController+RemoteEditors.swift and add focused deterministic tests.
 - [ ] **C2** Extend remote Open With to all captured items and folder-aware Redmargin URLs, retaining document download routes and existing menu restrictions.
 - [ ] **C3** Add installed OpenWithUITests using the existing guarded opening workflow and final-opening recording; update the user guide and qualification matrix.
 
@@ -68,10 +68,10 @@ Application associations can differ between selected items. Use their intersecti
 
 All executable verification runs on Foundry. Commit on Spectre, synchronize the clean Foundry checkout, and use resources/scripts/build.sh for each executable chunk. Update Tests/TEST_LOG.md after every named run. Inspect exported native menu and picker screenshots before delivery.
 
-- [ ] **T1** (C1) SystemIntegrationTests/testContextMenuBuildsForFolder and testContextMenuBuildsForMultipleSelection show Open With.
-- [ ] **T2** (C1) OpenWithTests/testMenuIncludesOnlyApplicationsForEverySelectedItem checks intersection, ordering, shared defaults, mixed folders/documents and Other without common applications.
-- [ ] **T3** (C1) OpenWithTests/testMenuActionUsesCompleteCapturedSelection checks full opening after the current selection changes.
-- [ ] **T4** (C1) OpenWithTests/testOtherActionUsesCapturedSelectionAndCancellationDoesNothing checks the captured picker completion and cancellation.
+- [x] **T1** (C1) SystemIntegrationTests/testContextMenuBuildsForFolder and testContextMenuBuildsForMultipleSelection show Open With.
+- [x] **T2** (C1) OpenWithTests/testMenuIncludesOnlyApplicationsForEverySelectedItem checks intersection, ordering, shared defaults, mixed folders/documents and Other without common applications.
+- [x] **T3** (C1) OpenWithTests/testMenuActionUsesCompleteCapturedSelection checks full opening after the current selection changes.
+- [x] **T4** (C1) OpenWithTests/testOtherActionUsesCapturedSelectionAndCancellationDoesNothing checks the captured picker completion and cancellation.
 - [ ] **T5** (C2) OpenWithTests/testRemoteSelectionPreservesNativeEditorAndDownloadedDocumentRoutes checks complete native remote requests, document downloads and unsupported folders without side effects.
 - [ ] **T6** (C2) SystemIntegrationTests/testRemoteEditorURLsUseSSHTargetAndPath and testContextMenuBuildsRemoteOpenWithWithoutLocalURLAssumptions check existing editor formats and Redmargin folder kinds.
 - [ ] **T7** (C3) OpenWithUITests/testMultipleDocumentsUseMenuAndOtherPicker exercises the installed context menu and actual application picker.
@@ -80,3 +80,11 @@ All executable verification runs on Foundry. Commit on Spectre, synchronize the 
 - [ ] **T10** (C3) Build and install on Spectre after all named Foundry checks pass, using the normal build script and confirming the installed signature.
 
 ## Build Log
+
+- **T2** Foundry signed build passed in 58.05s. Common-application, shared-default and Other assertions passed at 8e900dd5.
+
+- **T3** Captured menu action passed after deselection on Foundry at 8e900dd5.
+
+- **T4** Captured picker completion and cancellation passed on Foundry at 8e900dd5.
+
+- **C1,T1,A1,A2,A4** Local captured menus and Other passed the signed build and all five named Foundry checks. Application choices support the entire selection and Other stays available.
