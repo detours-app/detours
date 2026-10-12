@@ -34,8 +34,8 @@ Do not offer Open With for a selection combining local and remote items. Preserv
 - [x] **A3** Menu choices and Other open the complete original selection; cancelling opens nothing.
 - [x] **A4** Other remains available when no common application is found.
 - [x] **A5** Remote editors receive every selected document or folder with its correct host and path; Redmargin distinguishes folders from documents.
-- [ ] **A6** Unsupported applications cannot download remote folders and show an explanatory error.
-- [ ] **A7** Ordinary Open and single-document Open With retain their behavior.
+- [x] **A6** Unsupported applications cannot download remote folders and show an explanatory error.
+- [x] **A7** Ordinary Open and single-document Open With retain their behavior.
 - [ ] **A8** The changed menu and picker run without a launch crash on Foundry and the verified app is installed on Spectre.
 
 ### Out of scope
@@ -62,7 +62,7 @@ Application associations can differ between selected items. Use their intersecti
 
 - [x] **C1** Extend local Open With menus and Other to captured selections in FileListViewController+OpenWith.swift; split existing remote helpers into FileListViewController+RemoteEditors.swift and add focused deterministic tests.
 - [x] **C2** Extend remote Open With to all captured items and folder-aware Redmargin URLs, retaining document download routes and existing menu restrictions.
-- [ ] **C3** Add installed OpenWithUITests using the existing guarded opening workflow and final-opening recording; update the user guide and qualification matrix.
+- [x] **C3** Add installed OpenWithUITests using the existing guarded opening workflow and final-opening recording; update the user guide and qualification matrix.
 
 ## Testing
 
@@ -76,7 +76,7 @@ All executable verification runs on Foundry. Commit on Spectre, synchronize the 
 - [x] **T6** (C2) SystemIntegrationTests/testRemoteEditorURLsUseSSHTargetAndPath and testContextMenuBuildsRemoteOpenWithWithoutLocalURLAssumptions check existing editor formats and Redmargin folder kinds.
 - [x] **T7** (C3) OpenWithUITests/testMultipleDocumentsUseMenuAndOtherPicker exercises the installed context menu and actual application picker.
 - [x] **T8** (C3) OpenWithUITests/testLocalFolderUsesMenuAndOtherPicker exercises a local folder and inspects native menu and picker captures.
-- [ ] **T9** (C3) OpenWithUITests/testRemoteFolderUsesNativeEditorFolderURL exercises remote folder selection through the installed menu.
+- [x] **T9** (C3) OpenWithUITests/testRemoteFolderUsesNativeEditorFolderURL exercises remote folder selection through the installed menu.
 - [ ] **T10** (C3) Build and install on Spectre after all named Foundry checks pass, using the normal build script and confirming the installed signature.
 
 ## Build Log
@@ -96,3 +96,5 @@ All executable verification runs on Foundry. Commit on Spectre, synchronize the 
 - **T7,A3** Installed multiple-document menu, actual Other picker and cancellation passed on Foundry at b976579e: one test, zero failures/skips/runtime warnings. Both native captures inspected; the shared default, complete selection and picker count are readable. Sentries reported zero prompts and cleanup passed.
 
 - **T8** Installed folder menu, actual picker, mixed local selection and ordinary navigation passed on Foundry at c043aff1: one test, zero failures/skips/runtime warnings. Both native folder captures inspected; Redmargin and Other are visible and the picker names FolderA. Zero-prompt sentries and cleanup passed.
+
+- **C3,T9,A6,A7** All eight named unit methods and all three installed cases passed on Foundry. Remote folder URLs, unsupported-app rejection and ordinary navigation passed at 56e2f3f4 with zero failures/skips/runtime warnings, zero prompts and clean cleanup. Six native menu, picker and error captures inspected. Guide rendered and visually checked; census passed. Ordinary opening and remote coordinator source remain unchanged. Final opening code reviewed for simplification; no additional layers or dependencies are needed.
