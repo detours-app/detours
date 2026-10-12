@@ -59,6 +59,8 @@ struct QuickNavResultRow: View {
         .background(isSelected ? Color(theme.selectionFill) : Color.clear, in: RoundedRectangle(cornerRadius: 7))
         .padding(.horizontal, 8)
         .contentShape(Rectangle())
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier("quickNavResultRow")
     }
 

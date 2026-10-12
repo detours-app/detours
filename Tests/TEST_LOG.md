@@ -2,6 +2,8 @@
 
 | Check | Commit | Result |
 | --- | --- | --- |
+| Command-P T13 first installed check, 2026-10-12 | `4add8f9f` | FAIL at the selected-row inspection: the helper could not read a path beneath the selected Return marker. Actual Ctrl-R, filtering, arrows and Return recall had passed up to that assertion. Inspect the result evidence and correct row accessibility before rerunning the same method. Evidence: command-p-history-ui-261012. |
+| Command-P guarded-build Linux checks, 2026-10-12 | `4add8f9f` | PASS: 21 process tests in 28.287s and 127 archive/operation tests in 20.15s, zero failures. Run automatically by the required helper rebuild during the installed history check. |
 | Command-P UI-only C6 build, 2026-10-12 | `43ec0895` | PASS: signed Foundry app compiled in 74.76s; QuickNavCopyTests/testCommandCopyPreservesSelectedTextCopy passed, one test, zero failures, 0.001s. The old row-icon initializer was corrected and test compilation is green. Guide generation and desktop/narrow browser inspection passed. |
 | Command-P layout focused-check compilation, 2026-10-12 | `1450693b` | FAIL before test execution: FileListCellTests still constructed the old result-row initializer and read its newly private icon. Signed app build passed in 64.78s. Update this icon assertion for the new row signature, retain test access to the icon and rerun QuickNavCopyTests/testCommandCopyPreservesSelectedTextCopy. |
 | Command-P UI-only T12, 2026-10-12 | `92f6ac50` | PASS: QuickNavCopyTests/testCopiedPathIsAbsoluteAndUnquoted, one test, zero failures, 0.001s. Displayed home abbreviation, spaces, quotation marks and returned POSIX/Windows locations copy their underlying paths unchanged. |
