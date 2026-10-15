@@ -2,6 +2,7 @@
 
 | Check | Commit | Result |
 | --- | --- | --- |
+| Cmd-P hardware-arrow reproduction, 2026-10-15 | `fe76a976` | FAIL: QuickNavUITests/testArrowKeysMoveSelectedResultWithHardwareFlags reproduced stuck Down selection with numeric-pad metadata (2097152). The native key handler treats arrow metadata as a held modifier and skips list navigation. Signed Foundry build passed in 49.49s; guarded cleanup passed. Evidence: command-p-arrows-repro-261015. |
 | Open With T10 delivery, 2026-10-12 | `250ec351` | PASS: Normal Spectre build passed in 65.75s, reused unchanged helpers, signed and installed the app, and relaunched Detours. Installed signature verification passed after all named Foundry checks and six native capture inspections. No Spectre tests or fixtures ran. |
 | Open With T9 captures, 2026-10-12 | `56e2f3f4` | PASS: Both remote captures inspected. The folder menu offers Redmargin and Other; the native error clearly names the supported remote-folder editors. One installed pass, zero failures/skips/runtime warnings; zero-prompt sentries and cleanup passed. |
 | Open With T9 installed, 2026-10-12 | `56e2f3f4` | PASS: OpenWithUITests/testRemoteFolderUsesNativeEditorFolderURL, one installed pass. Redmargin receives the correct remote host/path and folder kind; Other with TextEdit shows the explanatory error, opens nothing and retains the pane; ordinary Open enters the remote folder after relaunch without recording. Native captures await inspection. Evidence: open-with-remote-folder-261012c. |
