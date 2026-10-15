@@ -14,8 +14,10 @@ final class QuickNavUITests: BaseUITest {
         let hardwareFlags: [CGEventFlags] = [.maskNumericPad, [.maskNumericPad, .maskSecondaryFn], []]
         for flags in hardwareFlags {
             postArrowDownKeyEvent(modifiers: flags)
-            XCTAssertTrue(waitForCondition { self.selectedResultPath() != firstPath },
-                          "Down must select the next result with flags \(flags.rawValue)")
+            let moved = waitForCondition { self.selectedResultPath() != firstPath }
+            let diagnostic = try String(contentsOf: uiTestControlRootURL.appendingPathComponent(".detours-quick-nav-key.json"),
+                                        encoding: .utf8)
+            XCTAssertTrue(moved, "Down must select the next result with flags \(flags.rawValue): \(diagnostic)")
             XCTAssertNotNil(selectedResultPath())
             assertQuery("Folder")
             attachScreenshot("command-p-arrow-down-\(flags.rawValue)", of: panel)
