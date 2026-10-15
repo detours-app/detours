@@ -542,12 +542,8 @@ extension BaseUITest {
 
     /// Post Down as a real HID event without XCUITest's typeKey idle snapshot, so a capture taken
     /// straight afterwards is not delayed until the app has finished reacting.
-    func postArrowDownKeyEvent(modifiers: CGEventFlags = []) {
-        postKeyEvent(keyCode: 125, flags: modifiers)
-    }
-
-    func postArrowUpKeyEvent(modifiers: CGEventFlags = []) {
-        postKeyEvent(keyCode: 126, flags: modifiers)
+    func postArrowDownKeyEvent() {
+        postKeyEvent(keyCode: 125)
     }
 
     /// Post Escape as a real HID event without XCUITest's typeKey idle snapshot.
