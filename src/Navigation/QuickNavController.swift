@@ -132,7 +132,7 @@ final class QuickNavController {
 
     private func handleKeyDown(_ event: NSEvent) -> Bool {
         guard let panel, event.window == panel, let session else { return false }
-        let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting(.capsLock)
+        let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
         let editor = panel.firstResponder as? NSTextView
         let ownsField = editor?.isFieldEditor == true && editor?.isEditable == true
         guard editor?.hasMarkedText() != true else { return false }
