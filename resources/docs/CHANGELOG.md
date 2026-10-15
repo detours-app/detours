@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.17.0 - 2026-10-15
+
+### Features
+
+- **Find and reuse previous Quick Open searches** - Ctrl-R searches the latest twenty distinct queries, remembered separately for your Mac and each remote host. Return uses a query without opening a destination; Escape restores the text, text selection and destination you had selected.
+- **Copy a Quick Open destination's full path** - Cmd-C copies the selected result's absolute, unquoted path while keeping the panel open. Selected search text still copies normally.
+- **Open complete document and folder selections in another app** - Open With lists applications shared by every selected local item and keeps Other available. Supported remote editors receive the complete remote selection, including folders; applications without remote folder support show an explanation.
+
+### Changes
+
+- **A clearer Quick Open panel** - Results show plain filenames, matching characters underlined in paths and remote host badges. Later results keep the chosen destination in place. Tab moves focus normally instead of completing a path.
+
+### Fixes
+
+- **Arrow keys navigate Quick Open results again** - Down selects the next result and Up returns to the previous result without changing the query.
+
 ## 1.16.0 - 2026-10-11
 
 ### Features
