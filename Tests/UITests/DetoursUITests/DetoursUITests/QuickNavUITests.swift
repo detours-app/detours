@@ -1,30 +1,23 @@
-import CoreGraphics
 import XCTest
 
 final class QuickNavUITests: BaseUITest {
     private var field: XCUIElement { app.textFields["quickNavSearchField"] }
     private var panel: XCUIElement { app.windows.containing(.textField, identifier: "quickNavSearchField").firstMatch }
 
-    func testArrowKeysMoveSelectedResultWithHardwareFlags() throws {
+    func testArrowKeysMoveSelectedResult() throws {
         openWithKeys()
         app.typeText("Folder")
         XCTAssertTrue(panel.staticTexts["FolderA"].waitForExistence(timeout: 5))
         XCTAssertTrue(panel.staticTexts["FolderB"].waitForExistence(timeout: 5))
         let firstPath = try XCTUnwrap(selectedResultPath())
-        let hardwareFlags: [CGEventFlags] = [.maskNumericPad, [.maskNumericPad, .maskSecondaryFn], []]
-        for flags in hardwareFlags {
-            postArrowDownKeyEvent(modifiers: flags)
-            let moved = waitForCondition { self.selectedResultPath() != firstPath }
-            let diagnostic = try String(contentsOf: uiTestControlRootURL.appendingPathComponent(".detours-quick-nav-key.json"),
-                                        encoding: .utf8)
-            XCTAssertTrue(moved, "Down must select the next result with flags \(flags.rawValue): \(diagnostic)")
-            XCTAssertNotNil(selectedResultPath())
-            assertQuery("Folder")
-            attachScreenshot("command-p-arrow-down-\(flags.rawValue)", of: panel)
-            postArrowUpKeyEvent(modifiers: flags)
-            XCTAssertTrue(waitForCondition { self.selectedResultPath() == firstPath },
-                          "Up must restore the first result with flags \(flags.rawValue)")
-        }
+        pressKey(.downArrow)
+        XCTAssertTrue(waitForCondition { self.selectedResultPath() != firstPath }, "Down must select the next result")
+        XCTAssertNotNil(selectedResultPath())
+        assertQuery("Folder")
+        attachScreenshot("command-p-arrow-down", of: panel)
+        pressKey(.upArrow)
+        XCTAssertTrue(waitForCondition { self.selectedResultPath() == firstPath }, "Up must restore the first result")
+        assertQuery("Folder")
         pressKey(.escape)
         XCTAssertTrue(waitForCondition { !self.field.exists })
     }

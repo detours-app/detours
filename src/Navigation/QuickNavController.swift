@@ -131,22 +131,6 @@ final class QuickNavController {
     }
 
     private func handleKeyDown(_ event: NSEvent) -> Bool {
-        if UITestEnvironment.isEnabled, let directory = UITestEnvironment.controlDirectory,
-           [125, 126].contains(event.keyCode) {
-            let editor = panel?.firstResponder as? NSTextView
-            do {
-                let data = try JSONSerialization.data(withJSONObject: [
-                    "key": Int(event.keyCode), "flags": event.modifierFlags.rawValue,
-                    "eventWindow": event.windowNumber, "panelWindow": panel?.windowNumber ?? -1,
-                    "responder": String(describing: panel?.firstResponder),
-                    "fieldEditor": editor?.isFieldEditor == true, "editable": editor?.isEditable == true,
-                    "marked": editor?.hasMarkedText() == true
-                ], options: [.sortedKeys])
-                try data.write(to: directory.appendingPathComponent(".detours-quick-nav-key.json"), options: .atomic)
-            } catch {
-                preconditionFailure("Could not record Quick Open arrow event: \(error)")
-            }
-        }
         guard let panel, event.window == panel, let session else { return false }
         let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
         let editor = panel.firstResponder as? NSTextView
