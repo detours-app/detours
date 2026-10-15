@@ -1,8 +1,31 @@
+import CoreGraphics
 import XCTest
 
 final class QuickNavUITests: BaseUITest {
     private var field: XCUIElement { app.textFields["quickNavSearchField"] }
     private var panel: XCUIElement { app.windows.containing(.textField, identifier: "quickNavSearchField").firstMatch }
+
+    func testArrowKeysMoveSelectedResultWithHardwareFlags() throws {
+        openWithKeys()
+        app.typeText("Folder")
+        XCTAssertTrue(panel.staticTexts["FolderA"].waitForExistence(timeout: 5))
+        XCTAssertTrue(panel.staticTexts["FolderB"].waitForExistence(timeout: 5))
+        let firstPath = try XCTUnwrap(selectedResultPath())
+        let hardwareFlags: [CGEventFlags] = [.maskNumericPad, [.maskNumericPad, .maskSecondaryFn], []]
+        for flags in hardwareFlags {
+            postArrowDownKeyEvent(modifiers: flags)
+            XCTAssertTrue(waitForCondition { self.selectedResultPath() != firstPath },
+                          "Down must select the next result with flags \(flags.rawValue)")
+            XCTAssertNotNil(selectedResultPath())
+            assertQuery("Folder")
+            attachScreenshot("command-p-arrow-down-\(flags.rawValue)", of: panel)
+            postArrowUpKeyEvent(modifiers: flags)
+            XCTAssertTrue(waitForCondition { self.selectedResultPath() == firstPath },
+                          "Up must restore the first result with flags \(flags.rawValue)")
+        }
+        pressKey(.escape)
+        XCTAssertTrue(waitForCondition { !self.field.exists })
+    }
 
     func testControlRUsesQueryAndEscapeRestoresDraft() throws {
         openWithKeys()
