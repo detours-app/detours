@@ -66,6 +66,8 @@ The confirmation helper records the current clean commit after the docs pass. `r
 
 The build script asks Swift for the executable output directory using the same configuration and architecture arguments as the build, then logs the executable it bundles. It does not assume a fixed architecture-specific cache path. A matching app version alone does not prove that the installed executable is current: compare the built and installed Mach-O UUIDs when checking delivery. The final Spectre install follows successful Foundry verification and relaunches Detours.
 
+Background launchers preserve the normal shell's `PATH`, `LANG` and `LC_ALL`. The helper cache hash sorts paths using the inherited locale, so changing that locale can trigger a helper rebuild without a source change. One-shot launchd jobs use `RunAtLoad=true` and `KeepAlive=false`; `launchctl submit` restarts a completed job.
+
 The script reads the version from the root `VERSION` file and:
 
 1. Verifies the `$update-docs` preflight for the current clean commit

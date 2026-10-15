@@ -1,6 +1,7 @@
 # Filter-in-Place
 
 ## Meta
+
 - Status: Implemented
 - Branch: feature/filter-in-place
 
@@ -9,12 +10,15 @@
 ## Business
 
 ### Problem
+
 Directories with many files require tedious scrolling or repeated type-to-select attempts (prefix-only) to find items. No way to quickly narrow down the visible file list.
 
 ### Solution
+
 Add a filter bar at the top of each pane. Activated by `/` or `Cmd-F`, it filters the file list in real-time as the user types. Case-insensitive substring matching. Esc clears and closes.
 
 ### Behaviors
+
 - `/` or `Cmd-F` shows filter bar below column headers
 - Typing filters list to items containing the query (case-insensitive substring)
 - Filter applies to current directory only (not recursive into expanded folders)
@@ -29,6 +33,7 @@ Add a filter bar at the top of each pane. Activated by `/` or `Cmd-F`, it filter
 ## Technical
 
 ### Approach
+
 Add a `FilterBarView` (NSView) to `FileListViewController` positioned between the header and scroll view. The filter bar contains a text field and match count label. When active, `FileListDataSource` applies a predicate to `items` before returning them to the outline view.
 
 The data source maintains both `items` (full list) and `filterPredicate: String?`. When `filterPredicate` is set, `outlineView(_:numberOfChildrenOfItem:)` and related methods use filtered results. This approach avoids duplicating the item array.
@@ -38,6 +43,7 @@ For expanded folders: filtering only applies to root-level items. Expanded folde
 ### File Changes
 
 **src/FileList/FilterBarView.swift** (new)
+
 - `NSView` subclass containing:
   - `NSTextField` for filter input (placeholder: "Filter")
   - `NSTextField` label for match count (e.g., "12 of 347")
@@ -49,6 +55,7 @@ For expanded folders: filtering only applies to root-level items. Expanded folde
 - Text field uses `NSSearchFieldCell` style (rounded, clear button)
 
 **src/FileList/FileListViewController.swift**
+
 - Add `private let filterBar = FilterBarView()`
 - Add `private var isFilterBarVisible = false`
 - Add `showFilterBar()` - inserts filter bar, animates in, focuses text field
@@ -63,6 +70,7 @@ For expanded folders: filtering only applies to root-level items. Expanded folde
 - Implement `FilterBarDelegate` methods
 
 **src/FileList/FileListDataSource.swift**
+
 - Add `var filterPredicate: String?`
 - Add `private var filteredItems: [FileItem]` computed property
 - Add `var visibleItems: [FileItem]` that returns filtered or full list
@@ -71,14 +79,15 @@ For expanded folders: filtering only applies to root-level items. Expanded folde
 - Modify `outlineView(_:child:ofItem:)` to use `visibleItems` for root level
 - Filtering logic: `item.name.localizedCaseInsensitiveContains(predicate)`
 
-**src/App/ShortcutManager.swift**
+**src/Utilities/ShortcutManager.swift**
+
 - Add `.filter` action with default `Cmd-F`
 - `/` handled separately in `handleKeyDown` since it's a character key, not a modifier combo
 
 ### Risks
 
 | Risk | Mitigation |
-|------|------------|
+| --- | --- |
 | Performance with large directories | Filter uses simple `contains()` - O(n) is fine for typical directories |
 | Expansion state lost during filter | Only filter root items; expanded folders stay expanded and show all children |
 | Selection lost when filtering hides selected item | After filtering, select first visible item if previous selection is hidden |
@@ -87,12 +96,14 @@ For expanded folders: filtering only applies to root-level items. Expanded folde
 ### Implementation Plan
 
 **Phase 1: Filter Bar UI**
+
 - [x] Create `src/FileList/FilterBarView.swift` with text field and count label
 - [x] Add `FilterBarDelegate` protocol
 - [x] Style to match theme (background, font, colors)
 - [x] Handle Esc key in text field to clear/close
 
 **Phase 2: View Controller Integration**
+
 - [x] Add filter bar as subview in `FileListViewController`
 - [x] Add constraints for show/hide animation (adjust scroll view top)
 - [x] Implement `showFilterBar()` and `hideFilterBar()` with animation
@@ -101,12 +112,14 @@ For expanded folders: filtering only applies to root-level items. Expanded folde
 - [x] Implement `FilterBarDelegate` to update data source
 
 **Phase 3: Data Source Filtering**
+
 - [x] Add `filterPredicate` property to `FileListDataSource`
 - [x] Implement `visibleItems` computed property with filtering logic
 - [x] Modify outline view data source methods to use `visibleItems`
 - [x] Preserve selection when possible after filter changes
 
 **Phase 4: Polish**
+
 - [x] Clear filter on directory navigation
 - [x] Show "No matches" when filter returns empty
 - [x] Down arrow in filter field moves focus to file list

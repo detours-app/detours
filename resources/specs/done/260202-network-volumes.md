@@ -124,7 +124,7 @@ The "Connect to Server" dialog is implemented in SwiftUI, presented as a sheet f
 - Uses `kSecAttrService` = "com.detours.network" for all entries
 - Uses `kSecAttrAccount` = server hostname
 
-**src/Sidebar/SidebarSection.swift**
+**src/Sidebar/SidebarItem.swift**
 
 - Add `.network` case to `SidebarSection` enum
 - Update `allCases` order: `.devices`, `.network`, `.favorites`

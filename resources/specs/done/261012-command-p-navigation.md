@@ -153,16 +153,19 @@ Pure checks inject query histories, candidate rows and Copy actions without real
 - [x] **T17** (C6, C7) `QuickNavCmdEnterUITests/testEnterVsCmdEnter` covers entering versus revealing returned folders without changing remote search or provider behavior.
 - [x] **T18** (C6, C7) `RemoteQuickOpenUITests/testLocalPanelIsReadyWithoutScopeHeader` proves query readiness without a header through the updated shared helper, replacing `testLocalTabScopeHeader` and its `scopeText` helper.
 - [x] **T19** (C1, C2, C3, C4, C5, C6, C7) Complete the signed Spectre install after the named Foundry checks and visual inspection are green; no full-suite campaign is included.
+- [x] **T20** (C5, C7) `QuickNavUITests/testArrowKeysMoveSelectedResult` uses native Up and Down keys and asserts the selected destination changes and returns without changing the query.
 
 ---
 
 ## Build Log
 
-- **Completion checks** All C1–C7, T1–T19 and A1–A12 boxes are complete. The implemented-spec census passes its 102-row audit and SwiftLint is green. Foundry's task-created scripts, logs, prototype staging and exported captures were removed by literal path; the final scratch inventory is empty. Original qualification evidence remains in its run roots.
+- **Completion checks, 2026-10-12** All C1–C7, T1–T19 and A1–A12 boxes are complete. The implemented-spec census passes its 102-row audit and SwiftLint is green. Foundry's task-created scripts, logs, prototype staging and exported captures were removed by literal path; the final scratch inventory is empty. Original qualification evidence remains in its run roots.
 
 - **T19** Spectre at `2d9ee854`: PASS: normal build compiled in 80.11s, reused unchanged helpers, created and signed the bundle, installed to Applications and relaunched Detours. Installed signature verification passed. Delivery followed all named Foundry checks and four native capture inspections. No Spectre runtime tests or fixtures ran.
 
-- **C6 / C7 / A1–A12** The six named installed-app cases passed individually on Foundry, with zero prompts, skips or runtime warnings and clean teardown. Four native light/dark local/remote captures were inspected against the companion. The generated guide passed freshness/link/image validation and desktop/narrow browser inspection. Search-engine and connection sources remain byte-identical to `22c07f32`; navigation changes only the existing returned-item reveal action. Qualification census now includes this spec and its UI checks; the 102-row audit passes. Open With for multiple documents and folders is explicitly held for a separate change after main.
+- **T20 / A7, 2026-10-15** Foundry at `fe2c52df`: one installed pass, zero failures/skips/runtime warnings; native Down selects another destination and Up restores the original. Inspected the capture showing FolderB selected beneath FolderA. Signed build, zero-prompt sentries and cleanup passed. The final Spectre install compiled in 63.91s, passed signature and executable-identity checks and relaunched Detours. Earlier process-posted arrow checks did not reach the panel and provide no verification evidence. Evidence: `command-p-arrows-native-261015` and `Tests/TEST_LOG.md`.
+
+- **C6 / C7 / A1–A12, 2026-10-12** The six named installed-app cases passed individually on Foundry, with zero prompts, skips or runtime warnings and clean teardown. Four native light/dark local/remote captures were inspected against the companion. The generated guide passed freshness/link/image validation and desktop/narrow browser inspection. Search-engine and connection sources remain byte-identical to `22c07f32`; navigation changes only the existing returned-item reveal action. Qualification census now includes this spec and its UI checks; the 102-row audit passes. Open With for multiple documents and folders was held for the [separate Open With spec](261012-open-with-selection.md), now completed.
 
 - **T18** Foundry at `d61fc300`: PASS: RemoteQuickOpenUITests/testLocalPanelIsReadyWithoutScopeHeader, one installed test, zero failures/skips/runtime warnings. The shared helper waits for the search field, typing works without clicking it, and the panel stays header-free. Zero-prompt sentries and cleanup passed. Evidence: command-p-ready-ui-261012.
 

@@ -234,6 +234,8 @@ Marco removed the 12-hour soak from the current qualification on 2026-07-22. It 
 
 ## Coverage Model
 
+`QuickNavUITests/testArrowKeysMoveSelectedResult` drives native XCUITest Up and Down keys and asserts the selected result's path changes and returns while the query stays unchanged. Its capture shows the second row selected after Down. `QuickNavController` checks only Command, Control, Option and Shift when deciding whether a key is modified; arrow-key metadata must not block navigation. The earlier process-posted arrow checks never reached the panel monitor and are not verification evidence. See the 2026-10-15 entries in `Tests/TEST_LOG.md`.
+
 Remote change recovery is covered by `ServerWatchRecoveryTests` for missed events, in-place edits, directory replacement and shared subscriptions, and `RemoteRefreshRecoveryTests` for disappearance, reconnect reloads, automatic retries and error layout. `RefreshAuthorityRemoteRenameUITests/testRefreshErrorIsReadableAboveListingAndRetryRecovers` is the focused installed boundary: repeated injected failures prove the compact banner and Retry control, then a watcher-triggered rename proves recovery without manual refresh. The fake provider consumes its failure request from the runner control directory, not the fixture root.
 
 `RestoredRemoteConnectionTests` proves that a restored tab keeps its connection alive beyond the idle deadline and releases that ownership on close. `QualificationRefreshUITests/testRefreshProviderBoundary` verifies external creation through the real provider watcher before manual refresh and retains a screenshot of that state. `BuildCacheTests` covers selection of the current build's executable and inclusion of all three seeded geometry cases in whole-target qualification.
