@@ -428,6 +428,9 @@ extension FileListViewController {
         let frame = detoursPreviewWindow?.isPresented == true ? detoursPreviewWindow?.window?.frame : nil
         detoursPreviewWindow?.close(notifyingDelegate: false)
         detoursPreviewSourceURL = nil
+        if let frame {
+            panel.setFrame(frame, display: false)
+        }
         if !panel.isVisible {
             panel.makeKeyAndOrderFront(nil)
         }
