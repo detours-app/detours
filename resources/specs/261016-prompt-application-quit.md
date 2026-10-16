@@ -24,8 +24,8 @@ Let connections and Get Info windows close without freezing Detours. Finish quit
 ### Acceptance Criteria
 
 - [ ] **A1** Quitting with a connected remote folder completes without the fixed two-second pause.
-- [ ] **A2** Cleanup can finish while the interface remains responsive, and stalled cleanup cannot hold quitting indefinitely.
-- [ ] **A3** Quitting without local Get Info windows makes no Finder cleanup request.
+- [x] **A2** Cleanup can finish while the interface remains responsive, and stalled cleanup cannot hold quitting indefinitely.
+- [x] **A3** Quitting without local Get Info windows makes no Finder cleanup request.
 
 ### Out of scope
 
@@ -57,11 +57,13 @@ The installed app's two recent quits took 2.3 and 3.8 seconds. The current semap
 
 ## Testing
 
-- [ ] **T1** (C1, C2) Run ApplicationTerminationTests on Foundry for main-actor completion, repeated Quit, stalled cleanup, Finder request omission and real-child cancellation.
-- [ ] **T2** (C1) Run RemoteConnectionTeardownTests on Foundry to retain connection and watcher cleanup behavior.
+- [x] **T1** (C1, C2) Run ApplicationTerminationTests on Foundry for main-actor completion, repeated Quit, stalled cleanup, Finder request omission and real-child cancellation.
+- [x] **T2** (C1) Run RemoteConnectionTeardownTests on Foundry to retain connection and watcher cleanup behavior.
 - [ ] **T3** (C1, C2) Run RealRemoteFileOperationsUITests/testQuitWithRemoteConnectionCompletesWithoutTimeout through the guarded Foundry connection workflow, inspect the launch capture and confirm a native Quit completes under two seconds.
 
 ## Build Log
 
 - **C1** Moved asynchronous cleanup to the termination decision, keeping the main actor available and replying once on completion or the two-second deadline; verification follows T1-T3.
 - **C2** Recorded successful local Get Info requests and replaced the synchronous close-all Finder script with an asynchronous child targeting only those paths; the deadline kills a stalled child.
+- **T1**, **A2**, **A3** Foundry at fd5df4d7 passed all five termination checks in 0.170s after a signed build and warning-free compilation. Main-actor cleanup completed in 0.002s; a real stalled child was stopped at the test deadline.
+- **T2** Foundry at fd5df4d7 passed all five remote teardown checks in 0.002s.
