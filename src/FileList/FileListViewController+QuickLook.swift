@@ -426,6 +426,7 @@ extension FileListViewController {
 
     private func showSystemQuickLook(in panel: QLPreviewPanel) {
         let frame = detoursPreviewWindow?.isPresented == true ? detoursPreviewWindow?.window?.frame : nil
+        os_log(.error, "QuickLookPlacement target=%{public}@ initial=%{public}@", String(describing: frame), NSStringFromRect(panel.frame))
         detoursPreviewWindow?.close(notifyingDelegate: false)
         detoursPreviewSourceURL = nil
         if let frame {
@@ -437,6 +438,10 @@ extension FileListViewController {
         panel.reloadData()
         if let frame {
             panel.setFrame(frame, display: true)
+        }
+        os_log(.error, "QuickLookPlacement immediate=%{public}@", NSStringFromRect(panel.frame))
+        DispatchQueue.main.async {
+            os_log(.error, "QuickLookPlacement nextTurn=%{public}@", NSStringFromRect(panel.frame))
         }
     }
 
