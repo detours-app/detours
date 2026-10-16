@@ -65,21 +65,20 @@ extension FileListViewController {
                    let previewURL = generated.previewItemURL,
                    let sourceURL = urls.first,
                    Self.usesDetoursPreview(previewURL: previewURL, sourceURL: sourceURL) {
+                    let frame = panel?.isVisible == true ? panel?.frame : nil
                     if panel?.isVisible == true {
                         self.clearQuickLookPreviewState(cancelTasks: false)
                         panel?.orderOut(nil)
                     }
-                    self.showDetoursPreview(url: previewURL, title: generated.previewItemTitle ?? "", sourceURL: sourceURL)
+                    self.showDetoursPreview(
+                        url: previewURL, title: generated.previewItemTitle ?? "", sourceURL: sourceURL, frame: frame
+                    )
                     return
                 }
 
-                self.closeDetoursPreviewWindow()
-                // Only bring the panel up when it is not already showing. Ordering a visible panel
-                // to the front again on every keystroke disturbs it for no reason.
-                if let panel, !panel.isVisible {
-                    panel.makeKeyAndOrderFront(nil)
+                if let panel {
+                    self.showSystemQuickLook(in: panel)
                 }
-                panel?.reloadData()
             } catch is CancellationError {
                 if self.quickLookRequestID == requestID {
                     self.quickLookGenerationTask = nil
@@ -197,20 +196,19 @@ extension FileListViewController {
                 remoteQuickLookTask = nil
                 hideRemoteQuickLookProgressOverlay()
                 if Self.usesDetoursPreview(previewURL: generatedPreviewURL, sourceURL: previewURL) {
+                    let frame = panel.isVisible ? panel.frame : nil
                     if panel.isVisible {
                         panel.orderOut(nil)
                     }
-                    self.showDetoursPreview(url: generatedPreviewURL, title: source.name, sourceURL: previewURL)
+                    self.showDetoursPreview(
+                        url: generatedPreviewURL, title: source.name, sourceURL: previewURL, frame: frame
+                    )
                     return
                 }
 
                 // Unsupported formats still need the system viewer. Retire the themed loading
                 // shell only once the downloaded file is ready for that viewer.
-                self.detoursPreviewWindow?.close(notifyingDelegate: false)
-                if !panel.isVisible {
-                    panel.makeKeyAndOrderFront(nil)
-                }
-                panel.reloadData()
+                self.showSystemQuickLook(in: panel)
             } catch is CancellationError {
                 if remoteQuickLookRequestLocation == item.location {
                     remoteQuickLookTask = nil
@@ -393,25 +391,50 @@ extension FileListViewController {
 
     // MARK: - Detours-owned preview window
 
-    private func showDetoursPreview(url: URL, title: String, sourceURL: URL?) {
+    private func showDetoursPreview(url: URL, title: String, sourceURL: URL?, frame: NSRect? = nil) {
         detoursPreviewSourceURL = sourceURL
         let theme = ThemeManager.shared.currentTheme
         if let existing = detoursPreviewWindow, existing.isPresented {
             existing.update(previewURL: url, title: title, theme: theme)
             return
         }
-        let controller = detoursPreviewWindow ?? DetoursPreviewWindowController(theme: theme)
-        controller.previewDelegate = self
-        detoursPreviewWindow = controller
+        let controller = previewWindow(theme: theme)
+        if let frame {
+            controller.window?.setFrame(frame, display: false)
+        }
         controller.present(previewURL: url, title: title, theme: theme)
     }
 
     private func showDetoursPreviewPreparing(title: String) {
         let theme = ThemeManager.shared.currentTheme
-        let controller = detoursPreviewWindow ?? DetoursPreviewWindowController(theme: theme)
+        previewWindow(theme: theme).prepare(title: title, theme: theme)
+    }
+
+    private func previewWindow(theme: Theme) -> DetoursPreviewWindowController {
+        if let existing = detoursPreviewWindow { return existing }
+        let controller = DetoursPreviewWindowController(theme: theme)
+        if let window = controller.window, let ownerFrame = view.window?.frame {
+            window.setFrameOrigin(NSPoint(
+                x: ownerFrame.midX - window.frame.width / 2,
+                y: ownerFrame.midY - window.frame.height / 2
+            ))
+        }
         controller.previewDelegate = self
         detoursPreviewWindow = controller
-        controller.prepare(title: title, theme: theme)
+        return controller
+    }
+
+    private func showSystemQuickLook(in panel: QLPreviewPanel) {
+        let frame = detoursPreviewWindow?.isPresented == true ? detoursPreviewWindow?.window?.frame : nil
+        detoursPreviewWindow?.close(notifyingDelegate: false)
+        detoursPreviewSourceURL = nil
+        if !panel.isVisible {
+            panel.makeKeyAndOrderFront(nil)
+        }
+        panel.reloadData()
+        if let frame {
+            panel.setFrame(frame, display: true)
+        }
     }
 
     func closeDetoursPreviewWindow() {
@@ -432,11 +455,9 @@ extension FileListViewController {
         guard let sourceURL = detoursPreviewSourceURL,
               let panel = QLPreviewPanel.shared() else { return }
         let title = sourceURL.lastPathComponent
-        closeDetoursPreviewWindow()
         quickLookRequestID = UUID()
         quickLookPreviewItems = [DetoursQuickLookItem(url: sourceURL, title: title)]
-        panel.makeKeyAndOrderFront(nil)
-        panel.reloadData()
+        showSystemQuickLook(in: panel)
     }
 
     var canOpenInSystemPreview: Bool {
