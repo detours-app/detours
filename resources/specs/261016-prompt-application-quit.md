@@ -57,7 +57,7 @@ The installed app's two recent quits took 2.3 and 3.8 seconds. The current semap
 
 ## Testing
 
-- [ ] **T1** (C1, C2) Run ApplicationTerminationTests on Foundry for main-actor completion, repeated Quit, stalled cleanup, Finder request omission, script compilation and real-child cancellation.
+- [x] **T1** (C1, C2) Run ApplicationTerminationTests on Foundry for main-actor completion, repeated Quit, stalled cleanup, Finder request omission, script compilation and real-child cancellation.
 - [x] **T2** (C1) Run RemoteConnectionTeardownTests on Foundry to retain connection and watcher cleanup behavior.
 - [ ] **T3** (C1, C2) Run RealRemoteFileOperationsUITests/testQuitWithRemoteConnectionCompletesWithoutTimeout through the guarded Foundry connection workflow, inspect the launch capture and confirm a native Quit completes under two seconds.
 
@@ -67,3 +67,4 @@ The installed app's two recent quits took 2.3 and 3.8 seconds. The current semap
 - **C2** Recorded successful local Get Info requests and replaced the synchronous close-all Finder script with an asynchronous child targeting only those paths; the deadline kills a stalled child.
 - **T1**, **A2**, **A3** Foundry at fd5df4d7 passed all five termination checks in 0.170s after a signed build and warning-free compilation. Main-actor cleanup completed in 0.002s; a real stalled child was stopped at the test deadline.
 - **T2** Foundry at fd5df4d7 passed all five remote teardown checks in 0.002s.
+- **T1** Foundry at 138f00e6 passed all six termination checks in 0.304s, including compiling the exact Finder script. The first installed check stopped at a test shortcut type mismatch before launching; the native shortcut call is corrected for T3.

@@ -2,6 +2,7 @@
 
 | Check | Commit | Result |
 | --- | --- | --- |
+| Prompt quit complete unit checks, 2026-10-16 | `138f00e6` | PASS: all six ApplicationTerminationTests passed on Foundry in 0.304s, including compilation of the exact targeted Finder cleanup script. The real stalled child is stopped, main-actor cleanup completes in 0.002s, and repeated Quit replies once. Cached signed app build and warning-free test compilation passed. |
 | Prompt quit installed check compilation, 2026-10-16 | `6b3efc16` | FAIL before test launch: the native quit check passed a String to the special-key helper instead of XCUIApplication.typeKey. Signed 1.17.1 app build passed in 63.51s; XCUI compilation stopped at that type mismatch. Correct the test shortcut call and rerun the same focused check. Evidence: quit-latency-patch-261016. |
 | Prompt quit remote teardown, 2026-10-16 | `fd5df4d7` | PASS: all five RemoteConnectionTeardownTests passed on Foundry in 0.002s. Windows control-master closure, watcher cleanup hooks, connection replacement, repeat cleanup and interruption state publication remain covered. |
 | Prompt quit unit checks, 2026-10-16 | `fd5df4d7` | PASS: ApplicationTerminationTests passed all five checks on Foundry in 0.170s. Main-actor cleanup and one reply complete promptly, repeated Quit starts cleanup once, stalled cleanup reaches its deadline, no Finder child starts without a Get Info request, and the deadline kills a real stalled child. Signed app build passed in 55.37s and test compilation in 32.36s, without warnings. |
