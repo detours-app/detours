@@ -191,6 +191,27 @@ final class RealRemoteFileOperationsUITests: BaseUITest {
         pressKey(.escape)
     }
 
+    func testQuitWithRemoteConnectionCompletesWithoutTimeout() throws {
+        launchRealRemote()
+        _ = try waitForRemoteState("connected remote folder before quitting", timeout: 45) {
+            $0.registeredRemoteProviderCount == 1
+                && $0.directoryWatchActive
+                && !$0.navigationLoadInFlight
+        }
+        captureRemotePreview(named: "remote-folder-before-quit")
+        let start = Date()
+
+        pressKey("q", modifiers: .command)
+
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 1))
+        let elapsed = Date().timeIntervalSince(start)
+        XCTAssertLessThan(elapsed, 2, "Quit must not pay the remote cleanup timeout")
+        let timing = XCTAttachment(string: String(format: "Native remote quit: %.3f seconds", elapsed))
+        timing.name = "remote-quit-timing"
+        timing.lifetime = .keepAlways
+        add(timing)
+    }
+
     func testRemoteQuickLookArrowsCrossPDFAndMarkdownPreviews() throws {
         launchRealRemote()
         try createRemoteScenario()

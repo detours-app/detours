@@ -52,8 +52,8 @@ The installed app's two recent quits took 2.3 and 3.8 seconds. The current semap
 
 ### Implementation Plan
 
-- [ ] **C1** Replace blocking shutdown in AppDelegate with asynchronous termination, one reply and a bounded deadline.
-- [ ] **C2** Track successfully requested local Get Info windows and perform targeted, cancellable Finder cleanup outside the main thread.
+- [x] **C1** Replace blocking shutdown in AppDelegate with asynchronous termination, one reply and a bounded deadline.
+- [x] **C2** Track successfully requested local Get Info windows and perform targeted, cancellable Finder cleanup outside the main thread.
 
 ## Testing
 
@@ -62,3 +62,6 @@ The installed app's two recent quits took 2.3 and 3.8 seconds. The current semap
 - [ ] **T3** (C1, C2) Run RealRemoteFileOperationsUITests/testQuitWithRemoteConnectionCompletesWithoutTimeout through the guarded Foundry connection workflow, inspect the launch capture and confirm a native Quit completes under two seconds.
 
 ## Build Log
+
+- **C1** Moved asynchronous cleanup to the termination decision, keeping the main actor available and replying once on completion or the two-second deadline; verification follows T1-T3.
+- **C2** Recorded successful local Get Info requests and replaced the synchronous close-all Finder script with an asynchronous child targeting only those paths; the deadline kills a stalled child.

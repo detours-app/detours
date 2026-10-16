@@ -102,7 +102,9 @@ extension FileListViewController {
         // Open the windows
         let openLines = urls.map { "open information window of (POSIX file \"\(escapeForAppleScript($0.path))\" as alias)" }
         let openScript = "tell application \"Finder\"\n    activate\n" + openLines.map { "    " + $0 }.joined(separator: "\n") + "\nend tell"
-        NSAppleScript(source: openScript)?.executeAndReturnError(nil)
+        if NSAppleScript(source: openScript)?.executeAndReturnError(nil) != nil {
+            (NSApp.delegate as? AppDelegate)?.finderInfoURLs.formUnion(urls)
+        }
 
         // Position windows after a brief delay - cascade down and LEFT
         let capturedURLs = urls
