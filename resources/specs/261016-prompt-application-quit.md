@@ -57,7 +57,7 @@ The installed app's two recent quits took 2.3 and 3.8 seconds. The current semap
 
 ## Testing
 
-- [x] **T1** (C1, C2) Run ApplicationTerminationTests on Foundry for main-actor completion, repeated Quit, stalled cleanup, Finder request omission and real-child cancellation.
+- [ ] **T1** (C1, C2) Run ApplicationTerminationTests on Foundry for main-actor completion, repeated Quit, stalled cleanup, Finder request omission, script compilation and real-child cancellation.
 - [x] **T2** (C1) Run RemoteConnectionTeardownTests on Foundry to retain connection and watcher cleanup behavior.
 - [ ] **T3** (C1, C2) Run RealRemoteFileOperationsUITests/testQuitWithRemoteConnectionCompletesWithoutTimeout through the guarded Foundry connection workflow, inspect the launch capture and confirm a native Quit completes under two seconds.
 
