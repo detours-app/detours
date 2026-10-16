@@ -1,6 +1,6 @@
 # Releasing Detours
 
-This document covers syncing to the public repo and creating releases.
+This document covers preparing signed release downloads and syncing to the public repo. The `$release` skill separately bumps the version, updates release notes and creates a local annotated tag. A local tag does not publish a download; public pushes and uploads require an explicit publishing request.
 
 ## Repository Setup
 
@@ -15,28 +15,13 @@ This document covers syncing to the public repo and creating releases.
 git remote add public https://github.com/detours-app/detours.git
 ```
 
-### Store notarization credentials
+### Signing and notarization credentials
 
-1. Get your **Team ID** from https://developer.apple.com/account → Membership
-2. Generate an **app-specific password** at https://appleid.apple.com → Sign-In and Security → App-Specific Passwords
-3. Store credentials in keychain:
-
-```bash
-xcrun notarytool store-credentials "detours-notarize" \
-  --apple-id "marcofruh@me.com" \
-  --team-id "ABC123DEF4" \
-  --password "xxxx-xxxx-xxxx-xxxx"
-```
-
-(Or omit the flags to be prompted interactively)
+Foundry's build account owns the Developer ID Application identity and the `detours-notarize` keychain profile. The Ansible `macos_build_host` role, applied by `playbooks/macos/build-host-bootstrap.yml` in the Ansible repo, provisions them from Doppler `infra/prd`: `FOUNDRY_DEVELOPER_ID_P12`, `FOUNDRY_DEVELOPER_ID_P12_PASSWORD`, `APPLE_DEVELOPER_APPLE_ID`, `APPLE_DEVELOPER_APP_SPECIFIC_PASSWORD` and `APPLE_DEVELOPER_TEAM_ID`. Do not paste credentials into shell commands or project files.
 
 ## Syncing to Public Repo
 
-```bash
-git checkout main
-git status  # should be clean
-git push public main
-```
+Publish from a clean `main` checkout only when requested. Development pushes go to `origin`; `public` is the GitHub release repository.
 
 ## Creating a Release
 
@@ -79,47 +64,7 @@ The script reads the version from the root `VERSION` file and:
 7. Writes `RELEASE_NOTES.md` from the latest changelog section
 8. Tags the release as `v<version>`
 
-The script will prompt to push `main`, push the tag, and upload the DMG. Press `y` to publish automatically, or `n` to do it manually later.
-
-### Manual steps (if needed)
-
-Build:
-
-```bash
-resources/scripts/build.sh --no-install
-```
-
-Create DMG:
-
-```bash
-version=$(cat VERSION)
-mkdir -p .build/dmg-staging
-cp -R build/Detours.app .build/dmg-staging/
-ln -s /Applications .build/dmg-staging/Applications
-hdiutil create -volname "Detours" -srcfolder .build/dmg-staging -ov -format UDZO "Detours-$version.dmg"
-rm -rf .build/dmg-staging
-```
-
-Sign, notarize, and staple:
-
-```bash
-codesign --force --timestamp \
-  --sign "Developer ID Application: Marco Fruh (AHUQTWVD7X)" \
-  "Detours-$version.dmg"
-xcrun notarytool submit "Detours-$version.dmg" \
-  --keychain-profile "detours-notarize" --wait
-xcrun stapler staple "Detours-$version.dmg"
-```
-
-Tag and release:
-
-```bash
-git tag -a "v$version" -m "Version $version"
-git push public main
-git push public "v$version"
-# GitHub Actions creates release automatically
-gh release upload "v$version" "Detours-$version.dmg" --repo detours-app/detours --clobber
-```
+The script prompts once to push `main` and the tag to `public`, then upload the DMG. Choose `y` only when publication was requested; `n` leaves the prepared download local. An existing version tag must point at the release commit or the script refuses it; the docs preflight must also match that clean commit.
 
 ## Version Numbering
 
@@ -130,7 +75,7 @@ gh release upload "v$version" "Detours-$version.dmg" --repo detours-app/detours 
 
 ## Pre-release Checklist
 
-- [ ] All tests pass
+- [ ] Required focused checks pass on Foundry; a full suite runs only with the approval required by the testing runbook
 - [ ] `$update-docs` run and `resources/scripts/confirm-update-docs.sh` completed for the release commit
 - [ ] `resources/docs/CHANGELOG.md` has a section for this version and date; the changelog is versioned-only, so the release adds the section and there is no "Unreleased" heading to retitle
 - [ ] `VERSION` file bumped (single source of truth - build.sh reads this)

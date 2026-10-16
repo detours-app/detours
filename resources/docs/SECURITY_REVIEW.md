@@ -2,7 +2,7 @@
 
 Scope: Local macOS app source review (Swift). No dynamic testing performed. Date: 2026-01-12
 
-Current reconciliation: 2026-06-24
+Current reconciliation: 2026-10-16 (source and recorded evidence review, not a new dynamic security audit)
 
 ## Findings (by severity)
 
@@ -10,7 +10,7 @@ Current reconciliation: 2026-06-24
 
 1. AppleScript injection via unescaped file paths and window names - mitigated for the local Finder path; remote path replaced
 
-- Current status: `src/FileList/FileListViewController+ResponderActions.swift` escapes backslashes and double quotes before interpolating local paths and Finder info-window names into AppleScript. Remote selections no longer use Finder AppleScript; `openRemoteInfoWindows(for:)` builds an in-app `RemoteInfoWindowController` snapshot from the remote provider.
+- Current status: `src/FileList/FileListViewController+ResponderActions.swift` escapes backslashes and double quotes before interpolating local paths and window names into the AppleScript that opens and positions Finder information windows. Quit cleanup in `src/App/AppDelegate+Termination.swift` passes tracked paths as process arguments to a fixed AppleScript instead of interpolating them. It targets those files' information windows and runs only when Detours has tracked windows to close. Remote selections no longer use Finder AppleScript; `openRemoteInfoWindows(for:)` builds an in-app `RemoteInfoWindowController` snapshot from the remote provider.
 - Remaining surface: Local Get Info still requires Finder Apple Events because macOS does not provide a public non-AppleScript API for Finder's Get Info window. Keep this path small and covered by escaping tests when it changes.
 
 ### High
@@ -32,6 +32,7 @@ Current reconciliation: 2026-06-24
 - Git hardening check: created a temp repo with `core.fsmonitor` set to a script that writes a log file. `git status` executed the script without overrides and did not execute it when run with `-c core.fsmonitor=false` and `GIT_CONFIG_NOSYSTEM=1`, matching the intended mitigation behavior.
 - Apple Events check (interactive): `osascript -e 'tell application "Finder" to count of information windows'` succeeded and returned `0`. This validates Apple Events to Finder from the Terminal context only (not app-specific TCC consent).
 - 2026-06-24 remote refresh regression checks passed on Foundry: `FileListDataSourceTests`, `GitOperationsServerTests`, and `FileListResponderTests` cover remote directory load completing before git status returns, remote git status applying after load completion, remote git timeout behavior, and remote delete/menu shortcut enablement.
+- 2026-10-16 Foundry verification passed all six `ApplicationTerminationTests`, including compilation of the Finder cleanup script, no Finder launch without tracked windows, asynchronous main-thread progress, repeated quit requests and deadline enforcement. See `Tests/TEST_LOG.md` for the recorded results.
 
 ## Remaining Testing Gaps
 
