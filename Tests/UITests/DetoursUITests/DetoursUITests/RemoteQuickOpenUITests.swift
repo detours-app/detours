@@ -196,7 +196,9 @@ final class RealRemoteFileOperationsUITests: BaseUITest {
         _ = try waitForRemoteState("connected remote folder before quitting", timeout: 45) {
             $0.registeredRemoteProviderCount == 1
                 && $0.directoryWatchActive
-                && !$0.navigationLoadInFlight
+                && $0.providerWatchCount == 1
+                && !$0.visibleLocations.isEmpty
+                && !($0.refreshInFlight || $0.navigationLoadInFlight || $0.loadingVisible)
         }
         captureRemotePreview(named: "remote-folder-before-quit")
         let start = Date()
