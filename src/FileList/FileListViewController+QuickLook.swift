@@ -147,13 +147,14 @@ extension FileListViewController {
 
         remoteQuickLookTask?.cancel()
         quickLookGenerationTask?.cancel()
-        quickLookPreviewItems = []
         quickLookRequestID = UUID()
         remoteQuickLookRequestLocation = item.location
         hideRemoteQuickLookProgressOverlay()
-        showDetoursPreviewPreparing(title: item.name)
-        if panel.isVisible {
-            panel.orderOut(nil)
+        // Keep the current system preview while the next file downloads. Hiding the panel
+        // inside its arrow-key handler can close the preview session before the next file arrives.
+        if !panel.isVisible {
+            quickLookPreviewItems = []
+            showDetoursPreviewPreparing(title: item.name)
         }
 
         remoteQuickLookTask = Task { @MainActor in
@@ -196,6 +197,9 @@ extension FileListViewController {
                 remoteQuickLookTask = nil
                 hideRemoteQuickLookProgressOverlay()
                 if Self.usesDetoursPreview(previewURL: generatedPreviewURL, sourceURL: previewURL) {
+                    if panel.isVisible {
+                        panel.orderOut(nil)
+                    }
                     self.showDetoursPreview(url: generatedPreviewURL, title: source.name, sourceURL: previewURL)
                     return
                 }
@@ -203,7 +207,9 @@ extension FileListViewController {
                 // Unsupported formats still need the system viewer. Retire the themed loading
                 // shell only once the downloaded file is ready for that viewer.
                 self.detoursPreviewWindow?.close(notifyingDelegate: false)
-                panel.makeKeyAndOrderFront(nil)
+                if !panel.isVisible {
+                    panel.makeKeyAndOrderFront(nil)
+                }
                 panel.reloadData()
             } catch is CancellationError {
                 if remoteQuickLookRequestLocation == item.location {
