@@ -456,11 +456,12 @@ blockquote p:last-child { margin: 0; }
 </table></div>
 <p>Copy Path puts the selected paths on the clipboard wrapped in single quotes, one per line, so they paste into a terminal as they are whatever characters the names contain. The path bar's right-click Copy Path does the same for that folder.</p>
 <p>On remote selections, Get Info opens a Detours info window with host, path, kind, size, modified date, hidden/readable state, and symlink target when applicable. Reveal in Finder and Share are local-only because Finder and macOS sharing services require local files.</p>
+<p>Local Get Info opens Finder's information windows. Detours attempts to close the windows it opened when you quit.</p>
 <h3 id="open-with">Open With</h3>
 <p>Right-click one or more documents, packages or folders and choose Open With. The local submenu lists applications that support every selected item, with a shared default first. Other lets you choose an application even when there are no common choices. Both actions open the complete selection; cancelling the application picker opens nothing.</p>
 <p>Remote selections offer installed Redmargin, Visual Studio Code, Cursor and Zed editors using their remote opening support. Redmargin receives folders as folders. Other applications use the downloaded-document workflow for remote documents; remote folders require an editor with remote folder support. Ordinary Open continues to enter folders inside Detours.</p>
 <h2 id="previews-space">Previews (Space)</h2>
-<p>Select a file and press <strong>Space</strong> to inspect it without opening another app. Supported files appear in a Detours window using the active theme. Move to another file to update the preview.</p>
+<p>Select a file and press <strong>Space</strong> to inspect it without opening another app. Supported files appear in a Detours window using the active theme. Press <strong>Up</strong> or <strong>Down</strong> to preview the previous or next file in the listing, and <strong>Space</strong> or <strong>Escape</strong> to close the preview. Switching between Markdown, images and the system PDF viewer keeps the preview in the same position and size.</p>
 <h3 id="text-markdown-and-html">Text, Markdown and HTML</h3>
 <p>Text previews include syntax colouring for source code and specialist formats such as nmap output, Nessus reports, certificates and wordlists. Detours can recognise text by its contents rather than its extension, including UTF-16 files such as Windows registry exports.</p>
 <p>Markdown and HTML offer <strong>Rendered</strong> and <strong>Source</strong> views. Rendered HTML keeps inline styling and self-contained images, but removes scripts, forms, navigation, external resources and other active content.</p>
@@ -473,8 +474,8 @@ blockquote p:last-child { margin: 0; }
 <ul>
 <li><strong>Option-W</strong> or View → Wrap Lines in Preview changes wrapping. In tables, it switches between full values and one-line rows.</li>
 <li><strong>Option-P</strong> or View → Open in System Preview hands the current file to macOS Quick Look. Moving to another file returns to its usual viewer.</li>
-<li>PDF, SVG and RTF use the system viewer. PDF previews include page thumbnails and page-by-page navigation.</li>
-<li>Remote previews download into the same Detours window, with a <strong>100 MB</strong> limit per file.</li>
+<li>Images use the Detours window. PDF and RTF use the system viewer. PDF previews include page thumbnails and page-by-page navigation.</li>
+<li>Remote previews download before display, with a <strong>100 MB</strong> limit per file. The first download shows a loading window; moving between files keeps the current preview visible until the next one is ready.</li>
 <li>A symbolic link previews its target under the target's name. A folder, or a link to a folder, closes the preview.</li>
 </ul>
 <h2 id="archives-and-encryption">Archives and encryption</h2>

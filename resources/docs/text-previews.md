@@ -16,7 +16,7 @@ Detours generates its own Quick Look HTML previews for common developer text fil
 
 An unrecognised extension is not a refusal. A file whose bytes read as text gets the plain-text preview whatever its name ends in, so output from a tool Detours has never heard of is readable without waiting for the extension to be added. A recognised extension only decides which colouring the file gets.
 
-Files that sniff as binary are left on the system Quick Look path, as are the formats macOS draws better than any text preview could: PDF, SVG, PostScript, RTF, calendar entries and contact cards are all text underneath, and previewing their markup instead of the page would be a loss. Office files are exempt from the binary check, because a container of compressed parts always sniffs as binary.
+Files that sniff as binary and formats such as PDF, SVG, PostScript, RTF, calendar entries and contact cards are excluded from text generation. Images use the Detours preview window directly; PDFs and other unsupported formats use system Quick Look. Office files are exempt from the binary check, because a container of compressed parts always sniffs as binary.
 
 Text is read as UTF-8. A file that opens with a UTF-16 byte order mark is read as UTF-16 instead, which is what Windows writes registry exports and much tool output as; without that they would be turned away as binary on the NUL beside every Latin character.
 
@@ -64,11 +64,13 @@ The Source view always shows the original HTML. The Rendered view shows only the
 
 ## Remote Files
 
-Remote Quick Look opens the same themed Detours preview window used for local files, then downloads the selected file into the local cache. A delayed spinner appears in that window when the transfer is not immediate. Files over 100 MB are rejected before download.
+On first opening, remote Quick Look shows the themed Detours preview window while downloading the selected file into the local cache. A delayed spinner appears when the transfer is not immediate. During arrow-key navigation, the current preview stays visible until the next file is ready, including when the current viewer is the system Quick Look panel. Files over 100 MB are rejected before download.
 
 After download, supported text, Markdown, HTML, images, delimited tables, Word documents and Excel workbooks remain in the Detours preview window. PDFs and unsupported types fall back to the system Quick Look panel. A symbolic link previews the file it points at, under that file's name; a link to a folder closes the preview, as selecting a folder does.
 
 ## Presentation
+
+Up and Down move to the previous and next file in the listing while the preview is open. Space or Escape closes the preview. Switching between a Detours preview and system Quick Look preserves the window's position and size. A newly created Detours preview window is centred over its owning Detours window.
 
 Long lines wrap by default. Change this globally with **Wrap long lines** in Preferences > General, or for the current preview with View > Wrap Lines in Preview (`Option-W`).
 

@@ -82,13 +82,15 @@ Files that disappear during enumeration are skipped. If an expanded folder disap
 
 Windows uses its separate PowerShell watcher. The helper's one-second metadata check applies only to successfully registered Unix watches. If the host refuses watch allocation, such as when Linux reaches its inotify limit, automatic updates for that directory are unavailable until a watch can be restored. A ten-second client polling implementation exists but is not connected to production watch setup.
 
+On quit, Detours disconnects remote connections asynchronously alongside cleanup of Finder Get Info windows opened through Detours. Cleanup has a shared two-second deadline and does not block the main thread; exceeding the deadline logs an error and allows termination to finish. Finder is not contacted when Detours has no tracked Get Info windows.
+
 ## Remote Quick Open
 
 Command-P follows the active tab and never falls back to searching the Mac from a remote tab. On macOS and Linux hosts, Quick Open searches the remote home folder and `/opt` first and then the rest of the host through the helper, and streams results as they arrive. On Windows hosts, it searches from the active folder through PowerShell. Recent places remain scoped to the active host, and a disconnected remote tab shows a Reconnect action.
 
 ## Remote Quick Look
 
-Quick Look opens its themed Detours preview window before downloading a remote file, with a delayed spinner for transfers that are not immediate. Supported text, Markdown, safely rendered HTML, images, delimited tables, Word documents and Excel workbooks stay in that window and support normal preview navigation. PDFs and unsupported types fall back to the system Quick Look panel after download. Files over 100 MB are rejected before transfer. A symbolic link previews the file it points at, under that file's name; a link to a folder closes the preview, as selecting a folder does.
+On first opening, Quick Look shows its themed Detours preview window while downloading a remote file, with a delayed spinner for transfers that are not immediate. Up and Down select the previous and next file, keeping the current preview visible until the next file is ready. Supported text, Markdown, safely rendered HTML, images, delimited tables, Word documents and Excel workbooks use the Detours window. PDFs and unsupported types use the system Quick Look panel after download. Switching viewers preserves the preview's position and size. Files over 100 MB are rejected before transfer. A symbolic link previews the file it points at, under that file's name; a link to a folder closes the preview, as selecting a folder does.
 
 ## Remote Open With
 
@@ -121,14 +123,6 @@ ZIP and 7Z operations use the helper's bundled archive library. Encrypted ZIP ar
 
 RAR extraction is built in on macOS and Linux helper hosts, including password-protected and split archives. Windows hosts do not use the helper and require compatible free 7-Zip with its included `7z.dll` for RAR extraction. Windows supports password-protected RAR extraction, but not password-protected ZIP or 7Z creation or extraction.
 
-To remove the helper manually:
-
-```bash
-ssh <target> 'rm -rf ~/.detours-server'
-```
-
-Replace `<target>` with the same SSH alias or target used in Detours.
-
 ## Remote Trash
 
 Remote deletes do not use the Mac Trash. On macOS and Linux hosts, they move files into the remote user's FreeDesktop trash location:
@@ -153,13 +147,7 @@ Undo in Detours restores remote items from the recorded operation receipt and th
 
 Windows hosts use a Detours-managed `.detours-trash` folder below the signed-in user's profile. Restore tokens remain inside Detours; Undo moves the item back to its original Windows path.
 
-To empty the remote trash manually:
-
-```bash
-ssh <target> 'rm -rf ~/.local/share/Trash/files/* ~/.local/share/Trash/info/*'
-```
-
-Run that command only when you are sure you no longer need anything in the remote trash. It is permanent.
+Detours does not offer an Empty Remote Trash action. Review the contents on the remote host before deliberately emptying its trash; doing so removes the items needed by Undo.
 
 ## Connection Notes
 

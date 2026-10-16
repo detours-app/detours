@@ -199,6 +199,8 @@ Copy Path puts the selected paths on the clipboard wrapped in single quotes, one
 
 On remote selections, Get Info opens a Detours info window with host, path, kind, size, modified date, hidden/readable state, and symlink target when applicable. Reveal in Finder and Share are local-only because Finder and macOS sharing services require local files.
 
+Local Get Info opens Finder's information windows. Detours attempts to close the windows it opened when you quit.
+
 ### Open With
 
 Right-click one or more documents, packages or folders and choose Open With. The local submenu lists applications that support every selected item, with a shared default first. Other lets you choose an application even when there are no common choices. Both actions open the complete selection; cancelling the application picker opens nothing.
@@ -207,7 +209,7 @@ Remote selections offer installed Redmargin, Visual Studio Code, Cursor and Zed 
 
 ## Previews (Space)
 
-Select a file and press **Space** to inspect it without opening another app. Supported files appear in a Detours window using the active theme. Move to another file to update the preview.
+Select a file and press **Space** to inspect it without opening another app. Supported files appear in a Detours window using the active theme. Press **Up** or **Down** to preview the previous or next file in the listing, and **Space** or **Escape** to close the preview. Switching between Markdown, images and the system PDF viewer keeps the preview in the same position and size.
 
 ### Text, Markdown and HTML
 
@@ -229,8 +231,8 @@ Excel **.xlsx** previews show the first non-hidden worksheet, or the first sheet
 
 - **Option-W** or View → Wrap Lines in Preview changes wrapping. In tables, it switches between full values and one-line rows.
 - **Option-P** or View → Open in System Preview hands the current file to macOS Quick Look. Moving to another file returns to its usual viewer.
-- PDF, SVG and RTF use the system viewer. PDF previews include page thumbnails and page-by-page navigation.
-- Remote previews download into the same Detours window, with a **100 MB** limit per file.
+- Images use the Detours window. PDF and RTF use the system viewer. PDF previews include page thumbnails and page-by-page navigation.
+- Remote previews download before display, with a **100 MB** limit per file. The first download shows a loading window; moving between files keeps the current preview visible until the next one is ready.
 - A symbolic link previews its target under the target's name. A folder, or a link to a folder, closes the preview.
 
 ## Archives and encryption
