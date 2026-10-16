@@ -73,6 +73,22 @@ final class ApplicationTerminationTests: XCTestCase {
         XCTAssertNil(delegate.finderCleanupProcess)
     }
 
+    func testTargetedFinderCleanupScriptCompiles() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("Detours-Finder-Cleanup-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        addTeardownBlock { try FileManager.default.removeItem(at: directory) }
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/osacompile")
+        process.arguments = ["-o", directory.appendingPathComponent("cleanup.scpt").path,
+                             "-e", AppDelegate.closeFinderInfoScript]
+
+        try process.run()
+        process.waitUntilExit()
+
+        XCTAssertEqual(process.terminationStatus, 0, "The exact Finder cleanup script must compile")
+    }
+
     func testQuitDeadlineKillsStalledFinderChildWithoutBlockingMainActor() async throws {
         let delegate = AppDelegate()
         let process = Process()

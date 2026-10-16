@@ -201,7 +201,7 @@ final class RealRemoteFileOperationsUITests: BaseUITest {
         captureRemotePreview(named: "remote-folder-before-quit")
         let start = Date()
 
-        pressKey("q", modifiers: .command)
+        app.typeKey("q", modifierFlags: .command)
 
         XCTAssertTrue(app.wait(for: .notRunning, timeout: 1))
         let elapsed = Date().timeIntervalSince(start)
