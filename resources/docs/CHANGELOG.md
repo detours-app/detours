@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.17.1 - 2026-10-16
+
+### Fixes
+
+- **Quick Look stays open between remote documents** - Up and Down move through consecutive PDFs and Markdown files without closing the preview while the next file downloads.
+- **PDF and Markdown previews stay in the same place** - Switching file types preserves the preview's position and size, including after moving the window. New Detours previews open over the file manager instead of restoring an independent position elsewhere on the screen.
+- **Quit without the fixed pause** - Remote connections can finish closing without the app blocking their cleanup. Finder cleanup runs asynchronously and only closes local Get Info windows requested through Detours. Unresponsive cleanup remains bounded.
+
 ## 1.17.0 - 2026-10-15
 
 ### Features
