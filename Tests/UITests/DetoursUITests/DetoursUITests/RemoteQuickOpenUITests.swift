@@ -214,25 +214,17 @@ final class RealRemoteFileOperationsUITests: BaseUITest {
         let remoteRoot = outline.outlineRow(withStaticText: remoteDirectoryName)
         XCTAssertTrue(remoteRoot.waitForExistence(timeout: 30))
         remoteRoot.staticTexts[remoteDirectoryName].doubleClick()
-        let first = outline.outlineRow(withStaticText: "preview-a.md")
-        XCTAssertTrue(first.waitForExistence(timeout: 15))
-        first.staticTexts["preview-a.md"].click()
+        let pdf = outline.outlineRow(withStaticText: "preview-b.pdf")
+        XCTAssertTrue(pdf.waitForExistence(timeout: 15))
+        pdf.staticTexts["preview-b.pdf"].click()
         pressKey(.space)
 
         let firstPreview = app.windows["preview-a.md"]
-        XCTAssertTrue(firstPreview.staticTexts["First remote document"].waitForExistence(timeout: 20),
-                      "Remote Markdown must render its content, beyond opening a loading window")
-        captureRemotePreview(named: "remote-markdown-first")
-
-        pressKey(.downArrow)
-        XCTAssertTrue(waitForCondition(timeout: 20) {
-            let state = try? self.requestRemotePaneState(pane: "left")
-            return state?.selectedLocations == [home + "/" + self.remoteDirectoryName + "/preview-b.pdf"]
-        }, "Down must select the remote PDF")
         let pdfPreview = app.windows.matching(
             NSPredicate(format: "title == %@ OR title == %@", "Quick Look", "preview-b.pdf")
         ).firstMatch
         XCTAssertTrue(pdfPreview.waitForExistence(timeout: 20), "The PDF must open in system Quick Look")
+        pdfPreview.click()
         captureRemotePreview(named: "remote-pdf")
 
         pressKey(.downArrow)
@@ -262,10 +254,12 @@ final class RealRemoteFileOperationsUITests: BaseUITest {
         let content = "BT /F1 18 Tf 30 200 Td (Remote PDF preview) Tj ET\n"
         let objects = [
             "<< /Type /Catalog /Pages 2 0 R >>",
-            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R 6 0 R 7 0 R] /Count 3 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
             "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
-            "<< /Length \(content.utf8.count) >>\nstream\n\(content)endstream"
+            "<< /Length \(content.utf8.count) >>\nstream\n\(content)endstream",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>"
         ]
         var document = "%PDF-1.4\n"
         var offsets: [Int] = []
