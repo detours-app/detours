@@ -235,25 +235,44 @@ final class RealRemoteFileOperationsUITests: BaseUITest {
         pressKey(.downArrow)
         XCTAssertTrue(app.windows["Quick Look"].staticTexts["Second remote PDF"].existsOrWait(timeout: 20),
                       "Down between remote PDFs must render the second PDF in the system preview")
+        let pdfFrame = app.windows["Quick Look"].frame
         captureRemotePreview(named: "remote-second-pdf")
         pressKey(.downArrow)
         let lastPreview = app.windows["preview-d.md"]
         XCTAssertTrue(lastPreview.staticTexts["Last remote document"].waitForExistence(timeout: 20),
                       "Down from the PDF must render the next remote Markdown document")
+        assertPreviewFrame(lastPreview, matches: pdfFrame)
         captureRemotePreview(named: "remote-markdown-after-pdf")
+
+        let titleBar = lastPreview.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0))
+            .withOffset(CGVector(dx: 0, dy: 12))
+        titleBar.click(forDuration: 0.2, thenDragTo: titleBar.withOffset(CGVector(dx: 120, dy: 40)))
+        let movedFrame = lastPreview.frame
+        XCTAssertGreaterThan(movedFrame.minX - pdfFrame.minX, 100, "The preview must move before testing the handoff")
 
         pressKey(.upArrow)
         XCTAssertTrue(app.windows["Quick Look"].staticTexts["Second remote PDF"].existsOrWait(timeout: 20),
                       "Up must return to the second PDF")
+        assertPreviewFrame(app.windows["Quick Look"], matches: movedFrame)
+        captureRemotePreview(named: "remote-pdf-after-moving-markdown")
         pressKey(.upArrow)
         XCTAssertTrue(pdfPreview.staticTexts["First remote PDF"].existsOrWait(timeout: 20),
                       "Up between remote PDFs must render the first PDF in the system preview")
         pressKey(.upArrow)
         XCTAssertTrue(firstPreview.staticTexts["First remote document"].waitForExistence(timeout: 20),
                       "Up from the PDF must render the previous remote Markdown document")
+        assertPreviewFrame(firstPreview, matches: movedFrame)
         captureRemotePreview(named: "remote-markdown-return")
         pressKey(.space)
         XCTAssertTrue(firstPreview.doesNotExistOrWait(timeout: 10), "Space must close the preview")
+    }
+
+    private func assertPreviewFrame(_ window: XCUIElement, matches expected: CGRect) {
+        let actual = window.frame
+        XCTAssertEqual(actual.minX, expected.minX, accuracy: 2, "Changing file type must preserve the preview position")
+        XCTAssertEqual(actual.minY, expected.minY, accuracy: 2, "Changing file type must preserve the preview position")
+        XCTAssertEqual(actual.width, expected.width, accuracy: 2, "Changing file type must preserve the preview size")
+        XCTAssertEqual(actual.height, expected.height, accuracy: 2, "Changing file type must preserve the preview size")
     }
 
     private func captureRemotePreview(named name: String) {
