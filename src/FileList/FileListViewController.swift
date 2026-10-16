@@ -143,6 +143,7 @@ final class FileListViewController: NSViewController, FileListKeyHandling, QLPre
     /// The file the Detours preview window is currently showing, as opposed to the generated
     /// document it draws. Handing that file to macOS is what View > Open in System Preview does.
     var detoursPreviewSourceURL: URL?
+    var systemQuickLookFrame: NSRect?
     var quickLookGenerationTask: Task<Void, Never>?
     var quickLookRequestID = UUID()
     var quickLookPreviewGenerator: any DetoursPreviewGenerating = DetoursPreviewGenerator.shared
