@@ -19,6 +19,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var lastUITestRemoteMutationCommandID: String?
     private var lastUITestRemoteFixtureMutationCommandID: String?
     private var lastUITestFixtureMutationCommandID: String?
+    var terminationTask: Task<Void, Never>?
+    var terminationDeadlineTask: Task<Void, Never>?
+    var pendingTerminationReply: (() -> Void)?
+    var terminationTimeout: Duration = .seconds(2)
+    var terminationCleanupOverride: (() async -> Void)?
+    var terminationFinderCleanupOverride: (() async -> Void)?
+    var terminationReplyOverride: (() -> Void)?
+    var finderInfoURLs: Set<URL> = []
+    var finderCleanupProcess: Process?
 
     private struct UITestTextFrame {
         let label: String
@@ -77,27 +86,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         mainWindowController?.splitViewController.saveSession()
-
-        // Tear down live remote connections before the process exits so their SSH control
-        // masters (Windows keeps them alive for minutes via ControlPersist) and the remote
-        // watcher processes multiplexed over them do not linger after quit. Bounded so a slow
-        // or wedged ssh can never stall app termination.
-        let remoteTeardown = DispatchSemaphore(value: 0)
-        Task.detached {
-            await RemoteConnectionRegistry.shared.disconnectAll()
-            remoteTeardown.signal()
-        }
-        _ = remoteTeardown.wait(timeout: .now() + 2.0)
-
-        if !UITestEnvironment.isEnabled {
-            // Close any Finder info windows we opened.
-            let script = NSAppleScript(source: """
-                tell application "Finder"
-                    close every information window
-                end tell
-                """)
-            script?.executeAndReturnError(nil)
-        }
 
         if let monitor = systemEventMonitor {
             NSEvent.removeMonitor(monitor)
