@@ -1,0 +1,64 @@
+# Prompt Application Quit
+
+## Meta
+
+- Status: In progress
+- Branch: main
+
+## Business
+
+### Goal
+
+Remove the unnecessary pause when quitting Detours.
+
+### Proposal
+
+Let connections and Get Info windows close without freezing Detours. Finish quitting as soon as cleanup completes, with a short limit for an unresponsive connection or Finder.
+
+### Behaviors
+
+- Quit and closing the last window save the current session and close Detours.
+- Quitting contacts Finder only after Detours has opened a local Get Info window, and closes only the requested windows.
+- Repeating Quit does not repeat cleanup.
+
+### Acceptance Criteria
+
+- [ ] **A1** Quitting with a connected remote folder completes without the fixed two-second pause.
+- [ ] **A2** Cleanup can finish while the interface remains responsive, and stalled cleanup cannot hold quitting indefinitely.
+- [ ] **A3** Quitting without local Get Info windows makes no Finder cleanup request.
+
+### Out of scope
+
+Changes to file operations and the Get Info window layout.
+
+## Technical
+
+### Approach
+
+Move asynchronous shutdown to applicationShouldTerminate in an AppDelegate termination extension. Return terminateLater and reply exactly once when remote and Finder cleanup finish or the existing two-second deadline expires. Keep session saving and event-monitor removal in applicationWillTerminate; remove its semaphore and synchronous Finder call.
+
+Track local Get Info URLs after a successful open. Run Finder cleanup in an asynchronous osascript child only for those URLs. Terminate the cleanup child on cancellation or the quit deadline and log failures. Use internal injected cleanup and reply collaborators for deterministic AppDelegate tests, following the existing collaborator pattern in file-opening tests.
+
+### Approach Validation
+
+The installed app's two recent quits took 2.3 and 3.8 seconds. The current semaphore blocks the main actor, while RemoteConnectionRegistry.disconnectAll releases state through that actor. Apple's [applicationShouldTerminate documentation](https://developer.apple.com/documentation/appkit/nsapplicationdelegate/applicationshouldterminate(_:)) specifies terminateLater and reply(toApplicationShouldTerminate:) for asynchronous cleanup. The existing Finder script executes synchronously on every normal quit.
+
+### Risks
+
+| Risk | Mitigation |
+| --- | --- |
+| A connection or Finder does not finish | Retain the two-second ceiling without blocking the main actor. |
+| Repeated requests reply more than once | Keep one active cleanup and clear the reply before completion. |
+
+### Implementation Plan
+
+- [ ] **C1** Replace blocking shutdown in AppDelegate with asynchronous termination, one reply and a bounded deadline.
+- [ ] **C2** Track successfully requested local Get Info windows and perform targeted, cancellable Finder cleanup outside the main thread.
+
+## Testing
+
+- [ ] **T1** (C1, C2) Run ApplicationTerminationTests on Foundry for main-actor completion, repeated Quit, stalled cleanup, Finder request omission and real-child cancellation.
+- [ ] **T2** (C1) Run RemoteConnectionTeardownTests on Foundry to retain connection and watcher cleanup behavior.
+- [ ] **T3** (C1, C2) Run RealRemoteFileOperationsUITests/testQuitWithRemoteConnectionCompletesWithoutTimeout through the guarded Foundry connection workflow, inspect the launch capture and confirm a native Quit completes under two seconds.
+
+## Build Log
