@@ -191,6 +191,95 @@ final class RealRemoteFileOperationsUITests: BaseUITest {
         pressKey(.escape)
     }
 
+    func testRemoteQuickLookArrowsCrossPDFAndMarkdownPreviews() throws {
+        launchRealRemote()
+        try createRemoteScenario()
+        let home = try XCTUnwrap(remoteHomePath)
+        try performRemoteFixtureMutation(
+            action: "write", homePath: home, scenarioName: remoteDirectoryName,
+            relativePath: "preview-a.md", contents: "# First remote document\n\nAlpha preview body.",
+            sentinelID: remoteSentinelID
+        )
+        try performRemoteFixtureMutation(
+            action: "write", homePath: home, scenarioName: remoteDirectoryName,
+            relativePath: "preview-b.pdf", contents: remotePreviewPDF(), sentinelID: remoteSentinelID
+        )
+        try performRemoteFixtureMutation(
+            action: "write", homePath: home, scenarioName: remoteDirectoryName,
+            relativePath: "preview-c.md", contents: "# Last remote document\n\nCharlie preview body.",
+            sentinelID: remoteSentinelID
+        )
+
+        let outline = app.leftPaneOutlineView
+        let remoteRoot = outline.outlineRow(withStaticText: remoteDirectoryName)
+        XCTAssertTrue(remoteRoot.waitForExistence(timeout: 30))
+        remoteRoot.staticTexts[remoteDirectoryName].doubleClick()
+        let first = outline.outlineRow(withStaticText: "preview-a.md")
+        XCTAssertTrue(first.waitForExistence(timeout: 15))
+        first.staticTexts["preview-a.md"].click()
+        pressKey(.space)
+
+        let firstPreview = app.windows["preview-a.md"]
+        XCTAssertTrue(firstPreview.staticTexts["First remote document"].waitForExistence(timeout: 20),
+                      "Remote Markdown must render its content, beyond opening a loading window")
+        captureRemotePreview(named: "remote-markdown-first")
+
+        pressKey(.downArrow)
+        XCTAssertTrue(waitForCondition(timeout: 20) {
+            let state = try? self.requestRemotePaneState(pane: "left")
+            return state?.selectedLocations == [home + "/" + self.remoteDirectoryName + "/preview-b.pdf"]
+        }, "Down must select the remote PDF")
+        let pdfPreview = app.windows.matching(
+            NSPredicate(format: "title == %@ OR title == %@", "Quick Look", "preview-b.pdf")
+        ).firstMatch
+        XCTAssertTrue(pdfPreview.waitForExistence(timeout: 20), "The PDF must open in system Quick Look")
+        captureRemotePreview(named: "remote-pdf")
+
+        pressKey(.downArrow)
+        let lastPreview = app.windows["preview-c.md"]
+        XCTAssertTrue(lastPreview.staticTexts["Last remote document"].waitForExistence(timeout: 20),
+                      "Down from the PDF must render the next remote Markdown document")
+        captureRemotePreview(named: "remote-markdown-after-pdf")
+
+        pressKey(.upArrow)
+        XCTAssertTrue(pdfPreview.waitForExistence(timeout: 20), "Up must return to the PDF")
+        pressKey(.upArrow)
+        XCTAssertTrue(firstPreview.staticTexts["First remote document"].waitForExistence(timeout: 20),
+                      "Up from the PDF must render the previous remote Markdown document")
+        captureRemotePreview(named: "remote-markdown-return")
+        pressKey(.space)
+        XCTAssertTrue(firstPreview.doesNotExistOrWait(timeout: 10), "Space must close the preview")
+    }
+
+    private func captureRemotePreview(named name: String) {
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    private func remotePreviewPDF() -> String {
+        let content = "BT /F1 18 Tf 30 200 Td (Remote PDF preview) Tj ET\n"
+        let objects = [
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+            "<< /Length \(content.utf8.count) >>\nstream\n\(content)endstream"
+        ]
+        var document = "%PDF-1.4\n"
+        var offsets: [Int] = []
+        for (index, object) in objects.enumerated() {
+            offsets.append(document.utf8.count)
+            document += "\(index + 1) 0 obj\n\(object)\nendobj\n"
+        }
+        let xrefOffset = document.utf8.count
+        document += "xref\n0 \(objects.count + 1)\n0000000000 65535 f \n"
+        document += offsets.map { String(format: "%010d 00000 n \n", $0) }.joined()
+        document += "trailer\n<< /Size \(objects.count + 1) /Root 1 0 R >>\nstartxref\n\(xrefOffset)\n%%EOF\n"
+        return document
+    }
+
     private func createRemoteScenario() throws {
         let ready = try waitForRemoteState("real remote fixture home", timeout: 45) {
             $0.registeredRemoteProviderCount == 1
