@@ -255,13 +255,19 @@ final class RealRemoteFileOperationsUITests: BaseUITest {
                       "Up must return to the second PDF")
         assertPreviewFrame(app.windows["Quick Look"], matches: movedFrame)
         captureRemotePreview(named: "remote-pdf-after-moving-markdown")
+        let pdfTitleBar = app.windows["Quick Look"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0))
+            .withOffset(CGVector(dx: 0, dy: 12))
+        pdfTitleBar.click(forDuration: 0.2, thenDragTo: pdfTitleBar.withOffset(CGVector(dx: -60, dy: -20)))
+        let movedPDFFrame = app.windows["Quick Look"].frame
+        XCTAssertLessThan(movedPDFFrame.minX - movedFrame.minX, -40, "The system preview must remain movable")
         pressKey(.upArrow)
         XCTAssertTrue(pdfPreview.staticTexts["First remote PDF"].existsOrWait(timeout: 20),
                       "Up between remote PDFs must render the first PDF in the system preview")
+        let returnPDFFrame = pdfPreview.frame
         pressKey(.upArrow)
         XCTAssertTrue(firstPreview.staticTexts["First remote document"].waitForExistence(timeout: 20),
                       "Up from the PDF must render the previous remote Markdown document")
-        assertPreviewFrame(firstPreview, matches: movedFrame)
+        assertPreviewFrame(firstPreview, matches: returnPDFFrame)
         captureRemotePreview(named: "remote-markdown-return")
         pressKey(.space)
         XCTAssertTrue(firstPreview.doesNotExistOrWait(timeout: 10), "Space must close the preview")

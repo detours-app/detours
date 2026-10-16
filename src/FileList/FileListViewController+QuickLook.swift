@@ -237,6 +237,7 @@ extension FileListViewController {
         quickLookGenerationTask = nil
         quickLookRequestID = UUID()
         quickLookPreviewItems = []
+        systemQuickLookFrame = nil
         clearRemoteQuickLookState(cancelTask: cancelTasks)
     }
 
@@ -353,6 +354,34 @@ extension FileListViewController {
 
     // MARK: - QLPreviewPanelDelegate
 
+    func windowDidMove(_ notification: Notification) {
+        preserveSystemQuickLookFrame(notification)
+    }
+
+    func windowDidResize(_ notification: Notification) {
+        preserveSystemQuickLookFrame(notification)
+    }
+
+    private func preserveSystemQuickLookFrame(_ notification: Notification) {
+        guard let panel = notification.object as? QLPreviewPanel,
+              let frame = systemQuickLookFrame,
+              panel.frame != frame else { return }
+        // Quick Look applies its document's preferred frame after loading, even after setFrame.
+        panel.setFrame(frame, display: true)
+    }
+
+    func windowWillMove(_ notification: Notification) {
+        systemQuickLookFrame = nil
+    }
+
+    func windowWillStartLiveResize(_ notification: Notification) {
+        systemQuickLookFrame = nil
+    }
+
+    func windowWillEnterFullScreen(_ notification: Notification) {
+        systemQuickLookFrame = nil
+    }
+
     nonisolated func previewPanel(_ panel: QLPreviewPanel!, handle event: NSEvent!) -> Bool {
         guard let event else { return false }
         // Handle arrow keys to navigate the file list while Quick Look is open
@@ -392,6 +421,7 @@ extension FileListViewController {
     // MARK: - Detours-owned preview window
 
     private func showDetoursPreview(url: URL, title: String, sourceURL: URL?, frame: NSRect? = nil) {
+        systemQuickLookFrame = nil
         detoursPreviewSourceURL = sourceURL
         let theme = ThemeManager.shared.currentTheme
         if let existing = detoursPreviewWindow, existing.isPresented {
@@ -426,22 +456,17 @@ extension FileListViewController {
 
     private func showSystemQuickLook(in panel: QLPreviewPanel) {
         let frame = detoursPreviewWindow?.isPresented == true ? detoursPreviewWindow?.window?.frame : nil
-        os_log(.error, "QuickLookPlacement target=%{public}@ initial=%{public}@", String(describing: frame), NSStringFromRect(panel.frame))
         detoursPreviewWindow?.close(notifyingDelegate: false)
         detoursPreviewSourceURL = nil
-        if let frame {
-            panel.setFrame(frame, display: false)
-        }
         if !panel.isVisible {
             panel.makeKeyAndOrderFront(nil)
+        }
+        if let frame {
+            systemQuickLookFrame = frame
         }
         panel.reloadData()
         if let frame {
             panel.setFrame(frame, display: true)
-        }
-        os_log(.error, "QuickLookPlacement immediate=%{public}@", NSStringFromRect(panel.frame))
-        DispatchQueue.main.async {
-            os_log(.error, "QuickLookPlacement nextTurn=%{public}@", NSStringFromRect(panel.frame))
         }
     }
 
