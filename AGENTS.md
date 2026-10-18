@@ -298,7 +298,7 @@ After 2-3 failed approaches, stop and research:
 3. Look for Stack Overflow, Reddit discussions
 4. Present findings and options
 
-Don't keep trying random fixes. If Marco gets frustrated, stop immediately - you're misunderstanding something fundamental. Research before writing more code.
+Don't keep trying random fixes. When Marco corrects the diagnosis, acknowledge it, investigate the evidence and continue the agreed work. Stop only if he asks to pause or a decision under the global rules blocks progress.
 
 ## Agent notes
 
