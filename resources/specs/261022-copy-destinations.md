@@ -1,0 +1,68 @@
+# Copy destinations and disk-image installation
+
+## Meta
+
+- Status: In progress
+- Branch: main
+
+## Business
+
+### Goal
+
+Copy files into the folder indicated by the target selection and install apps from disk images without a false read-only error.
+
+### Proposal
+
+Use a single selected file's containing folder even after that selection was restored or selected by an operation. Resolve the Applications link before choosing whether a drag copies or moves.
+
+### Behaviors
+
+A single selected file inside an expanded folder directs copying and pasting into that folder. Only a deliberately selected folder directs a copy into the folder itself; automatic folder selections retain their current behavior. Empty and multiple selections retain their current behavior.
+
+Dragging an app from a mounted disk image onto its Applications link copies it into Applications and leaves the source on the image untouched. Ordinary same-volume drags and keyboard modifiers retain their current behavior.
+
+### Acceptance Criteria
+
+- [ ] **A1** Copying with planning/retest-plan.md selected places the copy in planning, including after a previous operation or restored selection.
+- [ ] **A2** Automatic folder selections, empty selections and multiple selections retain their destination behavior.
+- [ ] **A3** Dragging an app onto the Applications link copies it successfully without a subsequent read-only error.
+- [ ] **A4** The verified app runs on Foundry and is installed on Spectre.
+
+### Out of scope
+
+New copy commands, changes to explicit move commands, and application installation features.
+
+## Technical
+
+### Approach
+
+In FileListViewController+SelectionState.swift, apply the selection-origin restriction to directories only, retaining the single-selection rule. Keep the location-based destination shared by cross-pane copying, moving and clipboard paste. Preserve remote host identities.
+
+In FileItem.dropDestinationLocation, resolve local directory symlinks before passing the destination to validation, volume comparison and the operation queue. Preserve Finder alias resolution and remote directory behavior. This makes the destination volume reflect the link target rather than the disk containing the link.
+
+### Approach Validation
+
+Existing remote paste tests document the intentional automatic-folder restriction. The UI specialist confirmed that selected files can supply their parent without removing that restriction. Apple's [symlink resolution documentation](https://developer.apple.com/documentation/foundation/nsurl/resolvingsymlinksinpath) supports resolving the directory before reading its volume. Apple's [drag operation documentation](https://developer.apple.com/documentation/appkit/nsdragoperation) distinguishes copy from move. The reported DMG case is reproduced against a real read-only mounted fixture rather than inferred from an error string. The familiar selection and drag interactions need no prototype.
+
+### Risks
+
+Resolving the source link would change what is copied. Resolve only the destination directory. Automatic folder selections intentionally do not redirect a paste; retain that restriction and its regression test.
+
+### Implementation Plan
+
+- [ ] **C1** Fix single-file destination selection in src/FileList/FileListViewController+SelectionState.swift and add local/remote selection-origin regression coverage.
+- [ ] **C2** Resolve local folder drop links in src/FileList/FileItem.swift and add a read-only disk-image copy regression.
+- [ ] **C3** Add a focused installed cross-pane regression that copies twice into an expanded folder and captures the resulting selection.
+
+## Testing
+
+All executable checks run on Foundry after committing on Spectre and synchronizing clean checkouts. Use resources/scripts/build.sh for builds, swiftlint for lint, and record each run immediately in Tests/TEST_LOG.md. The read-only image fixture is created, mounted, detached and cleaned only on Foundry.
+
+- [ ] **T1** (C1) FileListResponderTests/testSelectedFileDestinationSurvivesEverySelectionOrigin covers local and remote files and empty/multiple selections.
+- [ ] **T2** (C1) FileListResponderTests/testRemotePasteUsesExplicitFolderFileParentOrCurrentDirectory preserves the existing automatic-folder rule.
+- [ ] **T3** (C2) DiskImageDropTests/testReadOnlyImageApplicationsLinkCopiesWithoutRemovingSource reproduces the operation choice and verifies copied bundle contents and the untouched source on a real read-only image.
+- [ ] **T4** (C2) FileListDragDropTests/testBoundaryAndModifierRules retains ordinary volume and modifier choices.
+- [ ] **T5** (C3) CopyDestinationUITests/testRepeatedCrossPaneCopyUsesSelectedFileParent runs once through guarded installed-smoke operations LOCAL_ROOT and supplies a native screenshot for inspection.
+- [ ] **T6** (C1, C2, C3) Run the normal Spectre build and signature check after all focused Foundry checks pass.
+
+## Build Log
