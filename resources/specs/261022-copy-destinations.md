@@ -2,7 +2,7 @@
 
 ## Meta
 
-- Status: In progress
+- Status: Implemented
 - Branch: main
 
 ## Business
@@ -26,7 +26,7 @@ Dragging an app from a mounted disk image onto its Applications link copies it i
 - [x] **A1** Copying with planning/retest-plan.md selected places the copy in planning, including after a previous operation or restored selection.
 - [x] **A2** Automatic folder selections, empty selections and multiple selections retain their destination behavior.
 - [x] **A3** Dragging an app onto the Applications link copies it successfully without a subsequent read-only error.
-- [ ] **A4** The verified app runs on Foundry and is installed on Spectre.
+- [x] **A4** The verified app runs on Foundry and is installed on Spectre.
 
 ### Out of scope
 
@@ -63,7 +63,7 @@ All executable checks run on Foundry after committing on Spectre and synchronizi
 - [x] **T3** (C2) DiskImageDropTests/testReadOnlyImageApplicationsLinkCopiesWithoutRemovingSource reproduces the operation choice and verifies copied bundle contents and the untouched source on a real read-only image.
 - [x] **T4** (C2) FileListDragDropTests/testBoundaryAndModifierRules retains ordinary volume and modifier choices.
 - [x] **T5** (C3) CopyDestinationUITests/testRepeatedCrossPaneCopyUsesSelectedFileParent runs once through guarded installed-smoke transfer LOCAL_ROOT and supplies a native screenshot for inspection.
-- [ ] **T6** (C1, C2, C3) Run the normal Spectre build and signature check after all focused Foundry checks pass.
+- [x] **T6** (C1, C2, C3) Run the normal Spectre build and signature check after all focused Foundry checks pass.
 
 ## Build Log
 
@@ -75,3 +75,4 @@ All executable checks run on Foundry after committing on Spectre and synchronizi
 - **T3,A3** The read-only image regression passed in 10.798s on Foundry at 3ee71055: resolved target, copy operation, real queue success, matching bundle bytes and untouched source. The mounted image detached and fixture cleanup passed.
 - **T4** Existing drag boundary and modifier assertions passed in 0.001s on Foundry at 3ee71055.
 - **T5,A1** Guarded Foundry installed check passed at b9520198: one test, zero failures/skips/runtime warnings, 14.649s result interval. Inspected the native screenshot showing both copied files inside expanded FolderA and the second selected. Prompt channels recorded zero events and cleanup passed. Evidence: copy-destinations-261022. T1 proves restored selections on local and remote paths.
+- **T6,A4** Normal Spectre build passed in 70.06s at e2a8382a, signed and installed the app, and relaunched Detours after all Foundry checks passed. Strict deep signature verification passed; built and installed UUIDs match. No Spectre tests or fixtures ran. Foundry temporary scripts and logs were removed and absence checked; its checkout is clean.
