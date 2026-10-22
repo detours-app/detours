@@ -5,6 +5,30 @@ import RemoteOperationSupport
 @testable import detours_server
 
 extension FileListResponderTests {
+    func testSelectedFileDestinationSurvivesEverySelectionOrigin() {
+        let hostID = UUID()
+        for root in [Location.local(URL(fileURLWithPath: "/Root")), .remote(hostID: hostID, path: "/Root")] {
+            let parent = root.appendingPathComponent("planning")
+            let file = FileItem(name: "retest-plan.md", location: parent.appendingPathComponent("retest-plan.md"),
+                                isDirectory: false, size: 1, dateModified: Date(), icon: NSImage())
+            let other = FileItem(name: "README.md", location: root.appendingPathComponent("README.md"),
+                                 isDirectory: false, size: 1, dateModified: Date(), icon: NSImage())
+            let controller = remotePasteController(root: root, items: [file, other])
+            if case .local(let url) = root {
+                controller.currentRemoteLocation = nil
+                controller.currentDirectory = url
+            }
+            for origin in [FileListSelectionOrigin.user, .automatic, .restored, .operationResult] {
+                controller.tableView.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false, origin: origin)
+                XCTAssertEqual(controller.effectivePasteDestinationLocation, parent, "\(root), \(origin)")
+            }
+            controller.tableView.selectRowIndexes(IndexSet([0, 1]), byExtendingSelection: false, origin: .user)
+            XCTAssertEqual(controller.effectivePasteDestinationLocation, root)
+            controller.tableView.deselectAll(nil)
+            XCTAssertEqual(controller.effectivePasteDestinationLocation, root)
+        }
+    }
+
     func testRemotePasteUsesExplicitFolderFileParentOrCurrentDirectory() {
         let hostID = UUID()
         let root = Location.remote(hostID: hostID, path: "/Root")
