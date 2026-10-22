@@ -24,8 +24,8 @@ Dragging an app from a mounted disk image onto its Applications link copies it i
 ### Acceptance Criteria
 
 - [ ] **A1** Copying with planning/retest-plan.md selected places the copy in planning, including after a previous operation or restored selection.
-- [ ] **A2** Automatic folder selections, empty selections and multiple selections retain their destination behavior.
-- [ ] **A3** Dragging an app onto the Applications link copies it successfully without a subsequent read-only error.
+- [x] **A2** Automatic folder selections, empty selections and multiple selections retain their destination behavior.
+- [x] **A3** Dragging an app onto the Applications link copies it successfully without a subsequent read-only error.
 - [ ] **A4** The verified app runs on Foundry and is installed on Spectre.
 
 ### Out of scope
@@ -58,10 +58,10 @@ Resolving the source link would change what is copied. Resolve only the destinat
 
 All executable checks run on Foundry after committing on Spectre and synchronizing clean checkouts. Use resources/scripts/build.sh for builds, swiftlint for lint, and record each run immediately in Tests/TEST_LOG.md. The read-only image fixture is created, mounted, detached and cleaned only on Foundry.
 
-- [ ] **T1** (C1) FileListResponderTests/testSelectedFileDestinationSurvivesEverySelectionOrigin covers local and remote files and empty/multiple selections.
-- [ ] **T2** (C1) FileListResponderTests/testRemotePasteUsesExplicitFolderFileParentOrCurrentDirectory preserves the existing automatic-folder rule.
-- [ ] **T3** (C2) DiskImageDropTests/testReadOnlyImageApplicationsLinkCopiesWithoutRemovingSource reproduces the operation choice and verifies copied bundle contents and the untouched source on a real read-only image.
-- [ ] **T4** (C2) FileListDragDropTests/testBoundaryAndModifierRules retains ordinary volume and modifier choices.
+- [x] **T1** (C1) FileListResponderTests/testSelectedFileDestinationSurvivesEverySelectionOrigin covers local and remote files and empty/multiple selections.
+- [x] **T2** (C1) FileListResponderTests/testRemotePasteUsesExplicitFolderFileParentOrCurrentDirectory preserves the existing automatic-folder rule.
+- [x] **T3** (C2) DiskImageDropTests/testReadOnlyImageApplicationsLinkCopiesWithoutRemovingSource reproduces the operation choice and verifies copied bundle contents and the untouched source on a real read-only image.
+- [x] **T4** (C2) FileListDragDropTests/testBoundaryAndModifierRules retains ordinary volume and modifier choices.
 - [ ] **T5** (C3) CopyDestinationUITests/testRepeatedCrossPaneCopyUsesSelectedFileParent runs once through guarded installed-smoke transfer LOCAL_ROOT and supplies a native screenshot for inspection.
 - [ ] **T6** (C1, C2, C3) Run the normal Spectre build and signature check after all focused Foundry checks pass.
 
@@ -70,3 +70,7 @@ All executable checks run on Foundry after committing on Spectre and synchronizi
 - **C1** A single selected file now supplies its containing folder for every selection origin; folder, empty and multiple selection rules are retained. The unfixed Foundry test reproduced six wrong-root assertions.
 - **C2** Local directory drop targets resolve symbolic links before validation and volume comparison; remote targets and Finder alias handling are retained. Added a real read-only image regression with an Applications link to a fixture-owned destination.
 - **C3** Added one installed F5 check that selects a file in expanded FolderA, copies one file, then copies a second while the first result remains selected. It checks bytes, selected result paths and absence of an error dialog, and retains a native screenshot.
+- **T1** The fixed Foundry test passed in 0.107s at 3ee71055. Signed build and warning-free test compilation passed.
+- **T2,A2** The existing folder destination regression passed in 0.099s on Foundry at 3ee71055; empty and multiple selections also passed T1.
+- **T3,A3** The read-only image regression passed in 10.798s on Foundry at 3ee71055: resolved target, copy operation, real queue success, matching bundle bytes and untouched source. The mounted image detached and fixture cleanup passed.
+- **T4** Existing drag boundary and modifier assertions passed in 0.001s on Foundry at 3ee71055.
