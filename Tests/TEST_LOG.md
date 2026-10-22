@@ -2,6 +2,7 @@
 
 | Check | Commit | Result |
 | --- | --- | --- |
+| Repeated cross-pane destination UI, 2026-10-22 | `b9520198` | PASS: guarded Foundry CopyDestinationUITests/testRepeatedCrossPaneCopyUsesSelectedFileParent passed, one test with zero failures/skips/runtime warnings, 14.649s result interval. Both F5 copies matched source bytes and selected their result inside expanded FolderA. Signed build passed in 63.53s. Inspected the native capture: both copied files are inside expanded FolderA with the second selected. Prompt audit reports zero events across all channels; cleanup passed. Evidence: copy-destinations-261022. |
 | Drag volume and modifier rules, 2026-10-22 | `3ee71055` | PASS: Foundry testBoundaryAndModifierRules passed in 0.001s. Ordinary same-volume and same-host drags, cross-volume and cross-host copies, Command moves, and Option precedence retained their expected operation. |
 | Disk-image Applications link fix, 2026-10-22 | `3ee71055` | PASS: the focused Foundry read-only image test passed in 10.798s. The resolved Applications link selected copy, the operation queue copied the bundle bytes successfully, and the source bundle remained intact. Image detach and fixture cleanup passed. |
 | Folder destination rule, 2026-10-22 | `3ee71055` | PASS: Foundry testRemotePasteUsesExplicitFolderFileParentOrCurrentDirectory passed in 0.099s. Explicit folders and file parents remain destinations; automatic, restored and operation-result folders and multiple selections retain the displayed directory. |
