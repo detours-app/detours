@@ -375,14 +375,14 @@ extension FileListViewController {
 
     var effectivePasteDestinationLocation: Location? {
         let displayedLocation = currentRemoteLocation ?? currentDirectory.map(Location.local)
-        guard selectionOrigin == .user,
-              selectedItems.count == 1,
+        guard selectedItems.count == 1,
               let selectedItem = selectedItems.first else {
             return displayedLocation
         }
-        return selectedItem.isDirectory
-            ? selectedItem.location
-            : selectedItem.location.deletingLastPathComponent()
+        if selectedItem.isDirectory {
+            return selectionOrigin == .user ? selectedItem.location : displayedLocation
+        }
+        return selectedItem.location.deletingLastPathComponent()
     }
 
     /// Restores expansion state for the given folder URLs

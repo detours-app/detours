@@ -50,9 +50,9 @@ Resolving the source link would change what is copied. Resolve only the destinat
 
 ### Implementation Plan
 
-- [ ] **C1** Fix single-file destination selection in src/FileList/FileListViewController+SelectionState.swift and add local/remote selection-origin regression coverage.
-- [ ] **C2** Resolve local folder drop links in src/FileList/FileItem.swift and add a read-only disk-image copy regression.
-- [ ] **C3** Add a focused installed cross-pane regression that copies twice into an expanded folder and captures the resulting selection.
+- [x] **C1** Fix single-file destination selection in src/FileList/FileListViewController+SelectionState.swift and add local/remote selection-origin regression coverage.
+- [x] **C2** Resolve local folder drop links in src/FileList/FileItem.swift and add a read-only disk-image copy regression.
+- [x] **C3** Add a focused installed cross-pane regression that copies twice into an expanded folder and captures the resulting selection.
 
 ## Testing
 
@@ -62,7 +62,11 @@ All executable checks run on Foundry after committing on Spectre and synchronizi
 - [ ] **T2** (C1) FileListResponderTests/testRemotePasteUsesExplicitFolderFileParentOrCurrentDirectory preserves the existing automatic-folder rule.
 - [ ] **T3** (C2) DiskImageDropTests/testReadOnlyImageApplicationsLinkCopiesWithoutRemovingSource reproduces the operation choice and verifies copied bundle contents and the untouched source on a real read-only image.
 - [ ] **T4** (C2) FileListDragDropTests/testBoundaryAndModifierRules retains ordinary volume and modifier choices.
-- [ ] **T5** (C3) CopyDestinationUITests/testRepeatedCrossPaneCopyUsesSelectedFileParent runs once through guarded installed-smoke operations LOCAL_ROOT and supplies a native screenshot for inspection.
+- [ ] **T5** (C3) CopyDestinationUITests/testRepeatedCrossPaneCopyUsesSelectedFileParent runs once through guarded installed-smoke transfer LOCAL_ROOT and supplies a native screenshot for inspection.
 - [ ] **T6** (C1, C2, C3) Run the normal Spectre build and signature check after all focused Foundry checks pass.
 
 ## Build Log
+
+- **C1** A single selected file now supplies its containing folder for every selection origin; folder, empty and multiple selection rules are retained. The unfixed Foundry test reproduced six wrong-root assertions.
+- **C2** Local directory drop targets resolve symbolic links before validation and volume comparison; remote targets and Finder alias handling are retained. Added a real read-only image regression with an Applications link to a fixture-owned destination.
+- **C3** Added one installed F5 check that selects a file in expanded FolderA, copies one file, then copies a second while the first result remains selected. It checks bytes, selected result paths and absence of an error dialog, and retains a native screenshot.

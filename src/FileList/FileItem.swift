@@ -523,7 +523,12 @@ extension FileItem {
     /// Returns nil if this item is not a valid drop target.
     var dropDestinationLocation: Location? {
         guard !isVirtualSharedFolder else { return nil }
-        if isDirectory { return location }
+        if isDirectory {
+            if case .local(let url) = location {
+                return .local(url.resolvingSymlinksInPath())
+            }
+            return location
+        }
         guard case .local(let url) = location else { return nil }
         guard isAliasFile else { return nil }
         guard let resolved = try? URL(resolvingAliasFileAt: url, options: [.withoutUI, .withoutMounting]) else { return nil }
