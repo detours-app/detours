@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.17.2 - 2026-10-23
+
+### Fixes
+
+- **Copies stay in the selected file's folder** - Copying to the other pane uses the selected file's containing folder, including inside expanded folders and after a restored selection or previous copy. Successive copies no longer fall back to the pane's root folder.
+- **Install apps from disk images without a false read-only error** - Dragging an app onto the Applications link resolves the link's destination before choosing copy or move, so the app copies successfully and the source stays on the disk image.
+
 ## 1.17.1 - 2026-10-16
 
 ### Fixes

@@ -4,7 +4,7 @@
 
 Find files, inspect their contents, and work across folders and SSH hosts without leaving your file manager.
 
-This guide covers Detours 1.17.1 with the copy fixes verified on 22 October 2026, reviewed on 23 October 2026. Shortcuts below are the defaults; Preferences lets you change the main actions.
+This guide covers Detours 1.17.2, reviewed on 23 October 2026. Shortcuts below are the defaults; Preferences lets you change the main actions.
 
 ---
 
