@@ -14,16 +14,24 @@ This holds for local and remote destinations alike, and for both directions acro
 
 A filter that would hide the results is cleared for that tab. Panes other than the destination pane refresh, but never steal selection or focus.
 
+## Choosing the destination
+
+Cross-pane copy, move and paste use `FileListViewController.effectivePasteDestinationLocation`. One selected file supplies its containing folder regardless of whether it was selected by the user, restored or selected as an operation result. One selected directory supplies itself only for a user selection. Otherwise the destination is the directory shown by the tab. Cross-pane commands capture that destination before starting the operation, so later selection changes cannot retarget it.
+
+Local folder drop targets resolve symbolic links before validation, volume comparison and dispatch. An Applications link on a disk image therefore targets Applications on its own volume, and a normal drag copies rather than attempting to remove the read-only source.
+
 ## Where it is implemented
 
 `PaneRefreshResultPolicy` (`src/FileList/PaneRefreshScheduler.swift`) carries the whole contract: `expandTo`, `preferredResultLocations`, `clearsFilterConcealingResults`, and `onApplied` for activation. The policy rides the listing refresh for the destination directory, so selection and activation happen after the transaction that actually contains the new items, not before.
 
-Two entry points build that policy, and every operation completion calls one of them:
+The reveal routes share that refresh policy:
 
 - `FileListViewController.revealOperationResults(_:destination:)` when the operation was started in a file list, which is its own destination pane.
 - `MainSplitViewController.revealOperationResults(_:destination:affecting:)` when it was started outside one (path control, tab, or sidebar drop). It picks the visible tab that can show the destination, preferring the active pane, and refreshes the rest.
+- Cross-pane commands use the destination list's reveal method for local transfers and `MainSplitViewController.submitDestinationReveal` for remote-aware transfers. They check the captured tab and navigation epoch before selecting or activating a result.
+- Duplicate, archive creation and extraction select results through `refreshSelectingLocations`, which groups them by their containing directory.
 
-Both are a no-op for a listing that has since navigated away from the destination, and a background tab keeps its results selected without taking focus.
+Reveal is a no-op for a listing that can no longer display the destination, and a background tab keeps its results selected without taking focus.
 
 ## Surfaces bound by this contract
 
@@ -31,7 +39,7 @@ Both are a no-op for a listing that has since navigated away from the destinatio
 - Paste
 - Drag and drop onto a folder row, onto a pane background, or onto the other pane
 - Drag and drop onto the path control, a tab, or a sidebar entry
-- Duplicate, archive creation, and archive extraction, whose result lands in the current directory
+- Duplicate, archive creation, and archive extraction, including results inside expanded folders
 - Undo and redo
 
 ## Reversals

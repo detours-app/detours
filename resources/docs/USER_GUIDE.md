@@ -4,7 +4,7 @@
 
 Find files, inspect their contents, and work across folders and SSH hosts without leaving your file manager.
 
-This guide covers Detours 1.17.1, reviewed on 16 October 2026. Shortcuts below are the defaults; Preferences lets you change the main actions.
+This guide covers Detours 1.17.1 with the copy fixes verified on 22 October 2026, reviewed on 23 October 2026. Shortcuts below are the defaults; Preferences lets you change the main actions.
 
 ---
 
@@ -172,6 +172,8 @@ After the operation, the moved/copied files are automatically selected in the de
 
 If the destination is a deliberately selected closed folder, a completed F5 copy opens that folder and reveals the copied item. Paste also uses exactly one deliberately selected folder; automatic or multiple-folder selections paste into the directory shown by the tab.
 
+When exactly one file is selected in the destination pane, copy, move and paste use that file's containing folder. This includes files inside expanded folders and selections restored from a session or left by an earlier operation, so successive copies stay in the same folder. With no selection or multiple selected items, the destination is the directory shown by the tab.
+
 Cross-pane copy and move work between local panes, a local pane and a remote pane, and remote panes. Transfers that cross providers are staged through Detours' operation queue with progress and cancellation.
 
 **Symbolic links** follow one rule. Within one machine, a copied link stays a link with the same target, and a moved link is renamed without touching what it points at. Across machines, a selected link travels as the file or folder it points at, under the link's name, and a chain of links is followed to its end. Inside a folder copied across machines, a link pointing within that folder arrives as a link adjusted to the copied counterpart, while a link pointing outside arrives as a copy of what it points at. A link whose target is missing, or one that leads back into a folder already being copied, fails that one item with a message naming the link; the other items still copy, and a moved folder with such a failure stays whole at the source. Trashing a link removes the link and leaves its target in place, on the Mac and on remote hosts.
@@ -295,6 +297,8 @@ Share files via AirDrop and other system sharing services:
 ### Disk Images
 
 Opening `.dmg`, `.sparsebundle`, `.sparseimage`, or `.iso` files (via Cmd-P, double-click, or Enter) mounts them and navigates the pane to the mounted volume. For encrypted disk images, the pane navigates after the password dialog completes.
+
+Drag an app onto the mounted image's Applications link to copy it into Applications. Detours uses the link's destination to choose copy or move, so a normal drag from a read-only image leaves the source app on the image untouched.
 
 ### Conflict Resolution
 
