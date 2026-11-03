@@ -515,6 +515,18 @@ final class QualificationRefreshUITests: BaseUITest {
             "An unchanged installed-app refresh must not redraw the listing"
         )
         assertPresentation(state, selected: selected, expanded: expanded)
+        if verifiesGit {
+            try actions.write(tracked, "tracked")
+            state = try performManualRefresh(after: state)
+            state = try waitForState("clean Git status") {
+                $0.gitStatuses[tracked.path] == nil && self.isQuiescent($0)
+            }
+            assertPresentation(state, selected: selected, expanded: expanded)
+            let cleanBadge = XCTAttachment(screenshot: app.screenshot())
+            cleanBadge.name = "Clean Git status after remote refresh"
+            cleanBadge.lifetime = .keepAlways
+            add(cleanBadge)
+        }
     }
 
     private func waitForPresentation(selected: URL, expanded: URL) throws -> RemotePaneState {
