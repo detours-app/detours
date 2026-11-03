@@ -4,7 +4,7 @@
 
 Find files, inspect their contents, and work across folders and SSH hosts without leaving your file manager.
 
-This guide covers Detours 1.17.2, reviewed on 23 October 2026. Shortcuts below are the defaults; Preferences lets you change the main actions.
+This guide covers the current development build of Detours, version 1.17.2, reviewed on 3 November 2026. Shortcuts below are the defaults; Preferences lets you change the main actions.
 
 ---
 
@@ -468,6 +468,8 @@ When viewing a Git repository, a small mark after a file's name shows its git st
 | Red filled diamond | Conflict (merge conflict) |
 
 Clean files have no mark. Hover over a mark to see its state; VoiceOver reads it as part of the file name. Git status indicators work for files inside expanded folders too.
+
+Press Cmd-R after committing changes outside Detours to refresh the marks. Remote refresh also updates marks in expanded folders when file sizes and modification dates have not changed.
 
 ### Configuration
 

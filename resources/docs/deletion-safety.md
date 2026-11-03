@@ -14,7 +14,7 @@ The extraction flow now tracks whether it created a destination, keeps cleanup i
 
 ### Confirmed Delete Immediately
 
-`FileListViewController.deleteSelectionImmediately()` is the common entry point for the menu, context-menu, and keyboard actions. It presents a destructive confirmation dialog before calling `FileOperationQueue.deleteImmediately`. The local implementation enumerates the confirmed selection and removes the deepest descendants first in `src/Operations/FileOperationQueue+OperationsContinued.swift`. Unix remote providers call the helper's permanent delete RPC; Windows providers use the permanent PowerShell delete path.
+`FileListViewController.deleteSelectionImmediately()` is the common entry point for the menu, context-menu, and keyboard actions. It presents a destructive confirmation dialog before calling `FileOperationQueue.deleteImmediately`. The local implementation enumerates the confirmed selection and removes the deepest descendants first in `src/Operations/FileOperationQueue+OperationsContinued.swift`. Remote deletion uses an accepted operation with a `permanentDelete` intent, source identity and content evidence, and per-item results. Unix hosts execute it through the helper; Windows hosts execute it through the PowerShell operation protocol.
 
 No undo handler calls this path.
 
@@ -41,12 +41,13 @@ Normal Move to Trash operations are recoverable:
 - Unix remote files use the remote user's FreeDesktop trash through the helper.
 - Windows remote files use a Detours-managed `.detours-trash` folder in the
   signed-in user's profile.
-- Replace conflict handling moves the displaced destination to the appropriate Trash before placing the replacement. When a local volume cannot use Trash, it uses a generated `.detours-replacement-*` sibling as rollback storage and removes that app-created fallback only after commit.
+- Local Replace conflict handling moves the displaced destination to Trash before placing the replacement. When a local volume cannot use Trash, it uses a generated `.detours-replacement-*` sibling as rollback storage and removes that app-created fallback only after commit.
+- Accepted remote replacements hold the displaced original in the operation workspace while committing the new destination, then hand it to host-side Trash. If that handoff cannot be confirmed, the saved operation result retains recovery locations and reports the failure.
 - Undo cleanup for copied, duplicated, renamed, or newly created items uses the
   same Trash-backed paths.
 - Archive extraction conflicts move replaced wrappers/items to Trash.
 
-Remote Delete Immediately routes through each provider's permanent delete path. Normal remote Move to Trash remains recoverable through the separate provider trash and restore contract.
+Remote Move to Trash uses an accepted operation with a `trash` intent and registers Undo for confirmed items. Delete Immediately uses a `permanentDelete` intent and registers no Undo.
 
 Delete, Delete Immediately, copy and move all prune their selection first, through `FileOperationQueue.withoutContainedItems`: an item already covered by another item in the same selection is dropped, along with exact duplicates. A folder selected together with something inside it is therefore handled once. This removes no user data that the selection did not already cover, because the contained item travels with its ancestor; it exists because operating on the ancestor first left the contained item's path gone and the operation reported it missing. Duplicate is deliberately excluded: duplicating a folder and something inside it is a request for two independent copies.
 
