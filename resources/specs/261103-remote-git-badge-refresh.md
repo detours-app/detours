@@ -1,0 +1,56 @@
+# Remote Git badge refresh
+
+## Meta
+
+- Status: In progress
+- Branch: main
+
+## Business
+
+### The idea
+
+Remote Git dots reflect the current file status after a refresh, including files inside expanded folders.
+
+### What it's for
+
+A committed file stops appearing modified.
+
+### How it works
+
+- Refresh the remote pane after committing. The modified dot disappears.
+- Expand several folders. Each file keeps its own current status.
+
+### Acceptance Criteria
+
+- [ ] **A1** A refresh clears a committed file's dot even when its size and date have not changed.
+- [ ] **A2** Expanded folders cannot retain another folder's outdated dots.
+
+### Out of scope
+
+Git commands and badge appearance.
+
+## Technical
+
+### Approach
+
+In FileListViewController+RefreshScheduling.swift, fetch remote Git status before returning for an unchanged listing, matching the local refresh path. In FileListDataSource+GitStatus.swift, retain only immediate children in each directory's status snapshot. Both remote providers return repository-wide results; disjoint directory snapshots prevent an older expanded-directory result from retaining a clean file's badge. Expansion already fetches status for each loaded directory.
+
+### Approach Validation
+
+Inspected the existing local unchanged-listing regression, remote snapshot merger, expansion fetches and Unix Git helper. This is an internal refresh correction with no new interface or external dependency.
+
+### Risks
+
+Filtering must retain sibling directories' independently fetched statuses and respect host identity.
+
+### Implementation Plan
+
+- [ ] **C1** Refresh Git on unchanged remote listings and restrict each retained snapshot to that directory's immediate children.
+
+## Testing
+
+- [ ] **T1** (C1) Run RemoteGitStatusTests/testUnchangedRemoteListingClearsModifiedBadge on Foundry.
+- [ ] **T2** (C1) Run RemoteGitStatusTests/testDirectorySnapshotsDoNotRetainOverlappingStatuses on Foundry.
+- [ ] **T3** (C1) Build using build.sh on Foundry and run guarded QualificationRefreshUITests/testRefreshStateRemainsCoherentAcrossExternalChanges with LINUX_TARGET; inspect its capture, then perform the normal Spectre install.
+
+## Build Log
