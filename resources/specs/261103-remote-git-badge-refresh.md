@@ -22,8 +22,8 @@ A committed file stops appearing modified.
 
 ### Acceptance Criteria
 
-- [ ] **A1** A refresh clears a committed file's dot even when its size and date have not changed.
-- [ ] **A2** Expanded folders cannot retain another folder's outdated dots.
+- [x] **A1** A refresh clears a committed file's dot even when its size and date have not changed.
+- [x] **A2** Expanded folders cannot retain another folder's outdated dots.
 
 ### Out of scope
 
@@ -49,10 +49,12 @@ Filtering must retain sibling directories' independently fetched statuses and re
 
 ## Testing
 
-- [ ] **T1** (C1) Run RemoteGitStatusTests/testUnchangedRemoteListingClearsModifiedBadge on Foundry.
-- [ ] **T2** (C1) Run RemoteGitStatusTests/testDirectorySnapshotsDoNotRetainOverlappingStatuses on Foundry.
+- [x] **T1** (C1) Run RemoteGitStatusTests/testUnchangedRemoteListingClearsModifiedBadge on Foundry.
+- [x] **T2** (C1) Run RemoteGitStatusTests/testDirectorySnapshotsDoNotRetainOverlappingStatuses on Foundry.
 - [ ] **T3** (C1) Build using build.sh on Foundry and run guarded QualificationRefreshUITests/testRefreshStateRemainsCoherentAcrossExternalChanges with LINUX_TARGET; inspect its capture, then perform the normal Spectre install.
 
 ## Build Log
 
 - **C1** Moved remote status fetching before the unchanged-listing return and filtered retained results by immediate parent and host. Read back the diff; Foundry checks follow.
+- **T1, A1** Foundry at 06881b06: one test passed in 0.091s; unchanged metadata clears the modified badge and retains the file row.
+- **T2, A2** Foundry at 06881b06: one test passed in 0.001s; parent and child snapshots clear independently, siblings survive and foreign-host results are excluded.
