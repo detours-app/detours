@@ -76,8 +76,13 @@ extension FileListDataSource {
         return "/" + components.joined(separator: "/")
     }
 
-    private func setRemoteGitStatuses(_ statuses: [Location: GitStatus], for directory: Location) {
-        remoteGitStatusesByDirectory[directory] = statuses
+    func setRemoteGitStatuses(_ statuses: [Location: GitStatus], for directory: Location) {
+        // Providers return repository-wide status. Each listing owns only its
+        // immediate children so expanded folders cannot retain overlapping results.
+        let normalizedDirectory = PaneRefreshScheduler.normalizedDirectory(directory)
+        remoteGitStatusesByDirectory[normalizedDirectory] = statuses.filter { location, _ in
+            PaneRefreshScheduler.normalizedDirectory(location.deletingLastPathComponent()) == normalizedDirectory
+        }
         remoteGitStatuses = remoteGitStatusesByDirectory.values.reduce(into: [:]) { partial, directoryStatuses in
             partial.merge(directoryStatuses) { _, new in new }
         }

@@ -214,6 +214,10 @@ extension FileListViewController {
         if applyKind != .noop {
             recordQualificationListingMutation()
         }
+        if SettingsManager.shared.settings.gitStatusEnabled,
+           let currentRemoteProvider {
+            dataSource.fetchRemoteGitStatus(for: directory, provider: currentRemoteProvider)
+        }
         if applyKind == .noop && policy == nil {
             // Unchanged listing with nothing requested: no redraw, no restore.
             return PaneListingApplyOutcome()
@@ -225,15 +229,6 @@ extension FileListViewController {
             restoreSelectionApplyingRule(from: paneState)
         case .subtree:
             restorePaneState(paneState)
-        }
-
-        if applyKind != .noop,
-           SettingsManager.shared.settings.gitStatusEnabled,
-           let currentRemoteProvider {
-            dataSource.fetchRemoteGitStatus(
-                for: directory,
-                provider: currentRemoteProvider
-            )
         }
 
         let consumed = preferredResultsPresent(policy)

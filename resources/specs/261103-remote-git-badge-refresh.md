@@ -45,7 +45,7 @@ Filtering must retain sibling directories' independently fetched statuses and re
 
 ### Implementation Plan
 
-- [ ] **C1** Refresh Git on unchanged remote listings and restrict each retained snapshot to that directory's immediate children.
+- [x] **C1** Refresh Git on unchanged remote listings and restrict each retained snapshot to that directory's immediate children.
 
 ## Testing
 
@@ -54,3 +54,5 @@ Filtering must retain sibling directories' independently fetched statuses and re
 - [ ] **T3** (C1) Build using build.sh on Foundry and run guarded QualificationRefreshUITests/testRefreshStateRemainsCoherentAcrossExternalChanges with LINUX_TARGET; inspect its capture, then perform the normal Spectre install.
 
 ## Build Log
+
+- **C1** Moved remote status fetching before the unchanged-listing return and filtered retained results by immediate parent and host. Read back the diff; Foundry checks follow.
