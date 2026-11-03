@@ -2,7 +2,7 @@
 
 ## Meta
 
-- Status: In progress
+- Status: Complete
 - Branch: main
 
 ## Business
@@ -51,10 +51,11 @@ Filtering must retain sibling directories' independently fetched statuses and re
 
 - [x] **T1** (C1) Run RemoteGitStatusTests/testUnchangedRemoteListingClearsModifiedBadge on Foundry.
 - [x] **T2** (C1) Run RemoteGitStatusTests/testDirectorySnapshotsDoNotRetainOverlappingStatuses on Foundry.
-- [ ] **T3** (C1) Build using build.sh on Foundry and run guarded QualificationRefreshUITests/testRefreshStateRemainsCoherentAcrossExternalChanges with LINUX_TARGET; inspect its capture, then perform the normal Spectre install.
+- [x] **T3** (C1) Build using build.sh on Foundry and run guarded QualificationRefreshUITests/testRefreshStateRemainsCoherentAcrossExternalChanges with LINUX_TARGET; inspect its capture, then perform the normal Spectre install.
 
 ## Build Log
 
 - **C1** Moved remote status fetching before the unchanged-listing return and filtered retained results by immediate parent and host. Read back the diff; Foundry checks follow.
 - **T1, A1** Foundry at 06881b06: one test passed in 0.091s; unchanged metadata clears the modified badge and retains the file row.
 - **T2, A2** Foundry at 06881b06: one test passed in 0.001s; parent and child snapshots clear independently, siblings survive and foreign-host results are excluded.
+- **T3** Foundry at c86757bd: signed build and one installed remote refresh test passed with zero failures, skips, runtime warnings or prompts. Inspected its saved capture: clean tracked file has no dot, selection and expansion remain intact. Normal Spectre build installed and relaunched the fix; signature passed and installed/build UUIDs match. Evidence: remote-git-badge-261103.
