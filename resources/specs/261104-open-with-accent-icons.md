@@ -2,7 +2,7 @@
 
 ## Meta
 
-- Status: In progress
+- Status: Complete
 - Branch: main
 
 ## Business
@@ -53,7 +53,7 @@ Contour extraction can retain unwanted texture or lose fine artwork at menu size
 - [x] **T1** (C1) Run OpenWithTests on Foundry, including an icon regression for visibility, shading, alpha and appearance changes.
 - [x] **T2** (C1) Build on Foundry and run guarded OpenWithUITests/testMultipleDocumentsUseMenuAndOtherPicker and OpenWithUITests/testRemoteFolderUsesNativeEditorFolderURL; inspect menu captures before the final Spectre install.
 - [x] **T3** (C2) Run OpenWithTests/testApplicationIconsStayVisibleAndUseAccentOutlines on Foundry to prove empty interiors, visible contours, accent colour and selected-state redraw.
-- [ ] **T4** (C2) Build on Foundry, run the two T2 menu checks and inspect line-icon captures in light and dark appearances before the final Spectre install.
+- [x] **T4** (C2) Build on Foundry, run the two T2 menu checks and inspect line-icon captures in light and dark appearances before the final Spectre install.
 
 ## Build Log
 
@@ -63,7 +63,8 @@ Contour extraction can retain unwanted texture or lose fine artwork at menu size
 - **T4 correction** The light menu journey passed, but its capture exposed an empty TextEdit icon. Trace the source over an infinite white background so dark opaque artwork retains its boundary, then crop the contours back to the original extent. A finite white canvas produced a false contour at its boundary, unchanged by the threshold. [Apple's extent documentation](https://developer.apple.com/documentation/coreimage/ciimage/clampedtoextent%28%29) explains the transparent black samples outside finite inputs. The regression now rejects an empty real application icon and verifies transparent exterior pixels.
 - **T4 stroke width** Enlarged captures confirmed the restored TextEdit outline, but showed merged strokes in other artwork. Increase tracing resolution to 64 pixels while keeping the 16-point output. T3 now writes a small diagnostic sheet of available TextEdit, Brave and Redmargin icons for inspection before the full installed-app run.
 - **T3 final** The 64-pixel outline regression passed at 73652511 in 0.271s. Inspected the diagnostic sheet at native and enlarged sizes: tile interiors are transparent, app artwork is outlined and selected icons use the lighter accent.
-- **T4 verification** The final dark remote menu passed at 98d6c943 and the light local menu at 974344bf, with no failures, skips, runtime warnings or prompts. Cleanup passed. Inspected ordinary and selected captures in both appearances: thin accent contours and transparent interiors remain readable. Opening the complete selection, the picker and remote folder routing passed. Final Spectre installation remains.
+- **T4 verification** The final dark remote menu passed at 98d6c943 and the light local menu at 974344bf, with no failures, skips, runtime warnings or prompts. Cleanup passed. Inspected ordinary and selected captures in both appearances: thin accent contours and transparent interiors remain readable. Opening the complete selection, the picker and remote folder routing passed.
+- **T4 line-icon delivery** The normal Spectre build at 80d4e3d8 compiled in 51.61s, signed, installed and relaunched Detours. Strict signature verification passed and built/installed executable UUIDs match 0DA4887D-3B4C-3A91-B927-941322F0439E.
 
 - **C1** Added explicit image visibility for macOS 27 and a shared accent renderer preserving icon shading. The existing local and remote menu journeys now capture light, dark and highlighted choices. Source readback and SwiftLint passed; Foundry verification follows.
 - **T1** Four selection/launch checks passed initially; the image check caught cached light-mode tint. Disabling the generated image cache fixed it, and the single rerun passed in 0.128s on Foundry at 502ee175. All five focused cases are green.
