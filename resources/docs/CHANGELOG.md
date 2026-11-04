@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.17.3 - 2026-11-04
+
+### Fixes
+
+- **Open With shows application icons again** - Offered apps show recognisable icons in shades of Detours' current highlight colour, including on macOS versions that hide menu images by default.
+- **Remote deletion works on separate volumes** - Files on mounted macOS and Linux filesystems use private Trash on their own volume, so deletion and replacement backups remain recoverable through Undo. If safe Trash storage is unavailable, the source stays in place.
+- **Remote failures explain which file failed and why** - Failure dialogs and saved operation details show the affected item and recorded reason, with a direct menu route to Remote Operations. Unknown results remain marked as unconfirmed.
+- **Remote Git marks clear after a commit** - Refresh updates Git status even when file sizes and modification dates are unchanged, including files inside expanded folders.
+
 ## 1.17.2 - 2026-10-23
 
 ### Fixes
