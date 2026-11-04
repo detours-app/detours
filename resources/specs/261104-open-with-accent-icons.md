@@ -37,7 +37,7 @@ Both builders in FileListViewController+OpenWith.swift already supply NSWorkspac
 
 ### Approach Validation
 
-The local macOS SDK documents automatic image hiding in macOS 27. [Apple's menu image documentation](https://developer.apple.com/documentation/appkit/nsmenuitem/image) recommends explicit visible image preference when icons must appear. [CIColorMonochrome](https://developer.apple.com/documentation/coreimage/cifilter/colormonochrome()) supplies the tint operation. UI review favours preserving luminance over a flat fill, which would erase artwork inside opaque application tiles. Existing OpenWithUITests capture real local and remote menus and exercise their actions.
+The local macOS SDK documents automatic image hiding in macOS 27. [Apple's menu image documentation](https://developer.apple.com/documentation/appkit/nsmenuitem/image) recommends explicit visible image preference when icons must appear. [CIColorMonochrome](https://developer.apple.com/documentation/coreimage/cicolormonochrome) supplies the tint operation. UI review favours preserving luminance over a flat fill, which would erase artwork inside opaque application tiles. Existing OpenWithUITests capture real local and remote menus and exercise their actions.
 
 ### Risks
 
@@ -56,3 +56,4 @@ Tint can reduce contrast against a highlighted row. Inspect ordinary and highlig
 
 - **C1** Added explicit image visibility for macOS 27 and a shared accent renderer preserving icon shading. The existing local and remote menu journeys now capture light, dark and highlighted choices. Source readback and SwiftLint passed; Foundry verification follows.
 - **T1** Four selection/launch checks passed initially; the image check caught cached light-mode tint. Disabling the generated image cache fixed it, and the single rerun passed in 0.128s on Foundry at 502ee175. All five focused cases are green.
+- **T2** Both installed-app journeys passed, but visual inspection found dark artwork too dim in the dark menu. Compress the source shading to lift its darkest tones before applying the accent, then repeat the image regression and both menu captures.

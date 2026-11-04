@@ -79,6 +79,7 @@ final class OpenWithTests: XCTestCase {
             let dark = try XCTUnwrap(bitmap.colorAt(x: 4, y: 8)?.usingColorSpace(.sRGB))
             let light = try XCTUnwrap(bitmap.colorAt(x: 11, y: 8)?.usingColorSpace(.sRGB))
             XCTAssertGreaterThan(dark.greenComponent, dark.redComponent, "Original red must become the teal accent")
+            XCTAssertGreaterThan(dark.greenComponent, 0.25, "Dark artwork must remain visible against the menu")
             XCTAssertGreaterThan(light.greenComponent, dark.greenComponent + 0.1, "Interior shading must remain visible")
             XCTAssertEqual(dark.alphaComponent, 1, accuracy: 0.01)
             XCTAssertEqual(try XCTUnwrap(bitmap.colorAt(x: 0, y: 0)).alphaComponent, 0, accuracy: 0.01)
