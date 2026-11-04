@@ -21,7 +21,7 @@ enum OpenWithApplicationIcon {
             outlines.nrNoiseLevel = 0.07
             outlines.nrSharpness = 0.71
             outlines.edgeIntensity = 1
-            outlines.threshold = 0.03
+            outlines.threshold = 0.1
             outlines.contrast = 50
             let highlighted = isHighlighted()
             let accent = CIColor(cgColor: Theme.currentSnapshot().accent.cgColor)
