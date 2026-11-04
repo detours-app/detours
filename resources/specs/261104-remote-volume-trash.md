@@ -1,0 +1,63 @@
+# Remote Trash on separate volumes
+
+## Meta
+
+- Status: In Progress
+- Branch: main
+
+## Business
+
+### The idea
+
+Deleting remote files works on separate volumes and remains undoable. Failed operations explain which file failed and why.
+
+### What it's for
+
+Files on mounted client volumes can be moved to Trash from Detours.
+
+### How it works
+
+- Delete a remote file. It disappears from the folder and Undo brings it back.
+- If deletion fails, the dialog shows the file and the recorded reason.
+
+### Acceptance Criteria
+
+- [ ] **A1** Remote files on a separate volume move to Trash and can be restored with their contents intact.
+- [ ] **A2** Replacing a remote file on a separate volume keeps its original recoverable.
+- [ ] **A3** Failed remote operations explain their recorded reason in the dialog and operation details.
+
+### Out of scope
+
+Emptying remote Trash and changing Windows deletion.
+
+## Technical
+
+### Approach
+
+Keep the existing home Trash for sources on its filesystem. In ServerOperationTrash, select a private Trash on the source filesystem for other sources, using the FreeDesktop volume layout. Resolve the source parent without following the selected final symlink, compare filesystem identities, and find the mount root. Validate shared .Trash sticky-bit and non-symlink properties before using its user directory; otherwise use .Trash-uid. Retain private-directory checks, exclusive moves, receipts and recorded Undo locations. Never copy then permanently remove a source.
+
+Trash, replacement handoff and restore cleanup must share the selection and validation. Keep old home-Trash receipts readable. Preserve original path bytes in metadata and report a readable cause when Trash preparation fails.
+
+Expose saved failure reasons through RemoteBatchFailure.failureReason and RemoteOperationPresentation.status, keeping unknown-result wording intact. Name Window > Remote Operations as the recovery route. The alert layout remains unchanged.
+
+### Approach Validation
+
+The two failed operations on wraith recorded unsupported with no changes. Read-only inspection confirmed the client folder and home Trash have different device identities and correct ownership. The existing helper rejects that combination. The [FreeDesktop Trash specification](https://specifications.freedesktop.org/trash/latest/) defines per-volume Trash, private user storage and metadata. Existing mounted-volume test helpers provide a real filesystem regression; existing Trash tests cover cancellation, changed objects and Undo conflicts. UI review confirmed that both the alert and details omit saved failure reasons.
+
+### Risks
+
+Selecting or cleaning the wrong Trash location could affect recovery. Keep identity checks, test private-directory rejection, and exercise real mounted-volume deletion, replacement and restoration.
+
+### Implementation Plan
+
+- [ ] **C1** Select and validate same-filesystem remote Trash in ServerOperationTrash and keep replacement and restore paths consistent.
+- [ ] **C2** Show named saved failure reasons in remote operation alerts and details; correct remote Trash help text.
+
+## Testing
+
+- [ ] **T1** (C1) Run ServerOperationCrossVolumeTrashTests on Foundry, covering real mounted-volume delete, restore, replacement handoff, shared Trash and unsafe storage rejection.
+- [ ] **T2** (C1) Run ServerOperationTrashTests and ServerOperationBackupTests on Foundry for home-Trash, journal replay, conflict and cleanup compatibility.
+- [ ] **T3** (C2) Run RemoteOperationPresentationTests, RemoteErrorMessagingTests and RemoteTrashExplainerTests on Foundry.
+- [ ] **T4** (C1, C2) Build with build.sh on Foundry and run guarded QualificationConnectionUITests/testRemoteFolderResultShowsRecordedDestinationAndUndo with INTEL_MAC_TARGET; inspect its capture and perform the normal Spectre install.
+
+## Build Log
