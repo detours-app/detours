@@ -92,6 +92,38 @@ final class OpenWithTests: XCTestCase {
             highlighted = false
         }
         XCTAssertNotEqual(colors[0], colors[1], "The icon must redraw using the current appearance")
+        try writeOutlinePreview()
+    }
+
+    private func writeOutlinePreview() throws {
+        let urls = ["/System/Applications/TextEdit.app", "/Applications/Brave Browser.app", "/Applications/Redmargin.app"]
+            .filter { FileManager.default.fileExists(atPath: $0) }.map { URL(fileURLWithPath: $0) }
+        let preview = NSImage(size: NSSize(width: 640, height: urls.count * 96), flipped: true) { rect in
+            NSColor(calibratedWhite: 0.12, alpha: 1).setFill()
+            rect.fill()
+            for (index, url) in urls.enumerated() {
+                let y = CGFloat(index * 96)
+                let original = NSWorkspace.shared.icon(forFile: url.path)
+                original.draw(in: NSRect(x: 8, y: y + 16, width: 64, height: 64))
+                let outline = OpenWithApplicationIcon.image(from: original, isHighlighted: { false })
+                outline.draw(in: NSRect(x: 96, y: y + 16, width: 64, height: 64))
+                outline.draw(in: NSRect(x: 184, y: y + 40, width: 16, height: 16))
+                Theme.currentSnapshot().accent.setFill()
+                NSRect(x: 220, y: y + 32, width: 32, height: 32).fill()
+                OpenWithApplicationIcon.image(from: original, isHighlighted: { true })
+                    .draw(in: NSRect(x: 228, y: y + 40, width: 16, height: 16))
+                (url.lastPathComponent as NSString).draw(at: NSPoint(x: 280, y: y + 38), withAttributes: [
+                    .font: NSFont.systemFont(ofSize: 16), .foregroundColor: NSColor.white,
+                ])
+            }
+            return true
+        }
+        let cgImage = try XCTUnwrap(preview.cgImage(forProposedRect: nil, context: nil, hints: nil))
+        let png = try XCTUnwrap(NSBitmapImageRep(cgImage: cgImage).representation(using: .png, properties: [:]))
+        let output = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+            .appendingPathComponent(".build/openwith-outline-preview.png")
+        try png.write(to: output, options: .atomic)
+        print("Outline preview: \(output.path)")
     }
 
     private func drawIcon(_ image: NSImage) throws -> NSBitmapImageRep {
