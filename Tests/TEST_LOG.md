@@ -2,6 +2,7 @@
 
 | Check | Commit | Result |
 | --- | --- | --- |
+| Open With fine outline regression, 2026-11-04 | `73652511` | PASS: the focused image check passed on Foundry in 0.271s with 64-pixel tracing. The real-icon, contour, transparent-interior, exterior-alpha and colour checks passed. Inspected the diagnostic sheet: TextEdit and Redmargin have empty tile interiors with outline artwork, and Brave retains its detailed mark at native size. Evidence: .build/openwith-outline-preview.png. |
 | Open With corrected light outlines, 2026-11-04 | `812d69f2` | FAIL: the guarded menu and picker check passed in 40.548s with no failures, skips, runtime warnings or prompts; cleanup passed. Enlarged visual inspection confirmed TextEdit's outline is present, but other icons have strokes merging into filled shapes. Trace at higher resolution and inspect a rendered icon sheet before the next native menu run. Evidence: openwith-lines-local2-261104. |
 | Open With final outline regression, 2026-11-04 | `a914eb74` | PASS: the focused image regression passed on Foundry in 0.165s. Real TextEdit artwork retains visible contours, flat interiors and outside pixels are transparent, and accent hue, visibility and selected-state redraw passed. |
 | Open With outline threshold rerun, 2026-11-04 | `32c29a45` | FAIL: restoring the original threshold left the same 0.0745 alpha at the image corner in both appearances. The threshold diagnosis was wrong; investigate the finite white canvas boundary and clamp it before tracing. All interior, real-icon and colour assertions passed. |

@@ -33,7 +33,7 @@ Changing other context-menu icons or application choices.
 
 ### Approach
 
-Both builders in FileListViewController+OpenWith.swift supply NSWorkspace icons and explicitly request visible images on macOS 27. OpenWithApplicationIcon uses CILineOverlay to extract contours from the 32-pixel source raster, then CIColorMatrix applies the current accent while preserving the contour alpha. The logical size remains 16 points and the image is non-template. Resolve the accent and native menu item's highlighted state during drawing, without image caching. Selected rows use a lighter accent shade. Keep native menu rows, selection and launch handling.
+Both builders in FileListViewController+OpenWith.swift supply NSWorkspace icons and explicitly request visible images on macOS 27. OpenWithApplicationIcon uses CILineOverlay to extract contours from a 64-pixel source raster over an infinite white background, then crops to the source extent. CIColorMatrix applies the current accent while preserving the contour alpha. The logical size remains 16 points and the image is non-template. Resolve the accent and native menu item's highlighted state during drawing, without image caching. Selected rows use a lighter accent shade. Keep native menu rows, selection and launch handling.
 
 ### Approach Validation
 
@@ -62,6 +62,7 @@ Contour extraction can retain unwanted texture or lose fine artwork at menu size
 - **T3** The focused outline image test passed on Foundry at f6bbf4c5 in 0.156s. Empty interiors, internal contours, current accent and selected-state redraw passed. Inspected the regenerated user guide in the browser.
 - **T4 correction** The light menu journey passed, but its capture exposed an empty TextEdit icon. Trace the source over an infinite white background so dark opaque artwork retains its boundary, then crop the contours back to the original extent. A finite white canvas produced a false contour at its boundary, unchanged by the threshold. [Apple's extent documentation](https://developer.apple.com/documentation/coreimage/ciimage/clampedtoextent%28%29) explains the transparent black samples outside finite inputs. The regression now rejects an empty real application icon and verifies transparent exterior pixels.
 - **T4 stroke width** Enlarged captures confirmed the restored TextEdit outline, but showed merged strokes in other artwork. Increase tracing resolution to 64 pixels while keeping the 16-point output. T3 now writes a small diagnostic sheet of available TextEdit, Brave and Redmargin icons for inspection before the full installed-app run.
+- **T3 final** The 64-pixel outline regression passed at 73652511 in 0.271s. Inspected the diagnostic sheet at native and enlarged sizes: tile interiors are transparent, app artwork is outlined and selected icons use the lighter accent.
 
 - **C1** Added explicit image visibility for macOS 27 and a shared accent renderer preserving icon shading. The existing local and remote menu journeys now capture light, dark and highlighted choices. Source readback and SwiftLint passed; Foundry verification follows.
 - **T1** Four selection/launch checks passed initially; the image check caught cached light-mode tint. Disabling the generated image cache fixed it, and the single rerun passed in 0.128s on Foundry at 502ee175. All five focused cases are green.
