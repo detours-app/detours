@@ -2,7 +2,7 @@
 
 ## Meta
 
-- Status: In Progress
+- Status: Complete
 - Branch: main
 
 ## Business
@@ -24,7 +24,7 @@ Files on mounted client volumes can be moved to Trash from Detours.
 
 - [x] **A1** Remote files on a separate volume move to Trash and can be restored with their contents intact.
 - [x] **A2** Replacing a remote file on a separate volume keeps its original recoverable.
-- [ ] **A3** Failed remote operations explain their recorded reason in the dialog and operation details.
+- [x] **A3** Failed remote operations explain their recorded reason in the dialog and operation details.
 
 ### Out of scope
 
@@ -57,8 +57,8 @@ Selecting or cleaning the wrong Trash location could affect recovery. Keep ident
 
 - [x] **T1** (C1) Run ServerOperationCrossVolumeTrashTests on Foundry, covering real mounted-volume delete, restore, replacement handoff, shared Trash and unsafe storage rejection.
 - [x] **T2** (C1) Run ServerOperationTrashTests and ServerOperationBackupTests on Foundry for home-Trash, journal replay, conflict and cleanup compatibility.
-- [ ] **T3** (C2) Run RemoteOperationPresentationTests, RemoteErrorMessagingTests and RemoteTrashExplainerTests on Foundry.
-- [ ] **T4** (C1, C2) Build with build.sh on Foundry and run guarded QualificationConnectionUITests/testRemoteFolderResultShowsRecordedDestinationAndUndo with INTEL_MAC_TARGET; inspect its capture and perform the normal Spectre install.
+- [x] **T3** (C2) Run RemoteOperationPresentationTests, RemoteErrorMessagingTests and RemoteTrashExplainerTests on Foundry.
+- [x] **T4** (C1, C2) Build with build.sh on Foundry and run guarded QualificationConnectionUITests/testRemoteFolderResultShowsRecordedDestinationAndUndo with INTEL_MAC_TARGET; inspect its capture and perform the normal Spectre install.
 
 ## Build Log
 
@@ -66,3 +66,5 @@ Selecting or cleaning the wrong Trash location could affect recovery. Keep ident
 - **C2** Alerts and details now include saved reasons and name the affected item; unknown outcomes retain uncertainty. Help explains volume-local storage. Read back the diff and passed SwiftLint; Foundry checks follow.
 - **T1, A1, A2** Foundry at b6a05dbe: five mounted-volume cases passed in 7.853s. Corrected the first run's URL-alias comparisons to compare filesystem identity; deletion, links, metadata, Undo, replacement and unsafe storage all pass.
 - **T2** Foundry at b6a05dbe: 10 Trash tests passed in 0.106s and nine replacement tests passed in 0.222s, including partial rollback and older home-Trash receipt behavior.
+- **T3, A3** All 11 presentation, nine alert-message and three explainer checks passed on Foundry. Corrected one test fixture that combined an unknown deletion with a confirmed, undoable copy; its isolated rerun passed at ecc82504.
+- **T4** Signed Foundry builds passed; the guarded installed check against wraith passed one test with no skips, runtime warnings or prompts and clean fixture removal. Inspected its saved result and Undo capture. Spectre's normal build installed and relaunched the fix; signature and executable UUID checks passed. Evidence: remote-volume-trash-261104. All task temporary files on Foundry were removed.
