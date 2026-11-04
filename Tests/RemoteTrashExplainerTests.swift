@@ -25,4 +25,10 @@ final class RemoteTrashExplainerTests: XCTestCase {
         XCTAssertEqual(item.action, #selector(AppDelegate.showRemoteTrashInfo(_:)))
     }
 
+    func testHelpExplainsVolumeTrashAndWhereToFindDeletedItems() {
+        XCTAssertTrue(RemoteTrashExplainer.message.contains("file's volume"))
+        XCTAssertTrue(RemoteTrashExplainer.message.contains("Window > Remote Operations"))
+        XCTAssertTrue(RemoteTrashExplainer.message.contains("recorded Trash location"))
+    }
+
 }

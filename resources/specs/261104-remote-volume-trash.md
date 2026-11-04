@@ -50,8 +50,8 @@ Selecting or cleaning the wrong Trash location could affect recovery. Keep ident
 
 ### Implementation Plan
 
-- [ ] **C1** Select and validate same-filesystem remote Trash in ServerOperationTrash and keep replacement and restore paths consistent.
-- [ ] **C2** Show named saved failure reasons in remote operation alerts and details; correct remote Trash help text.
+- [x] **C1** Select and validate same-filesystem remote Trash in ServerOperationTrash and keep replacement and restore paths consistent.
+- [x] **C2** Show named saved failure reasons in remote operation alerts and details; correct remote Trash help text.
 
 ## Testing
 
@@ -61,3 +61,6 @@ Selecting or cleaning the wrong Trash location could affect recovery. Keep ident
 - [ ] **T4** (C1, C2) Build with build.sh on Foundry and run guarded QualificationConnectionUITests/testRemoteFolderResultShowsRecordedDestinationAndUndo with INTEL_MAC_TARGET; inspect its capture and perform the normal Spectre install.
 
 ## Build Log
+
+- **C1** Added volume-local private Trash selection, byte-preserving mount-relative metadata, shared-directory validation, and cleanup from recorded paths. Replacement handoff uses the same selection. New mounted-volume regressions cover deletion, links, restore and replacement; execution follows on Foundry.
+- **C2** Alerts and details now include saved reasons and name the affected item; unknown outcomes retain uncertainty. Help explains volume-local storage. Read back the diff and passed SwiftLint; Foundry checks follow.

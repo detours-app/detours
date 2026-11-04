@@ -13,7 +13,7 @@ extension ServerOperationService {
               intent.destination == nil, intent.conflict == .createNew else { throw OperationContractError.invalidReceipt }
         let source = intent.sources[0]
         let expected = intent.sourceObservations[0]
-        let reservation = try trashStore.plan(id: identity.id, original: source)
+        var reservation = try trashStore.plan(id: identity.id, original: source)
         var metadata: OperationEffect?
         var preparationStarted = false
         var moveAttempted = false
@@ -35,10 +35,12 @@ extension ServerOperationService {
                 defer { withExtendedLifetime(commit) {} }
                 guard try !journal.cancellationRequested(identity.id) else { throw OperationContractError.cancelled }
                 let origin = try resolve(source)
+                reservation = try trashStore.plan(id: identity.id, original: source, sourceDirectory: origin.directory)
                 let observed = try origin.directory.observe(origin.name)
                 guard observed.identity == expected.identity, observed.version == expected.version else {
                     throw OperationFilesystemError.identityChanged
                 }
+                try trashStore.prepareDirectories(reservation)
                 planned = OperationReceipt(
                     id: identity.id, account: journal.account, epoch: journal.epoch, intentDigest: identity.intentDigest,
                     revision: (try journal.read(identity.id).receipt?.revision ?? 0) + 1, phase: .preparing, outcome: .running,

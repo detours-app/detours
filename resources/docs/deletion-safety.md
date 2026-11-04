@@ -38,7 +38,7 @@ These paths are constructed by Detours under temporary/cache locations or use an
 Normal Move to Trash operations are recoverable:
 
 - Local files use `NSWorkspace.recycle` or `FileManager.trashItem`.
-- Unix remote files use the remote user's FreeDesktop trash through the helper.
+- Unix remote files use the remote user's FreeDesktop trash through the helper. Files on another filesystem use private Trash at that filesystem's mount root, keeping deletion and Undo as same-filesystem moves.
 - Windows remote files use a Detours-managed `.detours-trash` folder in the
   signed-in user's profile.
 - Local Replace conflict handling moves the displaced destination to Trash before placing the replacement. When a local volume cannot use Trash, it uses a generated `.detours-replacement-*` sibling as rollback storage and removes that app-created fallback only after commit.

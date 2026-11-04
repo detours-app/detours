@@ -121,8 +121,12 @@ extension ServerOperationService {
             throw OperationContractError.invalidReceipt
         }
         var recovery = receipt.recovery.filter { $0 != retained }
-        let reservation = try trashStore.plan(id: receipt.id, original: original)
-        if let metadata = recovery.first(where: { $0.purpose == .scratch && $0.knownLocation == reservation.information }) {
+        if let metadata = recovery.first(where: {
+            guard $0.purpose == .scratch, case .unix(let path) = $0.knownLocation?.path else { return false }
+            return path.suffix(10) == Data(".trashinfo".utf8)
+        }) {
+            let reservation = try trashStore.recordedReservation(id: receipt.id, original: original, paths: receipt.plannedPaths)
+            guard metadata.knownLocation == reservation.information else { throw OperationContractError.invalidReceipt }
             let resolved = try resolve(reservation.information)
             switch try resolved.directory.lookup(resolved.name) {
             case .missing: break
