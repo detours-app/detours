@@ -64,7 +64,8 @@ final class OpenWithTests: XCTestCase {
         }
         let savedInputs = Theme.currentInputs
         defer { Theme.currentInputs = savedInputs }
-        let tinted = OpenWithApplicationIcon.image(from: source)
+        var highlighted = false
+        let tinted = OpenWithApplicationIcon.image(from: source, isHighlighted: { highlighted })
         var colors: [NSColor] = []
         for choice in [ThemeChoice.light, .dark] {
             Theme.currentInputs = Theme.Inputs(choice: choice)
@@ -84,6 +85,15 @@ final class OpenWithTests: XCTestCase {
             XCTAssertEqual(dark.alphaComponent, 1, accuracy: 0.01)
             XCTAssertEqual(try XCTUnwrap(bitmap.colorAt(x: 0, y: 0)).alphaComponent, 0, accuracy: 0.01)
             colors.append(dark)
+            highlighted = true
+            NSGraphicsContext.saveGraphicsState()
+            NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
+            tinted.draw(in: NSRect(x: 0, y: 0, width: 16, height: 16))
+            NSGraphicsContext.restoreGraphicsState()
+            let selected = try XCTUnwrap(bitmap.colorAt(x: 4, y: 8)?.usingColorSpace(.sRGB))
+            XCTAssertGreaterThan(selected.redComponent, dark.redComponent + 0.2, "Selection needs a lighter accent shade")
+            XCTAssertGreaterThan(selected.greenComponent, selected.redComponent, "Selected artwork must retain the accent hue")
+            highlighted = false
         }
         XCTAssertNotEqual(colors[0], colors[1], "The icon must redraw using the current appearance")
     }

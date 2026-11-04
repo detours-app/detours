@@ -52,7 +52,9 @@ extension FileListViewController {
     }
 
     private func setOpenWithIcon(on item: NSMenuItem, applicationURL: URL) {
-        item.image = OpenWithApplicationIcon.image(from: NSWorkspace.shared.icon(forFile: applicationURL.path))
+        item.image = OpenWithApplicationIcon.image(from: NSWorkspace.shared.icon(forFile: applicationURL.path)) { [weak item] in
+            item?.isHighlighted == true
+        }
         if #available(macOS 27.0, *) {
             item.preferredImageVisibility = .visible
         }
