@@ -2,7 +2,7 @@
 
 ## Meta
 
-- Status: In progress
+- Status: Complete
 - Branch: main
 
 ## Business
@@ -50,7 +50,7 @@ Tint can reduce contrast against a highlighted row. Inspect ordinary and highlig
 ## Testing
 
 - [x] **T1** (C1) Run OpenWithTests on Foundry, including an icon regression for visibility, shading, alpha and appearance changes.
-- [ ] **T2** (C1) Build on Foundry and run guarded OpenWithUITests/testMultipleDocumentsUseMenuAndOtherPicker and OpenWithUITests/testRemoteFolderUsesNativeEditorFolderURL; inspect menu captures before the final Spectre install.
+- [x] **T2** (C1) Build on Foundry and run guarded OpenWithUITests/testMultipleDocumentsUseMenuAndOtherPicker and OpenWithUITests/testRemoteFolderUsesNativeEditorFolderURL; inspect menu captures before the final Spectre install.
 
 ## Build Log
 
@@ -58,4 +58,5 @@ Tint can reduce contrast against a highlighted row. Inspect ordinary and highlig
 - **T1** Four selection/launch checks passed initially; the image check caught cached light-mode tint. Disabling the generated image cache fixed it, and the single rerun passed in 0.128s on Foundry at 502ee175. All five focused cases are green.
 - **T2** Both installed-app journeys passed, but visual inspection found dark artwork too dim in the dark menu. Compress the source shading to lift its darkest tones before applying the accent, then repeat the image regression and both menu captures.
 - **T2 contrast** The revised ordinary icon was visible, but blended into the selected row. Resolve the native menu item's highlighted state during drawing and use a lighter accent shade for selection; ordinary rows retain a wider shading range. [Apple's colour controls](https://developer.apple.com/documentation/coreimage/cicolorcontrols) provide brightness and contrast adjustment before tinting.
-- **A1/A2 verification** The final image regression passed in 0.152s. Foundry's dark remote menu passed at edec905f and the light local menu at 0409da84, with no failures, runtime warnings or permission prompts; both cleanup checks passed. Inspected ordinary and highlighted captures in both appearances: accent artwork remains visible and selection uses a lighter accent shade. Full-selection opening, the Other picker and native remote folder routing passed. Final Spectre installation remains.
+- **A1/A2 verification** The final image regression passed in 0.152s. Foundry's dark remote menu passed at edec905f and the light local menu at 0409da84, with no failures, runtime warnings or permission prompts; both cleanup checks passed. Inspected ordinary and highlighted captures in both appearances: accent artwork remains visible and selection uses a lighter accent shade. Full-selection opening, the Other picker and native remote folder routing passed.
+- **T2 delivery** The normal Spectre build at 59d6aa11 compiled in 59.05s, signed, installed and relaunched version 1.17.3. Strict signature verification passed and built/installed executable UUIDs match D51D6CB3-E10D-3C73-B662-8F7F4DCB5B5E.

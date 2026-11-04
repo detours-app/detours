@@ -2,6 +2,7 @@
 
 | Check | Commit | Result |
 | --- | --- | --- |
+| Version 1.17.3 delivery, 2026-11-04 | `59d6aa11` | PASS: the normal Spectre build reused verified helpers, compiled in 59.05s, signed, installed and relaunched Detours after Foundry verification. Strict signature verification passed; installed version is 1.17.3 and built/installed executable UUIDs match D51D6CB3-E10D-3C73-B662-8F7F4DCB5B5E. |
 | Open With final light menu, 2026-11-04 | `0409da84` | PASS: guarded multi-document menu and Other picker check passed in a 40.488s result interval with no failures, skips, runtime warnings or permission prompts. Cleanup passed. Inspected native captures: application artwork uses the teal accent and selected icons remain visible in a lighter shade. Evidence: openwith-accent-local2-261104. |
 | Open With final dark menu, 2026-11-04 | `edec905f` | PASS: guarded remote-folder check passed in a 38.338s result interval with no failures, skips, runtime warnings or permission prompts. Cleanup passed. Inspected native captures: ordinary icons show the teal accent, and selected icons use a readable lighter shade. Evidence: openwith-accent-remote2-261104. |
 | Open With selected contrast regression, 2026-11-04 | `217d5bf9` | PASS: the focused icon regression passed on Foundry in 0.152s. Ordinary icons retain brightness and artwork detail; selected icons redraw with a lighter accent shade. Transparency, visibility and appearance changes passed. |
