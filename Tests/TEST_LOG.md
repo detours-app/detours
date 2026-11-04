@@ -2,6 +2,10 @@
 
 | Check | Commit | Result |
 | --- | --- | --- |
+| Remote volume Trash presentation checks, 2026-11-04 | `b6a05dbe` | FAIL: 10 of 11 Foundry presentation tests passed; the new uncertainty test incorrectly expected no Undo while its fixture included a confirmed copy that remains undoable. Use an unstarted copy for this unknown-result assertion and rerun the single failed method. |
+| Remote volume Trash replacement compatibility, 2026-11-04 | `b6a05dbe` | PASS: Foundry ServerOperationBackupTests passed all nine tests in 0.222s, including lost handoff results, retained-original restoration and partial rollback recovery. |
+| Remote volume Trash home compatibility, 2026-11-04 | `b6a05dbe` | PASS: Foundry ServerOperationTrashTests passed all 10 tests in 0.106s, covering journal replay, links, cancellation, changed sources, restore conflicts and identity-checked cleanup. |
+| Remote volume Trash mounted-volume regression rerun, 2026-11-04 | `b6a05dbe` | PASS: all five Foundry tests passed in 7.853s. Real separate-volume deletion, symlinks, repeated requests, restoration, replacement recovery, shared Trash and unsafe-directory fallback passed; fixtures detached and cleaned. |
 | Remote volume Trash mounted-volume regression, 2026-11-04 | `3c98a616` | FAIL: five Foundry cases ran in 8.417s; seven URL equality assertions compared /private/var with the equivalent /var path. Deletion, restore, identity, content and safety assertions passed. Replace URL spelling comparisons with directory identity comparisons and rerun the affected class. |
 | Remote volume Trash Foundry build, 2026-11-04 | `3c98a616` | PASS: build.sh rebuilt both helpers, compiled the app in 67.14s and produced a signed app bundle. No compiler warnings or errors were reported. |
 | Remote volume Trash Linux helper checks, 2026-11-04 | `3c98a616` | PASS: Foundry build orchestrated devtest checks; 21 process/archive tests passed in 27.976s and 127 server/archive tests passed in 19.637s, including 10 Trash and nine replacement tests, with zero failures. |

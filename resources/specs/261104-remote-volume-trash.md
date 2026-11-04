@@ -22,8 +22,8 @@ Files on mounted client volumes can be moved to Trash from Detours.
 
 ### Acceptance Criteria
 
-- [ ] **A1** Remote files on a separate volume move to Trash and can be restored with their contents intact.
-- [ ] **A2** Replacing a remote file on a separate volume keeps its original recoverable.
+- [x] **A1** Remote files on a separate volume move to Trash and can be restored with their contents intact.
+- [x] **A2** Replacing a remote file on a separate volume keeps its original recoverable.
 - [ ] **A3** Failed remote operations explain their recorded reason in the dialog and operation details.
 
 ### Out of scope
@@ -55,8 +55,8 @@ Selecting or cleaning the wrong Trash location could affect recovery. Keep ident
 
 ## Testing
 
-- [ ] **T1** (C1) Run ServerOperationCrossVolumeTrashTests on Foundry, covering real mounted-volume delete, restore, replacement handoff, shared Trash and unsafe storage rejection.
-- [ ] **T2** (C1) Run ServerOperationTrashTests and ServerOperationBackupTests on Foundry for home-Trash, journal replay, conflict and cleanup compatibility.
+- [x] **T1** (C1) Run ServerOperationCrossVolumeTrashTests on Foundry, covering real mounted-volume delete, restore, replacement handoff, shared Trash and unsafe storage rejection.
+- [x] **T2** (C1) Run ServerOperationTrashTests and ServerOperationBackupTests on Foundry for home-Trash, journal replay, conflict and cleanup compatibility.
 - [ ] **T3** (C2) Run RemoteOperationPresentationTests, RemoteErrorMessagingTests and RemoteTrashExplainerTests on Foundry.
 - [ ] **T4** (C1, C2) Build with build.sh on Foundry and run guarded QualificationConnectionUITests/testRemoteFolderResultShowsRecordedDestinationAndUndo with INTEL_MAC_TARGET; inspect its capture and perform the normal Spectre install.
 
@@ -64,3 +64,5 @@ Selecting or cleaning the wrong Trash location could affect recovery. Keep ident
 
 - **C1** Added volume-local private Trash selection, byte-preserving mount-relative metadata, shared-directory validation, and cleanup from recorded paths. Replacement handoff uses the same selection. New mounted-volume regressions cover deletion, links, restore and replacement; execution follows on Foundry.
 - **C2** Alerts and details now include saved reasons and name the affected item; unknown outcomes retain uncertainty. Help explains volume-local storage. Read back the diff and passed SwiftLint; Foundry checks follow.
+- **T1, A1, A2** Foundry at b6a05dbe: five mounted-volume cases passed in 7.853s. Corrected the first run's URL-alias comparisons to compare filesystem identity; deletion, links, metadata, Undo, replacement and unsafe storage all pass.
+- **T2** Foundry at b6a05dbe: 10 Trash tests passed in 0.106s and nine replacement tests passed in 0.222s, including partial rollback and older home-Trash receipt behavior.
