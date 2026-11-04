@@ -17,7 +17,7 @@ enum OpenWithApplicationIcon {
             }
             let sourceImage = CIImage(cgImage: input)
             let outlines = CIFilter.lineOverlay()
-            outlines.inputImage = sourceImage.composited(over: CIImage(color: .white).cropped(to: sourceImage.extent))
+            outlines.inputImage = sourceImage.composited(over: CIImage(color: .white))
             outlines.nrNoiseLevel = 0.07
             outlines.nrSharpness = 0.71
             outlines.edgeIntensity = 1
@@ -31,7 +31,7 @@ enum OpenWithApplicationIcon {
                 blue: accent.blue * 0.25 + 0.75
             ) : accent
             let filter = CIFilter.colorMatrix()
-            filter.inputImage = outlines.outputImage
+            filter.inputImage = outlines.outputImage?.cropped(to: sourceImage.extent)
             filter.rVector = CIVector(x: 0, y: 0, z: 0, w: 0)
             filter.gVector = CIVector(x: 0, y: 0, z: 0, w: 0)
             filter.bVector = CIVector(x: 0, y: 0, z: 0, w: 0)
