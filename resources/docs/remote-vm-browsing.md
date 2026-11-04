@@ -143,9 +143,9 @@ Its restore metadata is stored below:
 ~/.local/share/Trash/info/
 ```
 
-Files on other mounted filesystems use a private Trash on that filesystem: `.Trash/<uid>` beneath a valid shared sticky Trash directory, or `.Trash-<uid>` at the mount root. Both contain `files` and `info` directories. This keeps deletion a same-filesystem move and preserves Undo. An unusable Trash leaves the source in place and reports the reason.
+Files on other mounted filesystems use a private Trash on that filesystem: `.Trash/<uid>` beneath a valid shared sticky Trash directory, or `.Trash-<uid>` at the mount root. Both contain `files` and `info` directories. The account's Trash root and its two subdirectories must belong to that account with permissions `0700`. This keeps deletion a same-filesystem move and preserves Undo. An unusable Trash leaves the source in place and reports the reason.
 
-Undo in Detours restores remote items from the recorded operation receipt and the `.trashinfo` metadata, and never overwrites a name that is already occupied. Window > Remote Operations shows the recorded location and any failure reason; failure dialogs also name the affected item and show that reason.
+Home Trash metadata records the original absolute path; volume Trash metadata records a path relative to the mount root. Undo uses the saved operation receipt to restore from the recorded Trash location, then removes the matching `.trashinfo` entry. It never overwrites a name that is already occupied. Window > Remote Operations shows the recorded location and any failure reason; failure dialogs also name the affected item and show that reason.
 
 Windows hosts use a Detours-managed `.detours-trash` folder below the signed-in user's profile. Restore tokens remain inside Detours; Undo moves the item back to its original Windows path.
 
