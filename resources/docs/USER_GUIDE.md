@@ -207,7 +207,7 @@ Local Get Info opens Finder's information windows. Detours attempts to close the
 
 Right-click one or more documents, packages or folders and choose Open With. The local submenu lists applications that support every selected item, with a shared default first. Other lets you choose an application even when there are no common choices. Both actions open the complete selection; cancelling the application picker opens nothing.
 
-Application choices show their icons in shades of Detours' current highlight colour.
+Application choices show line icons in Detours' current highlight colour, with transparent interiors.
 
 Remote selections offer installed Redmargin, Visual Studio Code, Cursor and Zed editors using their remote opening support. Redmargin receives folders as folders. Other applications use the downloaded-document workflow for remote documents; remote folders require an editor with remote folder support. Ordinary Open continues to enter folders inside Detours.
 

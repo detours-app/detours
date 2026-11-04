@@ -41,7 +41,7 @@ final class OpenWithTests: XCTestCase {
         XCTAssertEqual(single.items.first?.title, "Alpha (Default)")
     }
 
-    func testApplicationIconsStayVisibleAndUseAccentShading() throws {
+    func testApplicationIconsStayVisibleAndUseAccentOutlines() throws {
         let items = [item("first.txt")]
         let controller = controller(items)
         let menu = controller.buildOpenWithMenu(for: items, applications: { _ in
@@ -77,21 +77,23 @@ final class OpenWithTests: XCTestCase {
             NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
             tinted.draw(in: NSRect(x: 0, y: 0, width: 16, height: 16))
             NSGraphicsContext.restoreGraphicsState()
-            let dark = try XCTUnwrap(bitmap.colorAt(x: 4, y: 8)?.usingColorSpace(.sRGB))
-            let light = try XCTUnwrap(bitmap.colorAt(x: 11, y: 8)?.usingColorSpace(.sRGB))
-            XCTAssertGreaterThan(dark.greenComponent, dark.redComponent, "Original red must become the teal accent")
-            XCTAssertGreaterThan(dark.greenComponent, 0.25, "Dark artwork must remain visible against the menu")
-            XCTAssertGreaterThan(light.greenComponent, dark.greenComponent + 0.1, "Interior shading must remain visible")
-            XCTAssertEqual(dark.alphaComponent, 1, accuracy: 0.01)
+            let edgeX = try XCTUnwrap((6..<10).max {
+                (bitmap.colorAt(x: $0, y: 8)?.alphaComponent ?? 0) < (bitmap.colorAt(x: $1, y: 8)?.alphaComponent ?? 0)
+            })
+            let edge = try XCTUnwrap(bitmap.colorAt(x: edgeX, y: 8)?.usingColorSpace(.sRGB))
+            XCTAssertGreaterThan(edge.greenComponent, edge.redComponent, "Contours must use the teal accent")
+            XCTAssertGreaterThan(edge.alphaComponent, 0.2, "Interior artwork contours must remain visible")
+            XCTAssertLessThan(try XCTUnwrap(bitmap.colorAt(x: 4, y: 8)).alphaComponent, 0.05, "Flat interiors must be transparent")
+            XCTAssertLessThan(try XCTUnwrap(bitmap.colorAt(x: 11, y: 8)).alphaComponent, 0.05, "Light regions must not become filled tiles")
             XCTAssertEqual(try XCTUnwrap(bitmap.colorAt(x: 0, y: 0)).alphaComponent, 0, accuracy: 0.01)
-            colors.append(dark)
+            colors.append(edge)
             highlighted = true
             NSGraphicsContext.saveGraphicsState()
             NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
             tinted.draw(in: NSRect(x: 0, y: 0, width: 16, height: 16))
             NSGraphicsContext.restoreGraphicsState()
-            let selected = try XCTUnwrap(bitmap.colorAt(x: 4, y: 8)?.usingColorSpace(.sRGB))
-            XCTAssertGreaterThan(selected.redComponent, dark.redComponent + 0.2, "Selection needs a lighter accent shade")
+            let selected = try XCTUnwrap(bitmap.colorAt(x: edgeX, y: 8)?.usingColorSpace(.sRGB))
+            XCTAssertGreaterThan(selected.redComponent, edge.redComponent + 0.2, "Selection needs a lighter accent shade")
             XCTAssertGreaterThan(selected.greenComponent, selected.redComponent, "Selected artwork must retain the accent hue")
             highlighted = false
         }

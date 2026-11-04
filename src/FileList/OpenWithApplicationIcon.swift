@@ -15,22 +15,28 @@ enum OpenWithApplicationIcon {
                 logger.error("Could not read an Open With application icon")
                 return false
             }
-            let shading = CIFilter.colorControls()
-            shading.inputImage = CIImage(cgImage: input)
+            let outlines = CIFilter.lineOverlay()
+            outlines.inputImage = CIImage(cgImage: input)
+            outlines.nrNoiseLevel = 0.07
+            outlines.nrSharpness = 0.71
+            outlines.edgeIntensity = 1
+            outlines.threshold = 0.1
+            outlines.contrast = 50
             let highlighted = isHighlighted()
-            shading.contrast = highlighted ? 0.6 : 0.85
-            shading.brightness = highlighted ? 0.2 : 0.075
-            let filter = CIFilter.colorMonochrome()
-            filter.inputImage = shading.outputImage
             let accent = CIColor(cgColor: Theme.currentSnapshot().accent.cgColor)
-            filter.color = highlighted ? CIColor(
+            let color = highlighted ? CIColor(
                 red: accent.red * 0.25 + 0.75,
                 green: accent.green * 0.25 + 0.75,
                 blue: accent.blue * 0.25 + 0.75
             ) : accent
-            filter.intensity = 1
+            let filter = CIFilter.colorMatrix()
+            filter.inputImage = outlines.outputImage
+            filter.rVector = CIVector(x: 0, y: 0, z: 0, w: 0)
+            filter.gVector = CIVector(x: 0, y: 0, z: 0, w: 0)
+            filter.bVector = CIVector(x: 0, y: 0, z: 0, w: 0)
+            filter.biasVector = CIVector(x: color.red, y: color.green, z: color.blue, w: 0)
             guard let output = filter.outputImage else {
-                logger.error("Could not tint an Open With application icon")
+                logger.error("Could not outline an Open With application icon")
                 return false
             }
             return NSCIImageRep(ciImage: output).draw(in: rect)
