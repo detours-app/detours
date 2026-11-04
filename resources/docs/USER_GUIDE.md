@@ -4,7 +4,7 @@
 
 Find files, inspect their contents, and work across folders and SSH hosts without leaving your file manager.
 
-This guide covers the current development build of Detours, version 1.17.2, reviewed on 3 November 2026. Shortcuts below are the defaults; Preferences lets you change the main actions.
+This guide covers the current development build of Detours, version 1.17.2, reviewed on 4 November 2026. Shortcuts below are the defaults; Preferences lets you change the main actions.
 
 ---
 
@@ -399,6 +399,8 @@ Each remote change reports its own per-item result. Confirmed items, skipped ite
 
 Window > Remote Operations lists every saved result independently of the open tabs. Open it to see the host, recorded source and destination, confirmed locations, retained originals and recovery locations, and to use Check Result (status and filesystem reads only) or Restore Original (returns a retained original to a free name). Details stay available after you navigate away, close a tab or complete later work, and Detours never repeats a change to resolve an unfinished one.
 
+When a remote change fails, the dialog names each affected item and shows its recorded failure reason. The same reason remains available in Window > Remote Operations, alongside whether the item was unchanged, partly completed or could not be confirmed.
+
 ### Automatic Remote Updates
 
 Remote listings update automatically. On supported macOS and Linux hosts, native notifications normally trigger a refresh after a 100 ms quiet period; a once-per-second check catches missed changes and in-place edits. Network and listing time add to that delay. Reconnects restore watches and reload visible folders, and transient failures retry automatically. Persistent errors use a compact banner above the list. See [Automatic Remote Updates](remote-vm-browsing.md#automatic-remote-updates) for timing and platform details.
@@ -407,7 +409,9 @@ An open remote tab keeps its connection active even when you are not interacting
 
 ### Remote Trash
 
-Remote deletes do not use the Mac Trash. On macOS and Linux hosts, Detours uses the remote user's FreeDesktop trash. On Windows hosts, it uses a Detours-managed `.detours-trash` folder in the user's profile. Undo restores items from the corresponding host-side trash using the recorded receipt, and never overwrites a name that is already occupied. The first remote delete shows an explainer; it is also available from Help → About Remote Trash.
+Remote deletes do not use the Mac Trash. On macOS and Linux hosts, Detours uses `~/.local/share/Trash` for files on that filesystem and a private Trash folder on the file's own volume for other mounted filesystems. If that volume cannot provide writable, private Trash storage, the file stays in place and Detours reports the reason. On Windows hosts, Detours uses a `.detours-trash` folder in the user's profile.
+
+Undo restores items from the recorded host-side Trash location and never overwrites an occupied name. Window > Remote Operations shows that location. Emptying Trash on the remote host removes the files needed by Undo; Detours has no Empty Remote Trash action. The first remote delete shows an explainer, also available from Help → About Remote Trash.
 
 ---
 
