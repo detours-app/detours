@@ -52,13 +52,14 @@ Contour extraction can retain unwanted texture or lose fine artwork at menu size
 
 - [x] **T1** (C1) Run OpenWithTests on Foundry, including an icon regression for visibility, shading, alpha and appearance changes.
 - [x] **T2** (C1) Build on Foundry and run guarded OpenWithUITests/testMultipleDocumentsUseMenuAndOtherPicker and OpenWithUITests/testRemoteFolderUsesNativeEditorFolderURL; inspect menu captures before the final Spectre install.
-- [ ] **T3** (C2) Run OpenWithTests/testApplicationIconsStayVisibleAndUseAccentOutlines on Foundry to prove empty interiors, visible contours, accent colour and selected-state redraw.
+- [x] **T3** (C2) Run OpenWithTests/testApplicationIconsStayVisibleAndUseAccentOutlines on Foundry to prove empty interiors, visible contours, accent colour and selected-state redraw.
 - [ ] **T4** (C2) Build on Foundry, run the two T2 menu checks and inspect line-icon captures in light and dark appearances before the final Spectre install.
 
 ## Build Log
 
 - **C2 correction** The user clarified that the desired treatment is line icons, replacing the delivered shaded tiles. Reopened acceptance for outline rendering and transparent interiors.
 - **C2 implementation** Replaced surface shading with line extraction and solid accent colour on the contour alpha. The regression now rejects opaque flat interiors and checks internal contours, accent hue and selected-state redraw. Updated the design system and regenerated the checked user guide; SwiftLint passed.
+- **T3** The focused outline image test passed on Foundry at f6bbf4c5 in 0.156s. Empty interiors, internal contours, current accent and selected-state redraw passed. Inspected the regenerated user guide in the browser.
 
 - **C1** Added explicit image visibility for macOS 27 and a shared accent renderer preserving icon shading. The existing local and remote menu journeys now capture light, dark and highlighted choices. Source readback and SwiftLint passed; Foundry verification follows.
 - **T1** Four selection/launch checks passed initially; the image check caught cached light-mode tint. Disabling the generated image cache fixed it, and the single rerun passed in 0.128s on Foundry at 502ee175. All five focused cases are green.
