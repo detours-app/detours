@@ -1,0 +1,55 @@
+# Open With accent icons
+
+## Meta
+
+- Status: In progress
+- Branch: main
+
+## Business
+
+### The idea
+
+Open With shows each application's icon in shades of Detours' current highlight colour.
+
+### What it's for
+
+Recognise the offered applications while keeping the menu's colours consistent with Detours.
+
+### How it works
+
+- Open With beside a local or remote selection shows application icons next to their names.
+- The icons retain their artwork and shading, using the current highlight colour.
+
+### Acceptance Criteria
+
+- [ ] **A1** Local and remote Open With choices show recognisable application icons in the current highlight colour.
+- [ ] **A2** The icons remain readable when an application row is highlighted, and choosing an application still opens the complete selection.
+
+### Out of scope
+
+Changing other context-menu icons or application choices.
+
+## Technical
+
+### Approach
+
+Both builders in FileListViewController+OpenWith.swift already supply NSWorkspace icons. On macOS 27, explicitly set preferredImageVisibility to visible for application choices, guarded for older supported systems. Add a scoped OpenWithApplicationIcon renderer using CIColorMonochrome at full intensity and Theme.currentSnapshot().accent. Preserve the original alpha and luminance, keep the logical size at 16 points and the image non-template. Resolve the accent during drawing so appearance changes follow existing theme inputs. Keep native menu rows, selection and launch handling.
+
+### Approach Validation
+
+The local macOS SDK documents automatic image hiding in macOS 27. [Apple's menu image documentation](https://developer.apple.com/documentation/appkit/nsmenuitem/image) recommends explicit visible image preference when icons must appear. [CIColorMonochrome](https://developer.apple.com/documentation/coreimage/cifilter/colormonochrome()) supplies the tint operation. UI review favours preserving luminance over a flat fill, which would erase artwork inside opaque application tiles. Existing OpenWithUITests capture real local and remote menus and exercise their actions.
+
+### Risks
+
+Tint can reduce contrast against a highlighted row. Inspect ordinary and highlighted choices in native Foundry captures.
+
+### Implementation Plan
+
+- [ ] **C1** Restore visible application icons and apply accent shading to local and remote Open With choices.
+
+## Testing
+
+- [ ] **T1** (C1) Run OpenWithTests on Foundry, including an icon regression for visibility, shading, alpha and appearance changes.
+- [ ] **T2** (C1) Build on Foundry and run guarded OpenWithUITests/testMultipleDocumentsUseMenuAndOtherPicker and OpenWithUITests/testRemoteFolderUsesNativeEditorFolderURL; inspect menu captures before the final Spectre install.
+
+## Build Log
