@@ -4,7 +4,7 @@
 
 Find files, inspect their contents, and work across folders and SSH hosts without leaving your file manager.
 
-This guide covers Detours version 1.17.3, reviewed on 4 November 2026. Shortcuts below are the defaults; Preferences lets you change the main actions.
+This guide covers Detours version 1.17.4, reviewed on 4 November 2026. Shortcuts below are the defaults; Preferences lets you change the main actions.
 
 ---
 

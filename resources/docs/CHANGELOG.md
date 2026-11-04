@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.17.4 - 2026-11-04
+
+### Fixes
+
+- **Open With uses line icons** - Application choices show outlines in Detours' current highlight colour, with transparent interiors and a lighter accent on selected rows. Fine contours stay distinct at menu size in both local and remote menus.
+
 ## 1.17.3 - 2026-11-04
 
 ### Fixes
