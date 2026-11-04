@@ -10,7 +10,7 @@ enum OpenWithApplicationIcon {
             source.draw(in: rect)
             return true
         }
-        return NSImage(size: NSSize(width: 16, height: 16), flipped: false) { rect in
+        let image = NSImage(size: NSSize(width: 16, height: 16), flipped: false) { rect in
             guard let input = raster.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
                 logger.error("Could not read an Open With application icon")
                 return false
@@ -25,5 +25,7 @@ enum OpenWithApplicationIcon {
             }
             return NSCIImageRep(ciImage: output).draw(in: rect)
         }
+        image.cacheMode = .never
+        return image
     }
 }
