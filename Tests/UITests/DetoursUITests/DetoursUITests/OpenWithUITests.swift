@@ -23,6 +23,7 @@ final class OpenWithUITests: BaseUITest {
     }
 
     func testMultipleDocumentsUseMenuAndOtherPicker() throws {
+        try applyAppearanceSettings(theme: "light", fontSize: 13, density: "compact")
         selectRow(named: "file1.txt")
         XCUIElement.perform(withKeyModifiers: .command) { self.outlineRow(named: "file2.txt").staticTexts["file2.txt"].click() }
         XCTAssertEqual(try requestRemotePaneState().selectedLocations.count, 2)
@@ -73,6 +74,7 @@ final class OpenWithUITests: BaseUITest {
         XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 5))
         XCTAssertTrue(waitForControlSeamReady())
         XCTAssertTrue(waitForRow(named: "FolderB", timeout: 5))
+        try applyAppearanceSettings(theme: "dark", fontSize: 13, density: "compact")
         selectRow(named: "FolderB")
         let before = try requestRemotePaneState().displayedLocation
         try openSubmenu(on: "FolderB")
@@ -135,6 +137,8 @@ final class OpenWithUITests: BaseUITest {
         let editor = submenu.menuItems.matching(NSPredicate(format: "title BEGINSWITH[c] %@", name)).firstMatch
         XCTAssertTrue(editor.waitForExistence(timeout: 2), "The installed application should be listed: \(name)")
         XCTAssertTrue(editor.isEnabled)
+        editor.hover()
+        capture("highlighted-application-menu")
         editor.click()
     }
 

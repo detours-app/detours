@@ -32,8 +32,7 @@ extension FileListViewController {
             let item = NSMenuItem(title: title, action: #selector(openWithApp(_:)), keyEquivalent: "")
             item.target = self
             item.representedObject = OpenWithRequest(items: items, applicationURL: appURL)
-            item.image = NSWorkspace.shared.icon(forFile: appURL.path)
-            item.image?.size = NSSize(width: 16, height: 16)
+            setOpenWithIcon(on: item, applicationURL: appURL)
             menu.addItem(item)
             if isDefault, ordered.count > 1 { menu.addItem(.separator()) }
         }
@@ -50,6 +49,13 @@ extension FileListViewController {
     private func appName(_ url: URL) -> String {
         (try? url.resourceValues(forKeys: [.localizedNameKey]).localizedName)
             ?? url.deletingPathExtension().lastPathComponent
+    }
+
+    private func setOpenWithIcon(on item: NSMenuItem, applicationURL: URL) {
+        item.image = OpenWithApplicationIcon.image(from: NSWorkspace.shared.icon(forFile: applicationURL.path))
+        if #available(macOS 27.0, *) {
+            item.preferredImageVisibility = .visible
+        }
     }
 
     private func addOtherApplication(to menu: NSMenu, items: [FileItem]) {
@@ -151,8 +157,7 @@ extension FileListViewController {
             let menuItem = NSMenuItem(title: app.displayName, action: #selector(openRemoteWithEditor(_:)), keyEquivalent: "")
             menuItem.target = self
             menuItem.representedObject = OpenWithRequest(items: items, applicationURL: app.appURL)
-            menuItem.image = NSWorkspace.shared.icon(forFile: app.appURL.path)
-            menuItem.image?.size = NSSize(width: 16, height: 16)
+            setOpenWithIcon(on: menuItem, applicationURL: app.appURL)
             menu.addItem(menuItem)
         }
 

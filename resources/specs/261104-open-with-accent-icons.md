@@ -45,7 +45,7 @@ Tint can reduce contrast against a highlighted row. Inspect ordinary and highlig
 
 ### Implementation Plan
 
-- [ ] **C1** Restore visible application icons and apply accent shading to local and remote Open With choices.
+- [x] **C1** Restore visible application icons and apply accent shading to local and remote Open With choices.
 
 ## Testing
 
@@ -53,3 +53,5 @@ Tint can reduce contrast against a highlighted row. Inspect ordinary and highlig
 - [ ] **T2** (C1) Build on Foundry and run guarded OpenWithUITests/testMultipleDocumentsUseMenuAndOtherPicker and OpenWithUITests/testRemoteFolderUsesNativeEditorFolderURL; inspect menu captures before the final Spectre install.
 
 ## Build Log
+
+- **C1** Added explicit image visibility for macOS 27 and a shared accent renderer preserving icon shading. The existing local and remote menu journeys now capture light, dark and highlighted choices. Source readback and SwiftLint passed; Foundry verification follows.
