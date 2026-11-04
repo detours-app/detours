@@ -5,7 +5,7 @@ import os.log
 enum OpenWithApplicationIcon {
     private static let logger = Logger(subsystem: "com.detours", category: "open-with")
 
-    static func image(from source: NSImage) -> NSImage {
+    static func image(from source: NSImage, isHighlighted: @escaping () -> Bool) -> NSImage {
         let raster = NSImage(size: NSSize(width: 32, height: 32), flipped: false) { rect in
             source.draw(in: rect)
             return true
@@ -17,11 +17,17 @@ enum OpenWithApplicationIcon {
             }
             let shading = CIFilter.colorControls()
             shading.inputImage = CIImage(cgImage: input)
-            shading.contrast = 0.6
-            shading.brightness = 0.2
+            let highlighted = isHighlighted()
+            shading.contrast = highlighted ? 0.6 : 0.85
+            shading.brightness = highlighted ? 0.2 : 0.075
             let filter = CIFilter.colorMonochrome()
             filter.inputImage = shading.outputImage
-            filter.color = CIColor(cgColor: Theme.currentSnapshot().accent.cgColor)
+            let accent = CIColor(cgColor: Theme.currentSnapshot().accent.cgColor)
+            filter.color = highlighted ? CIColor(
+                red: accent.red * 0.25 + 0.75,
+                green: accent.green * 0.25 + 0.75,
+                blue: accent.blue * 0.25 + 0.75
+            ) : accent
             filter.intensity = 1
             guard let output = filter.outputImage else {
                 logger.error("Could not tint an Open With application icon")
