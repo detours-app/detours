@@ -4,7 +4,7 @@
 
 Find files, inspect their contents, and work across folders and SSH hosts without leaving your file manager.
 
-This guide covers the current development build of Detours, version 1.17.2, reviewed on 4 November 2026. Shortcuts below are the defaults; Preferences lets you change the main actions.
+This guide covers Detours version 1.17.3, reviewed on 4 November 2026. Shortcuts below are the defaults; Preferences lets you change the main actions.
 
 ---
 
@@ -206,6 +206,8 @@ Local Get Info opens Finder's information windows. Detours attempts to close the
 ### Open With
 
 Right-click one or more documents, packages or folders and choose Open With. The local submenu lists applications that support every selected item, with a shared default first. Other lets you choose an application even when there are no common choices. Both actions open the complete selection; cancelling the application picker opens nothing.
+
+Application choices show their icons in shades of Detours' current highlight colour.
 
 Remote selections offer installed Redmargin, Visual Studio Code, Cursor and Zed editors using their remote opening support. Redmargin receives folders as folders. Other applications use the downloaded-document workflow for remote documents; remote folders require an editor with remote folder support. Ordinary Open continues to enter folders inside Detours.
 
