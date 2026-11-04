@@ -15,8 +15,12 @@ enum OpenWithApplicationIcon {
                 logger.error("Could not read an Open With application icon")
                 return false
             }
+            let shading = CIFilter.colorControls()
+            shading.inputImage = CIImage(cgImage: input)
+            shading.contrast = 0.6
+            shading.brightness = 0.2
             let filter = CIFilter.colorMonochrome()
-            filter.inputImage = CIImage(cgImage: input)
+            filter.inputImage = shading.outputImage
             filter.color = CIColor(cgColor: Theme.currentSnapshot().accent.cgColor)
             filter.intensity = 1
             guard let output = filter.outputImage else {
