@@ -41,6 +41,52 @@ final class OpenWithTests: XCTestCase {
         XCTAssertEqual(single.items.first?.title, "Alpha (Default)")
     }
 
+    func testApplicationIconsStayVisibleAndUseAccentShading() throws {
+        let items = [item("first.txt")]
+        let controller = controller(items)
+        let menu = controller.buildOpenWithMenu(for: items, applications: { _ in
+            [URL(fileURLWithPath: "/System/Applications/TextEdit.app")]
+        }, defaultApplication: { _ in nil })
+        let choice = try XCTUnwrap(menu.items.first)
+        let image = try XCTUnwrap(choice.image)
+        XCTAssertEqual(image.size, NSSize(width: 16, height: 16))
+        XCTAssertFalse(image.isTemplate)
+        if #available(macOS 27.0, *) {
+            XCTAssertEqual(choice.preferredImageVisibility, .visible)
+        }
+
+        let source = NSImage(size: NSSize(width: 16, height: 16), flipped: false) { _ in
+            NSColor(calibratedRed: 0.3, green: 0.1, blue: 0.1, alpha: 1).setFill()
+            NSRect(x: 2, y: 2, width: 6, height: 12).fill()
+            NSColor(calibratedRed: 0.9, green: 0.7, blue: 0.7, alpha: 1).setFill()
+            NSRect(x: 8, y: 2, width: 6, height: 12).fill()
+            return true
+        }
+        let savedInputs = Theme.currentInputs
+        defer { Theme.currentInputs = savedInputs }
+        let tinted = OpenWithApplicationIcon.image(from: source)
+        var colors: [NSColor] = []
+        for choice in [ThemeChoice.light, .dark] {
+            Theme.currentInputs = Theme.Inputs(choice: choice)
+            let bitmap = try XCTUnwrap(NSBitmapImageRep(
+                bitmapDataPlanes: nil, pixelsWide: 16, pixelsHigh: 16, bitsPerSample: 8,
+                samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+            ))
+            NSGraphicsContext.saveGraphicsState()
+            NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
+            tinted.draw(in: NSRect(x: 0, y: 0, width: 16, height: 16))
+            NSGraphicsContext.restoreGraphicsState()
+            let dark = try XCTUnwrap(bitmap.colorAt(x: 4, y: 8)?.usingColorSpace(.sRGB))
+            let light = try XCTUnwrap(bitmap.colorAt(x: 11, y: 8)?.usingColorSpace(.sRGB))
+            XCTAssertGreaterThan(dark.greenComponent, dark.redComponent, "Original red must become the teal accent")
+            XCTAssertGreaterThan(light.greenComponent, dark.greenComponent + 0.1, "Interior shading must remain visible")
+            XCTAssertEqual(dark.alphaComponent, 1, accuracy: 0.01)
+            XCTAssertEqual(try XCTUnwrap(bitmap.colorAt(x: 0, y: 0)).alphaComponent, 0, accuracy: 0.01)
+            colors.append(dark)
+        }
+        XCTAssertNotEqual(colors[0], colors[1], "The icon must redraw using the current appearance")
+    }
+
     func testMenuActionUsesCompleteCapturedSelection() throws {
         let items = [item("first.txt"), item("Folder", folder: true)]
         let controller = controller(items)
