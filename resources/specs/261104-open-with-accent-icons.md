@@ -46,7 +46,7 @@ Contour extraction can retain unwanted texture or lose fine artwork at menu size
 ### Implementation Plan
 
 - [x] **C1** Restore visible application icons and apply accent shading to local and remote Open With choices.
-- [ ] **C2** Replace filled shading with transparent accent outlines in OpenWithApplicationIcon and update the image regression and documentation.
+- [x] **C2** Replace filled shading with transparent accent outlines in OpenWithApplicationIcon and update the image regression and documentation.
 
 ## Testing
 
@@ -58,6 +58,7 @@ Contour extraction can retain unwanted texture or lose fine artwork at menu size
 ## Build Log
 
 - **C2 correction** The user clarified that the desired treatment is line icons, replacing the delivered shaded tiles. Reopened acceptance for outline rendering and transparent interiors.
+- **C2 implementation** Replaced surface shading with line extraction and solid accent colour on the contour alpha. The regression now rejects opaque flat interiors and checks internal contours, accent hue and selected-state redraw. Updated the design system and regenerated the checked user guide; SwiftLint passed.
 
 - **C1** Added explicit image visibility for macOS 27 and a shared accent renderer preserving icon shading. The existing local and remote menu journeys now capture light, dark and highlighted choices. Source readback and SwiftLint passed; Foundry verification follows.
 - **T1** Four selection/launch checks passed initially; the image check caught cached light-mode tint. Disabling the generated image cache fixed it, and the single rerun passed in 0.128s on Foundry at 502ee175. All five focused cases are green.
