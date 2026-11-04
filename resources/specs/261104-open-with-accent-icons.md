@@ -2,14 +2,14 @@
 
 ## Meta
 
-- Status: Complete
+- Status: In progress
 - Branch: main
 
 ## Business
 
 ### The idea
 
-Open With shows each application's icon in shades of Detours' current highlight colour.
+Open With shows each application as a line icon in Detours' current highlight colour.
 
 ### What it's for
 
@@ -18,12 +18,12 @@ Recognise the offered applications while keeping the menu's colours consistent w
 ### How it works
 
 - Open With beside a local or remote selection shows application icons next to their names.
-- The icons retain their artwork and shading, using the current highlight colour.
+- The icons show the outlines of the application's artwork, with transparent interiors and no filled tile.
 
 ### Acceptance Criteria
 
-- [x] **A1** Local and remote Open With choices show recognisable application icons in the current highlight colour.
-- [x] **A2** The icons remain readable when an application row is highlighted, and choosing an application still opens the complete selection.
+- [ ] **A1** Local and remote Open With choices show application outlines in the current highlight colour, without filled tiles.
+- [ ] **A2** The line icons remain readable when an application row is highlighted, and choosing an application still opens the complete selection.
 
 ### Out of scope
 
@@ -33,26 +33,31 @@ Changing other context-menu icons or application choices.
 
 ### Approach
 
-Both builders in FileListViewController+OpenWith.swift supply NSWorkspace icons. On macOS 27, explicitly set preferredImageVisibility to visible for application choices, guarded for older supported systems. OpenWithApplicationIcon adjusts source brightness and contrast before applying CIColorMonochrome at full intensity with Theme.currentSnapshot().accent. Retain alpha and interior shading, keep the logical size at 16 points and the image non-template. Resolve the accent and native menu item's highlighted state during drawing, without image caching. Selected rows use a lighter accent shade to remain visible against the selection background. Keep native menu rows, selection and launch handling.
+Both builders in FileListViewController+OpenWith.swift supply NSWorkspace icons and explicitly request visible images on macOS 27. OpenWithApplicationIcon uses CILineOverlay to extract contours from the 32-pixel source raster, then CIColorMatrix applies the current accent while preserving the contour alpha. The logical size remains 16 points and the image is non-template. Resolve the accent and native menu item's highlighted state during drawing, without image caching. Selected rows use a lighter accent shade. Keep native menu rows, selection and launch handling.
 
 ### Approach Validation
 
-The local macOS SDK documents automatic image hiding in macOS 27. [Apple's menu image documentation](https://developer.apple.com/documentation/appkit/nsmenuitem/image) recommends explicit visible image preference when icons must appear. [CIColorMonochrome](https://developer.apple.com/documentation/coreimage/cicolormonochrome) supplies the tint operation. UI review favours preserving luminance over a flat fill, which would erase artwork inside opaque application tiles. Existing OpenWithUITests capture real local and remote menus and exercise their actions.
+The local macOS SDK documents automatic image hiding in macOS 27. [Apple's menu image documentation](https://developer.apple.com/documentation/appkit/nsmenuitem/image) recommends explicit visible image preference. The user's correction replaces shaded app tiles with line icons. [Apple's line overlay filter](https://developer.apple.com/documentation/coreimage/cifilter-swift.class/lineoverlay%28%29) produces contours with transparent non-outline regions. UI review recommends a general contour renderer so arbitrary local applications retain their own identity. Existing OpenWithUITests capture real local and remote menus and exercise their actions.
 
 ### Risks
 
-Tint can reduce contrast against a highlighted row. Inspect ordinary and highlighted choices in native Foundry captures.
+Contour extraction can retain unwanted texture or lose fine artwork at menu size. Inspect ordinary and highlighted choices in native Foundry captures.
 
 ### Implementation Plan
 
 - [x] **C1** Restore visible application icons and apply accent shading to local and remote Open With choices.
+- [ ] **C2** Replace filled shading with transparent accent outlines in OpenWithApplicationIcon and update the image regression and documentation.
 
 ## Testing
 
 - [x] **T1** (C1) Run OpenWithTests on Foundry, including an icon regression for visibility, shading, alpha and appearance changes.
 - [x] **T2** (C1) Build on Foundry and run guarded OpenWithUITests/testMultipleDocumentsUseMenuAndOtherPicker and OpenWithUITests/testRemoteFolderUsesNativeEditorFolderURL; inspect menu captures before the final Spectre install.
+- [ ] **T3** (C2) Run OpenWithTests/testApplicationIconsStayVisibleAndUseAccentOutlines on Foundry to prove empty interiors, visible contours, accent colour and selected-state redraw.
+- [ ] **T4** (C2) Build on Foundry, run the two T2 menu checks and inspect line-icon captures in light and dark appearances before the final Spectre install.
 
 ## Build Log
+
+- **C2 correction** The user clarified that the desired treatment is line icons, replacing the delivered shaded tiles. Reopened acceptance for outline rendering and transparent interiors.
 
 - **C1** Added explicit image visibility for macOS 27 and a shared accent renderer preserving icon shading. The existing local and remote menu journeys now capture light, dark and highlighted choices. Source readback and SwiftLint passed; Foundry verification follows.
 - **T1** Four selection/launch checks passed initially; the image check caught cached light-mode tint. Disabling the generated image cache fixed it, and the single rerun passed in 0.128s on Foundry at 502ee175. All five focused cases are green.
