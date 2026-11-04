@@ -49,9 +49,10 @@ Tint can reduce contrast against a highlighted row. Inspect ordinary and highlig
 
 ## Testing
 
-- [ ] **T1** (C1) Run OpenWithTests on Foundry, including an icon regression for visibility, shading, alpha and appearance changes.
+- [x] **T1** (C1) Run OpenWithTests on Foundry, including an icon regression for visibility, shading, alpha and appearance changes.
 - [ ] **T2** (C1) Build on Foundry and run guarded OpenWithUITests/testMultipleDocumentsUseMenuAndOtherPicker and OpenWithUITests/testRemoteFolderUsesNativeEditorFolderURL; inspect menu captures before the final Spectre install.
 
 ## Build Log
 
 - **C1** Added explicit image visibility for macOS 27 and a shared accent renderer preserving icon shading. The existing local and remote menu journeys now capture light, dark and highlighted choices. Source readback and SwiftLint passed; Foundry verification follows.
+- **T1** Four selection/launch checks passed initially; the image check caught cached light-mode tint. Disabling the generated image cache fixed it, and the single rerun passed in 0.128s on Foundry at 502ee175. All five focused cases are green.
