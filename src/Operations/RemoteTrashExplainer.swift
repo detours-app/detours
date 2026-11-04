@@ -6,7 +6,9 @@ enum RemoteTrashExplainer {
     static let message = """
     Deleted remote items move to a hidden Trash folder on that host, not to the Mac Trash.
 
-    You can undo the delete from Detours while the operation is still in your undo history. To clear space later, empty the host trash manually over SSH at ~/.local/share/Trash.
+    You can undo the delete from Detours while the operation is still in your undo history. On macOS and Linux hosts, Trash is kept at ~/.local/share/Trash for files on the home volume, or in a private Trash folder on the file's volume. Windows hosts keep it in .detours-trash under the user's profile.
+
+    Open Window > Remote Operations to find a deleted item's recorded Trash location. To clear space later, review and empty that Trash on the remote host.
     """
 
     static func shouldShow(defaults: UserDefaults = .standard) -> Bool {

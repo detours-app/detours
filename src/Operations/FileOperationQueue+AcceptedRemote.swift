@@ -4,7 +4,20 @@ import RemoteOperationSupport
 
 struct RemoteBatchFailure: LocalizedError {
     let snapshot: RemoteOperationStore.Snapshot
-    var recoverySuggestion: String? { "Open operation details to check the recorded result and available recovery actions." }
+    var recoverySuggestion: String? { "Open Window > Remote Operations to check the recorded result and available recovery actions." }
+
+    var failureReason: String? {
+        let presentation = RemoteOperationPresentation(snapshot: snapshot, active: false, hostNames: snapshot.hostNames ?? [:])
+        let failures = snapshot.items.filter {
+            $0.result.intent.conflict != .skip && ($0.outcome != .committed || $0.result.receipt?.failure != nil)
+        }.map { item in
+            let locations = item.result.intent.sources.isEmpty
+                ? item.result.intent.destination.map { [$0] } ?? [] : item.result.intent.sources
+            let names = locations.map(RemoteOperationPresentation.path).joined(separator: ", ")
+            return "\(names.isEmpty ? presentation.hostName(item) : names): \(presentation.status(item))"
+        }
+        return failures.isEmpty ? nil : failures.joined(separator: "\n\n")
+    }
 
     var errorDescription: String? {
         RemoteOperationPresentation(snapshot: snapshot, active: false, hostNames: [:]).summary

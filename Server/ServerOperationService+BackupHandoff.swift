@@ -9,7 +9,7 @@ extension ServerOperationService {
         defer { withExtendedLifetime(commit) {} }
         let snapshot = try journal.read(published.id)
         guard snapshot.receipt == published else { throw OperationContractError.conflictingRevision }
-        let reservation = try trashStore.plan(id: published.id, original: destination)
+        var reservation = try trashStore.plan(id: published.id, original: destination)
         var recovery = published.recovery
         var metadata: OperationEffect?
         var moveAttempted = false
@@ -17,6 +17,7 @@ extension ServerOperationService {
         do {
             guard try !journal.cancellationRequested(published.id) else { throw OperationContractError.cancelled }
             let held = try resolve(holding)
+            reservation = try trashStore.plan(id: published.id, original: destination, sourceDirectory: held.directory)
             guard let workspace = snapshot.workspace, held.directory.identity == workspace.root.identity else {
                 throw OperationFilesystemError.identityChanged
             }

@@ -71,6 +71,15 @@ struct RemoteOperationPresentation {
     }
 
     func status(_ item: RemoteOperationStore.Item) -> String {
+        let result = outcomeStatus(item)
+        guard item.result.intent.conflict != .skip,
+              let failure = item.result.receipt?.failure?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !failure.isEmpty else { return result }
+        let reason = failure == "unsupported" ? "This item cannot be changed safely on this host." : failure
+        return "\(result) \(reason)"
+    }
+
+    private func outcomeStatus(_ item: RemoteOperationStore.Item) -> String {
         if item.result.intent.conflict == .skip { return "Skipped. No files changed." }
         if let failure = item.preflightFailure {
             switch failure {

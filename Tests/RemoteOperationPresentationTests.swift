@@ -118,6 +118,28 @@ final class RemoteOperationPresentationTests: XCTestCase {
         XCTAssertEqual(RemoteOperationPresentation.path(location), "\\x2f\\xff")
     }
 
+    func testDetailsIncludeSavedFailureReasonWithoutLosingUnchangedOutcome() throws {
+        var snapshot = try move(copy: .notStarted, trash: .notStarted).snapshot
+        let intent = snapshot.items[1].result.intent
+        snapshot.items[1] = try item(intent, outcome: .failedUnchanged, failure: "The volume's Trash folder is not writable.")
+        let saved = try JSONDecoder().decode(RemoteOperationStore.Snapshot.self, from: JSONEncoder().encode(snapshot))
+        XCTAssertEqual(presentation(saved).status(saved.items[1]),
+                       "Not completed. No files changed. The volume's Trash folder is not writable.")
+    }
+
+    func testUnknownResultKeepsUncertaintyWhenRecordedFailureIsShown() throws {
+        var snapshot = try move(copy: .committed, trash: .notStarted).snapshot
+        let intent = snapshot.items[1].result.intent
+        snapshot.items[1] = try item(intent, outcome: .unknown, failure: "The connection closed while moving the file.")
+        let result = presentation(snapshot)
+        let message = result.status(snapshot.items[1])
+        XCTAssertTrue(message.contains("Couldn't confirm whether this item was moved to Trash"))
+        XCTAssertTrue(message.contains("The connection closed while moving the file."))
+        XCTAssertFalse(message.contains("No files changed"))
+        XCTAssertFalse(result.canUndo)
+        XCTAssertTrue(result.needsCheck)
+    }
+
     private let account = OperationAccount(hostIdentity: "verified-host", accountIdentity: "user")
 
     private func move(copy: OperationOutcome, trash: OperationOutcome) throws -> RemoteOperationPresentation {
@@ -138,7 +160,7 @@ final class RemoteOperationPresentationTests: XCTestCase {
         return presentation(snapshot)
     }
 
-    private func item(_ intent: OperationIntent, outcome: OperationOutcome) throws -> RemoteOperationStore.Item {
+    private func item(_ intent: OperationIntent, outcome: OperationOutcome, failure: String? = nil) throws -> RemoteOperationStore.Item {
         let epoch = UUID()
         var reducer = OperationOutcomeReducer(intent: intent, account: account, epoch: epoch, intentDigest: "digest")
         if outcome != .notStarted {
@@ -147,7 +169,8 @@ final class RemoteOperationPresentationTests: XCTestCase {
                 version: Data([3]), byteCount: 0, sha256: nil, linkTarget: nil)
             let effects = intent.destination.map { [OperationEffect(location: $0, observation: observation)] } ?? []
             try reducer.receive(.init(id: intent.id, account: account, epoch: epoch, intentDigest: "digest", revision: 1,
-                phase: .terminal, outcome: outcome, effects: outcome == .committed ? effects : [], contentVerified: outcome == .committed))
+                phase: .terminal, outcome: outcome, effects: outcome == .committed ? effects : [],
+                contentVerified: outcome == .committed, failure: failure))
         }
         return .init(hostID: UUID(), result: reducer)
     }

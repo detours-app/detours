@@ -1,3 +1,4 @@
+import RemoteOperationSupport
 import XCTest
 @testable import Detours
 
@@ -60,5 +61,41 @@ final class RemoteErrorMessagingTests: XCTestCase {
         let presentation = FileOperationQueue.errorPresentation(for: Bare())
         XCTAssertFalse(presentation.title.contains("Operation Failed"))
         XCTAssertFalse(presentation.body.isEmpty)
+    }
+
+    func testAcceptedFailureNamesFileAndRecordedReasonInAlert() throws {
+        let snapshot = try failedTrash(failure: "The volume's Trash folder is not writable.")
+        let saved = try JSONDecoder().decode(RemoteOperationStore.Snapshot.self, from: JSONEncoder().encode(snapshot))
+        let result = FileOperationQueue.errorPresentation(for: FileOperationError.unknown(RemoteBatchFailure(snapshot: saved)))
+        XCTAssertEqual(result.title, "0 items completed; 1 couldn't be completed.")
+        XCTAssertTrue(result.body.contains("/clients/Report.pdf: Not completed. No files changed."))
+        XCTAssertTrue(result.body.contains("The volume's Trash folder is not writable."))
+        XCTAssertTrue(result.body.contains("Window > Remote Operations"))
+    }
+
+    func testAcceptedPreflightFailureExplainsNamedItemWithoutReceipt() throws {
+        var snapshot = try failedTrash(failure: nil, outcome: .notStarted)
+        snapshot.items[0].preflightFailure = .denied
+        let result = FileOperationQueue.errorPresentation(for: RemoteBatchFailure(snapshot: snapshot))
+        XCTAssertTrue(result.body.contains("/clients/Report.pdf: Not started. Access was denied."))
+    }
+
+    private func failedTrash(failure: String?, outcome: OperationOutcome = .failedUnchanged) throws -> RemoteOperationStore.Snapshot {
+        let account = OperationAccount(hostIdentity: "verified-host", accountIdentity: "user")
+        let operation = UUID()
+        let source = OperationLocation(account: account, path: .unix(Data("/clients/Report.pdf".utf8)))
+        let intent = OperationIntent(id: .init(operation: operation, item: UUID()), action: .trash,
+                                     sources: [source], destination: nil, sourceObservations: [], conflict: .createNew)
+        let epoch = UUID()
+        var reducer = OperationOutcomeReducer(intent: intent, account: account, epoch: epoch, intentDigest: "digest")
+        if outcome != .notStarted {
+            try reducer.markSubmitted()
+            try reducer.receive(.init(id: intent.id, account: account, epoch: epoch, intentDigest: "digest", revision: 1,
+                                      phase: .terminal, outcome: outcome, failure: failure))
+        }
+        var snapshot = RemoteOperationStore.Snapshot(operation: operation)
+        try snapshot.record.accept(intent)
+        snapshot.items = [.init(hostID: UUID(), result: reducer)]
+        return snapshot
     }
 }
