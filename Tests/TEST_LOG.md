@@ -2,6 +2,7 @@
 
 | Check | Commit | Result |
 | --- | --- | --- |
+| Open With dark-art outline regression, 2026-11-04 | `20a404fc` | FAIL: the real application icon retained visible contours, but lowering the tracing threshold left 0.0745 alpha outside the source artwork in both appearances. Restore the stricter threshold while retaining the contrasting input background. The two outside-alpha assertions failed; remaining assertions passed. |
 | Open With light line icons, 2026-11-04 | `3eb18790` | FAIL: the guarded menu and picker check passed in 40.751s with no failures, skips, runtime warnings or prompts; cleanup passed. Visual inspection found TextEdit's dark artwork produced an empty outline. Composite against a contrasting background before tracing and assert a real application icon retains visible pixels. Evidence: openwith-lines-local2-261104. |
 | Open With outline regression, 2026-11-04 | `f6bbf4c5` | PASS: the focused outline image regression passed on Foundry in 0.156s. Flat light and dark interiors are transparent, internal artwork contours remain visible, and accent hue, explicit visibility and lighter selected-state redraw passed. |
 | Version 1.17.3 delivery, 2026-11-04 | `59d6aa11` | PASS: the normal Spectre build reused verified helpers, compiled in 59.05s, signed, installed and relaunched Detours after Foundry verification. Strict signature verification passed; installed version is 1.17.3 and built/installed executable UUIDs match D51D6CB3-E10D-3C73-B662-8F7F4DCB5B5E. |
