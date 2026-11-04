@@ -2,6 +2,7 @@
 
 | Check | Commit | Result |
 | --- | --- | --- |
+| Open With final dark menu, 2026-11-04 | `edec905f` | PASS: guarded remote-folder check passed in a 38.338s result interval with no failures, skips, runtime warnings or permission prompts. Cleanup passed. Inspected native captures: ordinary icons show the teal accent, and selected icons use a readable lighter shade. Evidence: openwith-accent-remote2-261104. |
 | Open With selected contrast regression, 2026-11-04 | `217d5bf9` | PASS: the focused icon regression passed on Foundry in 0.152s. Ordinary icons retain brightness and artwork detail; selected icons redraw with a lighter accent shade. Transparency, visibility and appearance changes passed. |
 | Open With dark contrast rerun, 2026-11-04 | `7b30dda4` | FAIL: guarded remote-folder check passed in a 38.373s result interval with no failures, skips, runtime warnings or permission prompts; cleanup passed. Visual inspection found the revised icon blends into a selected row. Use a lighter accent shade for selection and retain more source contrast in ordinary rows. Evidence: openwith-accent-remote2-261104. |
 | Open With contrast regression, 2026-11-04 | `773fad12` | PASS: the focused icon regression passed on Foundry in 0.138s after lifting dark source tones. Minimum brightness, accent shading, interior detail, transparent edges, explicit menu visibility and appearance changes passed. |
