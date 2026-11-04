@@ -28,7 +28,7 @@ final class ServerOperationCrossVolumeTrashTests: XCTestCase {
                 let effect = try XCTUnwrap(trashed.effects.first)
                 XCTAssertEqual(effect.observation.identity, intent.sourceObservations.first?.identity)
                 let stored = try fixture.url(effect.location)
-                XCTAssertEqual(stored.deletingLastPathComponent(), fixture.privateTrash.appendingPathComponent("files"))
+                try fixture.assertSameDirectory(stored.deletingLastPathComponent(), fixture.privateTrash.appendingPathComponent("files"))
                 XCTAssertEqual(try OperationDirectory(path: Data(stored.deletingLastPathComponent().path.utf8)).identity.volume,
                                try OperationDirectory(path: Data(fixture.mount.path.utf8)).identity.volume)
                 XCTAssertEqual(try fixture.observe(source), .missing)
@@ -77,7 +77,7 @@ final class ServerOperationCrossVolumeTrashTests: XCTestCase {
             XCTAssertNil(trashed.failure)
             let accountTrash = shared.appendingPathComponent(String(getuid()))
             let stored = try fixture.url(XCTUnwrap(trashed.effects.first?.location))
-            XCTAssertEqual(stored.deletingLastPathComponent(), accountTrash.appendingPathComponent("files"))
+            try fixture.assertSameDirectory(stored.deletingLastPathComponent(), accountTrash.appendingPathComponent("files"))
             for directory in [accountTrash, accountTrash.appendingPathComponent("files"), accountTrash.appendingPathComponent("info")] {
                 XCTAssertEqual((try FileManager.default.attributesOfItem(atPath: directory.path)[.posixPermissions] as? NSNumber)?.intValue,
                                0o700, "Each account-owned Trash directory must be private")
@@ -152,7 +152,7 @@ final class ServerOperationCrossVolumeTrashTests: XCTestCase {
                 XCTAssertEqual(result.outcome, .committed, "\(variant): \(result.failure ?? "Trash did not commit")")
                 XCTAssertNil(result.failure)
                 let stored = try fixture.url(XCTUnwrap(result.effects.first?.location))
-                XCTAssertEqual(stored.deletingLastPathComponent(), fixture.privateTrash.appendingPathComponent("files"))
+                try fixture.assertSameDirectory(stored.deletingLastPathComponent(), fixture.privateTrash.appendingPathComponent("files"))
                 XCTAssertEqual(try Data(contentsOf: stored), contents)
                 XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: preserved.path), ["untouched"])
                 XCTAssertEqual(try Data(contentsOf: sentinel), sentinelContents)
@@ -187,7 +187,7 @@ final class ServerOperationCrossVolumeTrashTests: XCTestCase {
             XCTAssertEqual(try Data(contentsOf: source), incoming)
             let retained = try XCTUnwrap(result.recovery.first { $0.purpose == .displacedOriginal })
             let stored = try fixture.url(XCTUnwrap(retained.knownLocation))
-            XCTAssertEqual(stored.deletingLastPathComponent(), fixture.privateTrash.appendingPathComponent("files"))
+            try fixture.assertSameDirectory(stored.deletingLastPathComponent(), fixture.privateTrash.appendingPathComponent("files"))
             XCTAssertEqual(try Data(contentsOf: stored), original)
             let information = try fixture.url(XCTUnwrap(result.plannedPaths?.last))
             let occupied = try await fixture.restore(result, service: service, retained: retained)
@@ -265,6 +265,11 @@ final class ServerOperationCrossVolumeTrashTests: XCTestCase {
 
         func observe(_ url: URL) throws -> OperationLookup<OperationObservation> {
             try OperationDirectory(path: Data(url.deletingLastPathComponent().path.utf8)).lookup(Data(url.lastPathComponent.utf8))
+        }
+
+        func assertSameDirectory(_ actual: URL, _ expected: URL, file: StaticString = #filePath, line: UInt = #line) throws {
+            XCTAssertEqual(try OperationDirectory(path: Data(actual.path.utf8)).identity,
+                           try OperationDirectory(path: Data(expected.path.utf8)).identity, file: file, line: line)
         }
 
         func request(_ intent: OperationIntent, epoch: UUID) throws -> OperationRequestIdentity {

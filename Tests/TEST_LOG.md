@@ -2,6 +2,9 @@
 
 | Check | Commit | Result |
 | --- | --- | --- |
+| Remote volume Trash mounted-volume regression, 2026-11-04 | `3c98a616` | FAIL: five Foundry cases ran in 8.417s; seven URL equality assertions compared /private/var with the equivalent /var path. Deletion, restore, identity, content and safety assertions passed. Replace URL spelling comparisons with directory identity comparisons and rerun the affected class. |
+| Remote volume Trash Foundry build, 2026-11-04 | `3c98a616` | PASS: build.sh rebuilt both helpers, compiled the app in 67.14s and produced a signed app bundle. No compiler warnings or errors were reported. |
+| Remote volume Trash Linux helper checks, 2026-11-04 | `3c98a616` | PASS: Foundry build orchestrated devtest checks; 21 process/archive tests passed in 27.976s and 127 server/archive tests passed in 19.637s, including 10 Trash and nine replacement tests, with zero failures. |
 | Remote Git badge delivery, 2026-11-03 | `c86757bd` | PASS: Spectre release compilation passed in 71.40s. The temporary repeating launcher was removed and the normal build completed once with cached compilation in 0.83s, signed, installed and relaunched Detours. Strict deep signature verification passed; installed and built executable UUIDs match 68C526D0-8693-3344-A951-8C1C9E9392E0. Inspected Foundry capture: tracked.txt has no dot, other untracked marks remain, and selection and expansion are intact. Foundry temporary scripts and logs were removed; its checkout is clean. |
 | Delivery helper server checks, 2026-11-03 | `c86757bd` | PASS: the normal delivery build's selected 127 server/archive checks passed on devtest in 19.574s with zero failures. |
 | Delivery helper process checks, 2026-11-03 | `c86757bd` | PASS: the normal Spectre delivery build rebuilt its helper through devtest; the selected 21 process/archive checks passed there in 27.714s with zero failures. |
