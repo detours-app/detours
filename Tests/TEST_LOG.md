@@ -2,6 +2,7 @@
 
 | Check | Commit | Result |
 | --- | --- | --- |
+| Open With accent icons, 2026-11-04 | `0a1f43f5` | FAIL: four existing OpenWithTests passed; the new image regression failed because NSImage reused its light-appearance drawing after a theme change. Shading, transparency and explicit menu visibility passed. Disable the generated icon cache and rerun the single failed method on Foundry. |
 | Remote volume Trash delivery, 2026-11-04 | `ecc82504` | PASS: normal Spectre build reused the verified helper binaries, compiled in 79.90s, signed, installed and relaunched Detours. Strict signature verification passed and installed/build executable UUIDs match F9C9A4D4-7ED7-3542-8B4B-E7F31459E33C. Inspected the Foundry capture showing the recorded wraith result and available Undo; Foundry temporary files were removed. Read-only inspection confirmed the affected wraith mount root is writable by its account. |
 | Remote volume Trash installed-app check, 2026-11-04 | `ecc82504` | PASS: guarded QualificationConnectionUITests/testRemoteFolderResultShowsRecordedDestinationAndUndo on Foundry against wraith passed one test in an 18.139s result interval, with zero failures, skips, runtime warnings or prompts; cleanup passed. Signed build passed in 63.33s. Evidence: remote-volume-trash-261104. |
 | Remote volume Trash help, 2026-11-04 | `ecc82504` | PASS: all three Foundry RemoteTrashExplainerTests passed in 0.058s, including per-volume storage and the recorded-location help route. |
