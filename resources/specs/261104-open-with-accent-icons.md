@@ -22,8 +22,8 @@ Recognise the offered applications while keeping the menu's colours consistent w
 
 ### Acceptance Criteria
 
-- [ ] **A1** Local and remote Open With choices show application outlines in the current highlight colour, without filled tiles.
-- [ ] **A2** The line icons remain readable when an application row is highlighted, and choosing an application still opens the complete selection.
+- [x] **A1** Local and remote Open With choices show application outlines in the current highlight colour, without filled tiles.
+- [x] **A2** The line icons remain readable when an application row is highlighted, and choosing an application still opens the complete selection.
 
 ### Out of scope
 
@@ -63,6 +63,7 @@ Contour extraction can retain unwanted texture or lose fine artwork at menu size
 - **T4 correction** The light menu journey passed, but its capture exposed an empty TextEdit icon. Trace the source over an infinite white background so dark opaque artwork retains its boundary, then crop the contours back to the original extent. A finite white canvas produced a false contour at its boundary, unchanged by the threshold. [Apple's extent documentation](https://developer.apple.com/documentation/coreimage/ciimage/clampedtoextent%28%29) explains the transparent black samples outside finite inputs. The regression now rejects an empty real application icon and verifies transparent exterior pixels.
 - **T4 stroke width** Enlarged captures confirmed the restored TextEdit outline, but showed merged strokes in other artwork. Increase tracing resolution to 64 pixels while keeping the 16-point output. T3 now writes a small diagnostic sheet of available TextEdit, Brave and Redmargin icons for inspection before the full installed-app run.
 - **T3 final** The 64-pixel outline regression passed at 73652511 in 0.271s. Inspected the diagnostic sheet at native and enlarged sizes: tile interiors are transparent, app artwork is outlined and selected icons use the lighter accent.
+- **T4 verification** The final dark remote menu passed at 98d6c943 and the light local menu at 974344bf, with no failures, skips, runtime warnings or prompts. Cleanup passed. Inspected ordinary and selected captures in both appearances: thin accent contours and transparent interiors remain readable. Opening the complete selection, the picker and remote folder routing passed. Final Spectre installation remains.
 
 - **C1** Added explicit image visibility for macOS 27 and a shared accent renderer preserving icon shading. The existing local and remote menu journeys now capture light, dark and highlighted choices. Source readback and SwiftLint passed; Foundry verification follows.
 - **T1** Four selection/launch checks passed initially; the image check caught cached light-mode tint. Disabling the generated image cache fixed it, and the single rerun passed in 0.128s on Foundry at 502ee175. All five focused cases are green.
