@@ -128,7 +128,7 @@ final class RemoteOperationPresentationTests: XCTestCase {
     }
 
     func testUnknownResultKeepsUncertaintyWhenRecordedFailureIsShown() throws {
-        var snapshot = try move(copy: .committed, trash: .notStarted).snapshot
+        var snapshot = try move(copy: .notStarted, trash: .notStarted).snapshot
         let intent = snapshot.items[1].result.intent
         snapshot.items[1] = try item(intent, outcome: .unknown, failure: "The connection closed while moving the file.")
         let result = presentation(snapshot)
