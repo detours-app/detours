@@ -15,12 +15,13 @@ enum OpenWithApplicationIcon {
                 logger.error("Could not read an Open With application icon")
                 return false
             }
+            let sourceImage = CIImage(cgImage: input)
             let outlines = CIFilter.lineOverlay()
-            outlines.inputImage = CIImage(cgImage: input)
+            outlines.inputImage = sourceImage.composited(over: CIImage(color: .white).cropped(to: sourceImage.extent))
             outlines.nrNoiseLevel = 0.07
             outlines.nrSharpness = 0.71
             outlines.edgeIntensity = 1
-            outlines.threshold = 0.1
+            outlines.threshold = 0.03
             outlines.contrast = 50
             let highlighted = isHighlighted()
             let accent = CIColor(cgColor: Theme.currentSnapshot().accent.cgColor)

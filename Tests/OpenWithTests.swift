@@ -54,6 +54,10 @@ final class OpenWithTests: XCTestCase {
         if #available(macOS 27.0, *) {
             XCTAssertEqual(choice.preferredImageVisibility, .visible)
         }
+        let applicationBitmap = try drawIcon(image)
+        XCTAssertTrue((0..<16).contains { x in
+            (0..<16).contains { y in (applicationBitmap.colorAt(x: x, y: y)?.alphaComponent ?? 0) > 0.2 }
+        }, "A real application icon must retain visible outlines")
 
         let source = NSImage(size: NSSize(width: 16, height: 16), flipped: false) { _ in
             NSColor(calibratedRed: 0.3, green: 0.1, blue: 0.1, alpha: 1).setFill()
@@ -69,14 +73,7 @@ final class OpenWithTests: XCTestCase {
         var colors: [NSColor] = []
         for choice in [ThemeChoice.light, .dark] {
             Theme.currentInputs = Theme.Inputs(choice: choice)
-            let bitmap = try XCTUnwrap(NSBitmapImageRep(
-                bitmapDataPlanes: nil, pixelsWide: 16, pixelsHigh: 16, bitsPerSample: 8,
-                samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
-            ))
-            NSGraphicsContext.saveGraphicsState()
-            NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
-            tinted.draw(in: NSRect(x: 0, y: 0, width: 16, height: 16))
-            NSGraphicsContext.restoreGraphicsState()
+            let bitmap = try drawIcon(tinted)
             let edgeX = try XCTUnwrap((6..<10).max {
                 (bitmap.colorAt(x: $0, y: 8)?.alphaComponent ?? 0) < (bitmap.colorAt(x: $1, y: 8)?.alphaComponent ?? 0)
             })
@@ -88,16 +85,25 @@ final class OpenWithTests: XCTestCase {
             XCTAssertEqual(try XCTUnwrap(bitmap.colorAt(x: 0, y: 0)).alphaComponent, 0, accuracy: 0.01)
             colors.append(edge)
             highlighted = true
-            NSGraphicsContext.saveGraphicsState()
-            NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
-            tinted.draw(in: NSRect(x: 0, y: 0, width: 16, height: 16))
-            NSGraphicsContext.restoreGraphicsState()
-            let selected = try XCTUnwrap(bitmap.colorAt(x: edgeX, y: 8)?.usingColorSpace(.sRGB))
+            let selectedBitmap = try drawIcon(tinted)
+            let selected = try XCTUnwrap(selectedBitmap.colorAt(x: edgeX, y: 8)?.usingColorSpace(.sRGB))
             XCTAssertGreaterThan(selected.redComponent, edge.redComponent + 0.2, "Selection needs a lighter accent shade")
             XCTAssertGreaterThan(selected.greenComponent, selected.redComponent, "Selected artwork must retain the accent hue")
             highlighted = false
         }
         XCTAssertNotEqual(colors[0], colors[1], "The icon must redraw using the current appearance")
+    }
+
+    private func drawIcon(_ image: NSImage) throws -> NSBitmapImageRep {
+        let bitmap = try XCTUnwrap(NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: 16, pixelsHigh: 16, bitsPerSample: 8,
+            samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+        ))
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
+        image.draw(in: NSRect(x: 0, y: 0, width: 16, height: 16))
+        NSGraphicsContext.restoreGraphicsState()
+        return bitmap
     }
 
     func testMenuActionUsesCompleteCapturedSelection() throws {
