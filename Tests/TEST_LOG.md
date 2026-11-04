@@ -2,6 +2,7 @@
 
 | Check | Commit | Result |
 | --- | --- | --- |
+| Open With contrast regression, 2026-11-04 | `773fad12` | PASS: the focused icon regression passed on Foundry in 0.138s after lifting dark source tones. Minimum brightness, accent shading, interior detail, transparent edges, explicit menu visibility and appearance changes passed. |
 | Open With dark remote menu, 2026-11-04 | `86064ab7` | FAIL: the automated remote-folder test passed in a 38.179s result interval, with zero failures, skips, runtime warnings or permission prompts; cleanup passed. Visual inspection found dark application artwork too dim against the ordinary dark menu. Lift the darkest icon shades and repeat the focused checks. Evidence: openwith-accent-remote-261104. |
 | Open With light menu, 2026-11-04 | `b61165ab` | PASS: guarded OpenWithUITests/testMultipleDocumentsUseMenuAndOtherPicker passed one test in a 41.081s result interval, with zero failures, skips or runtime warnings. Both documents reached the menu choice and Other picker; cancellation opened nothing. Inspected native ordinary and highlighted menu captures: accent icons are visible and the selected application remains readable. Evidence: openwith-accent-local-261104. |
 | Open With accent icon rerun, 2026-11-04 | `502ee175` | PASS: the single image regression passed on Foundry in 0.128s after disabling the generated image cache. Explicit visibility, accent shading, retained light/dark detail, transparent edges and appearance changes passed; together with the earlier four passing cases, all five OpenWithTests are green. |
