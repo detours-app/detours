@@ -6,7 +6,7 @@ enum OpenWithApplicationIcon {
     private static let logger = Logger(subsystem: "com.detours", category: "open-with")
 
     static func image(from source: NSImage, isHighlighted: @escaping () -> Bool) -> NSImage {
-        let raster = NSImage(size: NSSize(width: 32, height: 32), flipped: false) { rect in
+        let raster = NSImage(size: NSSize(width: 64, height: 64), flipped: false) { rect in
             source.draw(in: rect)
             return true
         }
