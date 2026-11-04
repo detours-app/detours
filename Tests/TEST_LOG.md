@@ -2,6 +2,7 @@
 
 | Check | Commit | Result |
 | --- | --- | --- |
+| Open With final outline regression, 2026-11-04 | `a914eb74` | PASS: the focused image regression passed on Foundry in 0.165s. Real TextEdit artwork retains visible contours, flat interiors and outside pixels are transparent, and accent hue, visibility and selected-state redraw passed. |
 | Open With outline threshold rerun, 2026-11-04 | `32c29a45` | FAIL: restoring the original threshold left the same 0.0745 alpha at the image corner in both appearances. The threshold diagnosis was wrong; investigate the finite white canvas boundary and clamp it before tracing. All interior, real-icon and colour assertions passed. |
 | Open With dark-art outline regression, 2026-11-04 | `20a404fc` | FAIL: the real application icon retained visible contours, but lowering the tracing threshold left 0.0745 alpha outside the source artwork in both appearances. Restore the stricter threshold while retaining the contrasting input background. The two outside-alpha assertions failed; remaining assertions passed. |
 | Open With light line icons, 2026-11-04 | `3eb18790` | FAIL: the guarded menu and picker check passed in 40.751s with no failures, skips, runtime warnings or prompts; cleanup passed. Visual inspection found TextEdit's dark artwork produced an empty outline. Composite against a contrasting background before tracing and assert a real application icon retains visible pixels. Evidence: openwith-lines-local2-261104. |
