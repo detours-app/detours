@@ -211,10 +211,10 @@ extension FileListResponderTests {
         XCTAssertNil(viewController.detoursPreviewSourceURL)
     }
 
-    func testPDFKeepsTheSystemViewerForItsPageThumbnails() {
+    func testPDFUsesDetoursViewerWithPageThumbnails() {
         let document = URL(fileURLWithPath: "/tmp/report.pdf")
 
-        XCTAssertFalse(FileListViewController.usesDetoursPreview(previewURL: document, sourceURL: document))
+        XCTAssertTrue(FileListViewController.usesDetoursPreview(previewURL: document, sourceURL: document))
     }
 
     func testUnsupportedRemoteFileKeepsTheSystemViewerFallback() {

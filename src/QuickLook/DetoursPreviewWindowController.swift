@@ -2,6 +2,8 @@ import AppKit
 import QuartzCore
 import WebKit
 
+// lint-ignore: max-lines -- Preview surfaces share one window, loading state and keyboard lifecycle.
+
 @MainActor
 protocol DetoursPreviewWindowDelegate: AnyObject {
     func previewWindowDidRequestClose()
@@ -28,6 +30,7 @@ final class DetoursPreviewWindowController: NSWindowController {
     /// the live WebKit layer crosses real display refreshes, so its remote surface cannot flash.
     private var visibleWebView: WKWebView
     private var loadingWebView: WKWebView
+    private let pdfPreview = DetoursPDFPreviewView()
     private var hasShownAnything = false
     private var currentTheme: Theme
     /// The load that is actually a file being previewed. The views are also given blank pages, to
@@ -108,6 +111,15 @@ final class DetoursPreviewWindowController: NSWindowController {
         }
         visibleWebView.alphaValue = 0
         loadingWebView.alphaValue = 0
+
+        pdfPreview.isHidden = true
+        container.addSubview(pdfPreview)
+        NSLayoutConstraint.activate([
+            pdfPreview.topAnchor.constraint(equalTo: container.topAnchor),
+            pdfPreview.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            pdfPreview.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            pdfPreview.bottomAnchor.constraint(equalTo: container.bottomAnchor)
+        ])
 
         snapshotCover.translatesAutoresizingMaskIntoConstraints = false
         snapshotCover.imageScaling = .scaleAxesIndependently
@@ -261,6 +273,8 @@ final class DetoursPreviewWindowController: NSWindowController {
         previewGeneration &+= 1
         endLoading()
         stopWatchingKeys()
+        pdfPreview.clear()
+        pdfPreview.isHidden = true
         guard window?.isVisible == true else { return }
         if !notifyingDelegate {
             window?.delegate = nil
@@ -293,6 +307,24 @@ final class DetoursPreviewWindowController: NSWindowController {
         readinessTask?.cancel()
         readinessTask = nil
         previewGeneration &+= 1
+        previewNavigation = nil
+        if previewURL.pathExtension.lowercased() == "pdf" {
+            do {
+                try pdfPreview.load(previewURL)
+                dismissSnapshotCover()
+                visibleWebView.alphaValue = 0
+                loadingWebView.alphaValue = 0
+                pdfPreview.isHidden = false
+                hasShownAnything = true
+                window?.contentView?.layoutSubtreeIfNeeded()
+                appearIfWaiting()
+                endLoading()
+            } catch {
+                endLoading()
+                FileOperationQueue.shared.presentError(error)
+            }
+            return
+        }
         // Only this preview's own folder may be served to the page.
         chunkHandler.directory = previewURL.deletingLastPathComponent()
         // Read access covers the preview's own folder so its stylesheets and scripts resolve.
@@ -321,6 +353,8 @@ final class DetoursPreviewWindowController: NSWindowController {
         }
         visibleWebView = loadingWebView
         loadingWebView = retired
+        pdfPreview.isHidden = true
+        pdfPreview.clear()
         hasShownAnything = true
         window?.contentView?.layoutSubtreeIfNeeded()
         window?.contentView?.displayIfNeeded()
@@ -381,7 +415,9 @@ final class DetoursPreviewWindowController: NSWindowController {
     }
 
     /// What is on screen, for tests: nothing until a file has crossed a drawn-frame boundary.
-    var showsLoadedContent: Bool { hasShownAnything && visibleWebView.alphaValue == 1 }
+    var showsLoadedContent: Bool {
+        hasShownAnything && (visibleWebView.alphaValue == 1 || !pdfPreview.isHidden)
+    }
 
     var previewWebViewsForTesting: [WKWebView] { [visibleWebView, loadingWebView] }
     var visiblePreviewWebViewForTesting: WKWebView { visibleWebView }
@@ -450,6 +486,7 @@ final class DetoursPreviewWindowController: NSWindowController {
         // can be dark while the system is light, so the container is told which it is.
         window?.contentView?.appearance = NSAppearance(named: theme.isDark ? .darkAqua : .aqua)
         spinnerPlate.apply(theme: theme)
+        pdfPreview.applyTheme(theme)
         snapshotCover.backgroundColor = theme.content
         for web in [visibleWebView, loadingWebView] {
             web.underPageBackgroundColor = theme.content
