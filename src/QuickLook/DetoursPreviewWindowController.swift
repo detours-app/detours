@@ -319,6 +319,7 @@ final class DetoursPreviewWindowController: NSWindowController {
                 window?.contentView?.layoutSubtreeIfNeeded()
                 appearIfWaiting()
                 window?.makeFirstResponder(pdfPreview.pdfView)
+                pdfPreview.showFirstPage()
                 endLoading()
             } catch {
                 endLoading()

@@ -59,7 +59,12 @@ final class DetoursPDFPreviewView: NSView {
         layoutSubtreeIfNeeded()
         pdfView.autoScales = true
         pdfView.layoutDocumentView()
-        pdfView.goToFirstPage(nil)
+    }
+
+    func showFirstPage() {
+        guard let page = pdfView.document?.page(at: 0) else { return }
+        let bounds = page.bounds(for: pdfView.displayBox)
+        pdfView.go(to: PDFDestination(page: page, at: NSPoint(x: bounds.minX, y: bounds.maxY)))
     }
 
     /// PDFView rasterizes annotation overlays at a lower resolution than its page tiles. Drawing
