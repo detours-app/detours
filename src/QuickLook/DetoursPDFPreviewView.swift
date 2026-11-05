@@ -47,12 +47,58 @@ final class DetoursPDFPreviewView: NSView {
         guard let document = PDFDocument(url: url) else {
             throw CocoaError(.fileReadCorruptFile, userInfo: [NSURLErrorKey: url])
         }
+        for index in 0..<document.pageCount {
+            guard let page = document.page(at: index), !page.annotations.isEmpty else { continue }
+            let rendered = try renderedPage(page)
+            document.removePage(at: index)
+            document.insert(rendered, at: index)
+        }
         pdfView.document = document
         thumbnails.isHidden = document.pageCount < 2
         thumbnailWidth?.constant = thumbnails.isHidden ? 0 : 110
         layoutSubtreeIfNeeded()
         pdfView.autoScales = true
         pdfView.layoutDocumentView()
+        pdfView.goToFirstPage(nil)
+    }
+
+    /// PDFView rasterizes annotation overlays at a lower resolution than its page tiles. Drawing
+    /// them into a PDF context keeps their text and paths in the page's scalable display content.
+    private func renderedPage(_ source: PDFPage) throws -> PDFPage {
+        guard let drawingPage = source.copy() as? PDFPage else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        drawingPage.rotation = 0
+        var mediaBox = source.bounds(for: .mediaBox)
+        let data = NSMutableData()
+        guard let consumer = CGDataConsumer(data: data as CFMutableData),
+              let context = CGContext(consumer: consumer, mediaBox: &mediaBox, nil) else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        context.beginPDFPage(nil)
+        context.translateBy(x: mediaBox.minX, y: mediaBox.minY)
+        context.interpolationQuality = .high
+        context.setShouldAntialias(true)
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
+        drawingPage.draw(with: .mediaBox, to: context)
+        NSGraphicsContext.restoreGraphicsState()
+        context.endPDFPage()
+        context.closePDF()
+        guard let document = PDFDocument(data: data as Data), let page = document.page(at: 0) else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        page.rotation = source.rotation
+        for box in [PDFDisplayBox.cropBox, .bleedBox, .trimBox, .artBox] {
+            page.setBounds(source.bounds(for: box), for: box)
+        }
+        for annotation in source.annotations where annotation.type == "Link" {
+            guard let link = annotation.copy() as? PDFAnnotation else {
+                throw CocoaError(.fileReadCorruptFile)
+            }
+            page.addAnnotation(link)
+        }
+        return page
     }
 
     func clear() {
