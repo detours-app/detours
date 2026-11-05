@@ -16,6 +16,8 @@ final class DetoursPDFPreviewTests: XCTestCase {
 
         let focused = try XCTUnwrap(preview.window?.firstResponder as? PDFView)
         XCTAssertEqual(focused.document?.documentURL, source)
+        let first = try XCTUnwrap(focused.document?.page(at: 0))
+        XCTAssertGreaterThanOrEqual(focused.convert(focused.bounds, to: first).maxY, first.bounds(for: .cropBox).maxY)
     }
 
     func testLoadingRetainsAnnotationsWithoutChangingSource() throws {

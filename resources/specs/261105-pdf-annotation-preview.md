@@ -22,8 +22,8 @@ Read annotated documents without blocky notes and signatures.
 
 ### Acceptance Criteria
 
-- [ ] **A1** The reported document's blue note and signature appear smoothly at an enlarged reading size.
-- [ ] **A2** Page thumbnails select the corresponding page, and zoom keeps annotations sharp.
+- [x] **A1** The reported document's blue note and signature appear smoothly at an enlarged reading size.
+- [x] **A2** Page thumbnails select the corresponding page, and zoom keeps annotations sharp.
 - [ ] **A3** Switching between PDFs and text previews keeps the preview's position and size.
 - [x] **A4** Previewing leaves the original PDF unchanged.
 
@@ -59,7 +59,7 @@ The exact reported two-page PDF contains a Stamp signature and a FreeText note. 
 
 ## Testing
 
-- [ ] **T1** (C1) Run DetoursPDFPreviewTests on Foundry for scalable annotation content, rotation and crop placement, links, page selection, keyboard focus, document replacement and unchanged source bytes.
+- [ ] **T1** (C1) Run DetoursPDFPreviewTests on Foundry for scalable annotation content, rotation and crop placement, links, page selection, initial position, keyboard focus, document replacement and unchanged source bytes.
 - [x] **T2** (C2) Run FileListResponderTests/testPDFUsesDetoursViewerWithPageThumbnails on Foundry.
 - [ ] **T3** (C1, C2) Run RealRemoteFileOperationsUITests/testRemoteQuickLookArrowsCrossPDFAndMarkdownPreviews through the guarded Foundry connection workflow and inspect PDF and Markdown captures.
 - [ ] **T4** (C1, C2) Run RarInteractiveUITests/testInteractiveSession through the guarded Foundry archive workflow to inspect the affected local PDF at enlarged scale, select its second thumbnail and close with Space.
@@ -73,3 +73,5 @@ The exact reported two-page PDF contains a Stamp signature and a FreeText note. 
 - **T4** The first interactive run opened the affected PDF and used native Zoom In, then failed on an unsupported test key name. Native page-key attempts exposed the need to focus the PDF view explicitly; a regression was added before repeating the inspection.
 - **T1** Foundry at 9f698d12 passed all six native PDF checks in 0.283s, including focus on presentation.
 - **T4** The second installed inspection reproduced pixelated annotations in PDFView at enlarged scale. The implementation now draws annotated pages into an in-memory PDF display copy using the sharp direct page path; visual verification follows.
+- **T1** Foundry at 691a127a passed all seven PDF checks in 0.306s, including searchable annotation text, original annotation retention, unchanged source bytes, links and rotated crop placement.
+- **A1**, **T4** The exact document now has smooth note text and signature strokes in the installed reader, and the second thumbnail selects page 2. Initial positioning still clipped the logo; the controller now selects an explicit top-of-page destination after presentation, with a focus/visible-bounds regression.
