@@ -213,7 +213,7 @@ Remote selections offer installed Redmargin, Visual Studio Code, Cursor and Zed 
 
 ## Previews (Space)
 
-Select a file and press **Space** to inspect it without opening another app. Supported files appear in a Detours window using the active theme. Press **Up** or **Down** to preview the previous or next file in the listing, and **Space** or **Escape** to close the preview. Switching between Markdown, images and the system PDF viewer keeps the preview in the same position and size.
+Select a file and press **Space** to inspect it without opening another app. Supported files appear in a Detours window using the active theme. Press **Up** or **Down** to preview the previous or next file in the listing, and **Space** or **Escape** to close the preview. Switching between Markdown, images and PDFs keeps the preview in the same position and size.
 
 ### Text, Markdown and HTML
 
@@ -235,7 +235,7 @@ Excel **.xlsx** previews show the first non-hidden worksheet, or the first sheet
 
 - **Option-W** or View → Wrap Lines in Preview changes wrapping. In tables, it switches between full values and one-line rows.
 - **Option-P** or View → Open in System Preview hands the current file to macOS Quick Look. Moving to another file returns to its usual viewer.
-- Images use the Detours window. PDF and RTF use the system viewer. PDF previews include page thumbnails and page-by-page navigation.
+- Images and PDFs use the Detours window. PDF previews include page thumbnails, page-by-page navigation and zoom. RTF uses the system viewer.
 - Remote previews download before display, with a **100 MB** limit per file. The first download shows a loading window; moving between files keeps the current preview visible until the next one is ready.
 - A symbolic link previews its target under the target's name. A folder, or a link to a folder, closes the preview.
 
