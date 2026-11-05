@@ -2,6 +2,8 @@
 
 | Check | Commit | Result |
 | --- | --- | --- |
+| Native PDF routing, 2026-11-05 | `d91a50c8` | PASS: FileListResponderTests/testPDFUsesDetoursViewerWithPageThumbnails passed on Foundry in 0.002s. A PDF handed back unchanged by the generator now uses the Detours preview window. |
+| Native PDF preview lifecycle, 2026-11-05 | `d91a50c8` | PASS: signed Foundry build completed in 58.19s, installed and relaunched. DetoursPDFPreviewTests passed all five checks in 0.114s: annotations and source bytes retained, page selection, replacement, release and corrupt-file refusal. CoreGraphics logged its expected diagnostic for the intentionally invalid PDF. |
 | Native PDF preview build, 2026-11-05 | `ef690bbd` | FAIL: Foundry compilation rejected PDFThumbnailView.layoutMode, which is an iOS-only API. Removed the setting; macOS supplies the required vertical thumbnail layout. No tests ran. |
 | Open With line-icon delivery, 2026-11-04 | `80d4e3d8` | PASS: after Foundry image and native-menu verification, the normal Spectre build compiled in 51.61s, signed, installed and relaunched Detours. Strict signature verification passed; built and installed executable UUIDs match 0DA4887D-3B4C-3A91-B927-941322F0439E. |
 | Open With light fine outlines, 2026-11-04 | `974344bf` | PASS: guarded multi-document menu and Other picker check passed in a 40.643s result interval with no failures, skips, runtime warnings or prompts. Cleanup passed. Inspected native ordinary and highlighted captures: application icons have thin accent contours and empty interiors, including TextEdit. Evidence: openwith-lines-local2-261104. |

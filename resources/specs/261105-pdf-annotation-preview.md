@@ -25,7 +25,7 @@ Read annotated documents without blocky notes and signatures.
 - [ ] **A1** The reported document's blue note and signature appear smoothly at an enlarged reading size.
 - [ ] **A2** Page thumbnails select the corresponding page, and zoom keeps annotations sharp.
 - [ ] **A3** Switching between PDFs and text previews keeps the preview's position and size.
-- [ ] **A4** Previewing leaves the original PDF unchanged.
+- [x] **A4** Previewing leaves the original PDF unchanged.
 
 ### Out of scope
 
@@ -57,8 +57,8 @@ The exact reported two-page PDF contains a Stamp signature and a FreeText note. 
 
 ## Testing
 
-- [ ] **T1** (C1) Run DetoursPDFPreviewTests on Foundry for annotation retention, page selection, document replacement and unchanged source bytes.
-- [ ] **T2** (C2) Run FileListResponderTests/testPDFUsesDetoursViewerWithPageThumbnails on Foundry.
+- [x] **T1** (C1) Run DetoursPDFPreviewTests on Foundry for annotation retention, page selection, document replacement and unchanged source bytes.
+- [x] **T2** (C2) Run FileListResponderTests/testPDFUsesDetoursViewerWithPageThumbnails on Foundry.
 - [ ] **T3** (C1, C2) Run RealRemoteFileOperationsUITests/testRemoteQuickLookArrowsCrossPDFAndMarkdownPreviews through the guarded Foundry connection workflow and inspect PDF and Markdown captures.
 - [ ] **T4** (C1, C2) Run RarInteractiveUITests/testInteractiveSession through the guarded Foundry archive workflow to inspect the affected local PDF at enlarged scale, select its second thumbnail and close with Space.
 
@@ -66,3 +66,5 @@ The exact reported two-page PDF contains a Stamp signature and a FreeText note. 
 
 - **C1** Added a native PDF surface with linked thumbnails, automatic sizing and document release. Integrated PDF presentation with the preview window's loading and WebKit handoff; Foundry verification follows.
 - **C2** Routed PDFs into the shared local and remote preview and updated routing and installed file-switching assertions; Foundry verification follows.
+- **T1**, **A4** Foundry at d91a50c8 passed five native PDF checks in 0.114s after a signed build. Annotation content, page navigation, replacement, release and unchanged source bytes passed.
+- **T2** Foundry at d91a50c8 passed the focused PDF routing check in 0.002s.
