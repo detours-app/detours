@@ -39,6 +39,8 @@ Embed a native PDFKit PDFView and PDFThumbnailView in the existing DetoursPrevie
 
 Cancel pending WebKit readiness work when showing a PDF. Keep the previous content visible while a new preview loads and reveal WebKit again only after its existing readiness handoff completes. Release the PDF document when leaving that preview. Do not write to the source or create a flattened PDF on disk.
 
+PDFView reproduces the same low-resolution annotation overlays. Draw annotated pages through PDFPage.draw into an in-memory PDF graphics context before presenting them, keeping text and paths scalable. Preserve page rotation, page boxes and link annotations. Keep unannotated pages as loaded. Start at the first page after sizing and give the visible reader keyboard focus.
+
 ### Approach Validation
 
 The exact reported two-page PDF contains a Stamp signature and a FreeText note. Foundry's PDFPage.draw renders both smoothly at twice the page's point size. The current preview generator returns the original PDF unchanged and FileListViewController passes it to QLPreviewPanel. Apple's [PDFView](https://developer.apple.com/documentation/pdfkit/pdfview) and [PDFThumbnailView](https://developer.apple.com/documentation/pdfkit/pdfthumbnailview) supply native rendering and page navigation. The UI consultation recommends retaining the existing preview shell and original-file actions. Actual installed-view rendering must establish the visual result; a direct page render alone does not prove it.
@@ -57,7 +59,7 @@ The exact reported two-page PDF contains a Stamp signature and a FreeText note. 
 
 ## Testing
 
-- [ ] **T1** (C1) Run DetoursPDFPreviewTests on Foundry for annotation retention, page selection, keyboard focus, document replacement and unchanged source bytes.
+- [ ] **T1** (C1) Run DetoursPDFPreviewTests on Foundry for scalable annotation content, rotation and crop placement, links, page selection, keyboard focus, document replacement and unchanged source bytes.
 - [x] **T2** (C2) Run FileListResponderTests/testPDFUsesDetoursViewerWithPageThumbnails on Foundry.
 - [ ] **T3** (C1, C2) Run RealRemoteFileOperationsUITests/testRemoteQuickLookArrowsCrossPDFAndMarkdownPreviews through the guarded Foundry connection workflow and inspect PDF and Markdown captures.
 - [ ] **T4** (C1, C2) Run RarInteractiveUITests/testInteractiveSession through the guarded Foundry archive workflow to inspect the affected local PDF at enlarged scale, select its second thumbnail and close with Space.
@@ -69,3 +71,5 @@ The exact reported two-page PDF contains a Stamp signature and a FreeText note. 
 - **T1**, **A4** Foundry at d91a50c8 passed five native PDF checks in 0.114s after a signed build. Annotation content, page navigation, replacement, release and unchanged source bytes passed.
 - **T2** Foundry at d91a50c8 passed the focused PDF routing check in 0.002s.
 - **T4** The first interactive run opened the affected PDF and used native Zoom In, then failed on an unsupported test key name. Native page-key attempts exposed the need to focus the PDF view explicitly; a regression was added before repeating the inspection.
+- **T1** Foundry at 9f698d12 passed all six native PDF checks in 0.283s, including focus on presentation.
+- **T4** The second installed inspection reproduced pixelated annotations in PDFView at enlarged scale. The implementation now draws annotated pages into an in-memory PDF display copy using the sharp direct page path; visual verification follows.

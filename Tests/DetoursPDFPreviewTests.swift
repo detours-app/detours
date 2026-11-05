@@ -28,9 +28,38 @@ final class DetoursPDFPreviewTests: XCTestCase {
         try preview.load(source)
 
         let page = try XCTUnwrap(preview.pdfView.document?.page(at: 0))
+        XCTAssertTrue(try XCTUnwrap(page.string).contains("Blue annotation"))
         XCTAssertEqual(page.annotations.count, 1)
-        XCTAssertEqual(page.annotations.first?.contents, "Blue annotation")
+        XCTAssertEqual(page.annotations.first?.url, URL(string: "https://example.com"))
+        XCTAssertEqual(PDFDocument(url: source)?.page(at: 0)?.annotations.count, 2)
         XCTAssertEqual(try Data(contentsOf: source), original)
+    }
+
+    func testAnnotatedPageRetainsRotationCropAndTextPosition() throws {
+        let directory = try createTempDirectory()
+        defer { cleanupTempDirectory(directory) }
+        let source = try makeDocument(in: directory)
+        let document = try XCTUnwrap(PDFDocument(url: source))
+        let originalPage = try XCTUnwrap(document.page(at: 0))
+        let media = NSRect(x: 20, y: 30, width: 612, height: 792)
+        let crop = NSRect(x: 40, y: 50, width: 500, height: 700)
+        originalPage.setBounds(media, for: .mediaBox)
+        originalPage.setBounds(crop, for: .cropBox)
+        originalPage.rotation = 90
+        XCTAssertTrue(document.write(to: source))
+        let preview = DetoursPDFPreviewView()
+
+        try preview.load(source)
+
+        let page = try XCTUnwrap(preview.pdfView.document?.page(at: 0))
+        XCTAssertEqual(page.rotation, 90)
+        XCTAssertEqual(page.bounds(for: .mediaBox), media)
+        XCTAssertEqual(page.bounds(for: .cropBox), crop)
+        let text = try XCTUnwrap(page.string) as NSString
+        let range = text.range(of: "Blue annotation")
+        XCTAssertNotEqual(range.location, NSNotFound)
+        let selection = try XCTUnwrap(page.selection(for: range))
+        XCTAssertTrue(selection.bounds(for: page).intersects(NSRect(x: 80, y: 100, width: 250, height: 30)))
     }
 
     func testThumbnailsFollowPageSelection() throws {
@@ -103,6 +132,11 @@ final class DetoursPDFPreviewTests: XCTestCase {
         note.contents = "Blue annotation"
         note.fontColor = .blue
         first.addAnnotation(note)
+        let link = PDFAnnotation(
+            bounds: NSRect(x: 80, y: 200, width: 250, height: 30), forType: .link, withProperties: nil
+        )
+        link.url = URL(string: "https://example.com")
+        first.addAnnotation(link)
         document.insert(first, at: 0)
         document.insert(PDFPage(), at: 1)
         let source = directory.appendingPathComponent("annotated.pdf")
