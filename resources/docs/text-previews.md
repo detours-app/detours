@@ -70,6 +70,8 @@ After download, supported text, Markdown, HTML, images, PDFs, delimited tables, 
 
 ## Presentation
 
+PDFs use a native PDFKit reader with continuous vertical pages, automatic initial sizing and a thumbnail sidebar for multipage documents. The reader opens at the top of the first page and receives keyboard focus for native page navigation and zoom. Annotated pages are drawn into an in-memory PDF display copy so annotation text and paths scale with the page; rotation, page boxes and external links are retained. The original file is never rewritten, and Open in System Preview still receives its original URL. Leaving the PDF preview releases its document.
+
 Up and Down move to the previous and next file in the listing while the preview is open. Space or Escape closes the preview. Switching between a Detours preview and system Quick Look preserves the window's position and size. A newly created Detours preview window is centred over its owning Detours window.
 
 Long lines wrap by default. Change this globally with **Wrap long lines** in Preferences > General, or for the current preview with View > Wrap Lines in Preview (`Option-W`).

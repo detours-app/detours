@@ -35,7 +35,7 @@ Marco has called this out more than once. Every delete an agent runs, on Spectre
 **CRITICAL: Always use `resources/scripts/build.sh`**
 
 ```bash
-# CORRECT:
+# CORRECT, on Foundry only:
 resources/scripts/build.sh
 
 # NEVER do any of these:
@@ -56,7 +56,9 @@ The script:
 
 Do not separately launch the app after building. The script owns relaunch when it installs.
 
-**Always build after app, test, or automation changes** - never just edit executable code and call it done. Run the build script on Foundry to verify changes work. The only Spectre build is the final normal `resources/scripts/build.sh` install after Foundry verification. Documentation-only changes use documentation validation and do not require an app build.
+**Always build after app, test, or automation changes** - never just edit executable code and call it done. Run the build script on Foundry to verify changes work. All Detours builds run on Foundry, including release and delivery builds. Never run the build script on Spectre. Documentation-only changes use documentation validation and do not require an app build.
+
+**One-time work must exit once.** Never give a build, test, delivery or cleanup job an automatic restart policy on either machine. Do not use `launchctl submit` for one-time work. If launchd is required for GUI-session work, use an explicit one-shot job with `RunAtLoad=true` and `KeepAlive=false` and remove its registration after completion.
 
 ### Linting
 
@@ -129,8 +131,8 @@ Bounded single-case and blocking XCUI commands on Foundry do not need a separate
 
 ### Machine Boundaries
 
-- **Spectre** is the source-of-truth editing and Git machine: edit source, make commits, manage repo state, and perform the final verified `/Applications` install here. Never test here.
-- **Foundry** is the exclusive Detours verification machine: unit/integration/live tests, test builds, runtime staging, installed-app verification, screenshot fixtures, and capture setup all happen here.
+- **Spectre** is the source-of-truth editing and Git machine: edit source, make commits, manage repo state, and install the intact signed app verified on Foundry. Never build or test here.
+- **Foundry** is the exclusive Detours build and verification machine: all app and release builds, unit/integration/live tests, runtime staging, installed-app verification, screenshot fixtures, and capture setup happen here.
 - **Linux helper exception:** the build script runs Linux helper compilation and its container tests on **devtest**, orchestrated from Foundry during verification. **dockerhost is production and must never run Detours builds or tests.**
 - Before any command that changes Foundry app state, user preferences, screenshot fixtures, installed apps, or files outside the repo, state that it affects Foundry.
 - Do not run tests, stage fixtures, create test files/folders/volumes, write Detours preferences, populate caches, move test artifacts to Trash, relaunch Detours for a probe, or otherwise mutate Spectre runtime state during verification.
@@ -141,9 +143,9 @@ Bounded single-case and blocking XCUI commands on Foundry do not need a separate
 
 Every app, test, or automation change follows this order. Do not skip ahead, and never declare executable changes done before they are proven crash-free on Foundry. Documentation-only changes use the docs reconciliation and validation workflow instead.
 
-1. **Edit + commit on Spectre.** Source changes and commits happen here. No test or test-data command runs here.
-2. **Build and prove on Foundry.** Build with `build.sh` on Foundry and run every relevant unit, integration, live-host, runtime, and XCUI check there. **A launch crash MUST be caught here, not by Marco.** UI tests that launch the app (e.g. `waitForExistence` on the main window) fail when the app crashes on launch — so always run the UI suite after any change that touches window/view/controller setup, and treat a crash as a failing test to fix before continuing. If Foundry is unavailable or any build/test is red, the change is not done; never substitute Spectre.
-3. **When done, tested, and proven crash-free on Foundry, rebuild and install on Spectre.** Run the normal `build.sh` on Spectre so Marco's running Detours gets the fix. This is the only sanctioned Detours build/install/relaunch on Spectre. It is delivery only: do not run fixtures, probes, workflows, or tests against the installed app. State that it relaunches Marco's Detours before running it.
+1. **Edit + commit on Spectre.** Source changes and commits happen here. No build, test or test-data command runs here.
+2. **Build and prove on Foundry.** Build with `build.sh` on Foundry and run every relevant unit, integration, live-host, runtime, and XCUI check there. **A launch crash MUST be caught here, not by Marco.** UI tests that launch the app (e.g. `waitForExistence` on the main window) fail when the app crashes on launch, so always run the focused installed UI check named by the spec after any change that touches window/view/controller setup, and treat a crash as a failing test to fix before continuing. Broader runs follow the test-selection rules above. If Foundry is unavailable or any build/test is red, the change is not done; never substitute Spectre.
+3. **Install the verified signed app on Spectre once, at the end of the work.** Deliver the intact app built and proven on Foundry without rebuilding, modifying its bundle or signing it again on Spectre. Announce that this single delivery relaunches Marco's Detours before installing. Do not run fixtures, probes, workflows or tests against the installed app, and never schedule repeated delivery.
 
 A change is not complete until it is proven on Foundry AND installed on Spectre.
 

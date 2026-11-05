@@ -49,9 +49,9 @@ resources/scripts/confirm-update-docs.sh
 
 The confirmation helper records the current clean commit after the docs pass. `release.sh` refuses to continue if the confirmation is missing, stale, or the worktree has uncommitted changes.
 
-The build script asks Swift for the executable output directory using the same configuration and architecture arguments as the build, then logs the executable it bundles. It does not assume a fixed architecture-specific cache path. A matching app version alone does not prove that the installed executable is current: compare the built and installed Mach-O UUIDs when checking delivery. The final Spectre install follows successful Foundry verification and relaunches Detours.
+Every build runs on Foundry, including the delivery build. The build script asks Swift for the executable output directory using the same configuration and architecture arguments as the build, then logs the executable it bundles. It does not assume a fixed architecture-specific cache path. A matching app version alone does not prove that the installed executable is current: compare the built and installed Mach-O UUIDs when checking delivery. Install the intact verified signed app on Spectre once at the end of the work, without rebuilding or signing it again, and announce the single relaunch first.
 
-Background launchers preserve the normal shell's `PATH`, `LANG` and `LC_ALL`. The helper cache hash sorts paths using the inherited locale, so changing that locale can trigger a helper rebuild without a source change. One-shot launchd jobs use `RunAtLoad=true` and `KeepAlive=false`; `launchctl submit` restarts a completed job.
+Background launchers preserve the normal shell's `PATH`, `LANG` and `LC_ALL`. The helper cache hash sorts paths using the inherited locale, so changing that locale can trigger a helper rebuild without a source change. Build, test and delivery jobs must never restart automatically on either machine. Do not use `launchctl submit` for one-time work. If a GUI-session job requires launchd, use `RunAtLoad=true` and `KeepAlive=false` and remove the registration after completion.
 
 The script reads the version from the root `VERSION` file and:
 
