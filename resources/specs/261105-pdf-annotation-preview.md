@@ -2,7 +2,7 @@
 
 ## Meta
 
-- Status: In Progress
+- Status: Complete
 - Branch: main
 
 ## Business
@@ -78,3 +78,4 @@ The exact reported two-page PDF contains a Stamp signature and a FreeText note. 
 - **T1** Foundry at eda7c2b9 passed the focused presentation and initial-position check in 0.261s; the other six PDF paths are unchanged from their passing checks at 691a127a.
 - **T4** Foundry at eda7c2b9 passed the final guarded affected-document opening and Space-close check. The inspected capture includes the full header and logo. The enlarged annotation and second-page captures from 691a127a prove the unchanged rendering and thumbnail paths; all run cleanup passed.
 - **T3**, **A3** Foundry at eda7c2b9 passed the guarded real-SSH PDF/Markdown regression in a 23.004s result interval, with zero failures, skips or runtime warnings and successful cleanup. Inspected all five captures; shared placement and both moved-frame handoffs passed.
+- **C1**, **C2** The installed executable was read back with UUID 0B3372FF-1AE8-34EE-B133-1BB80F881CA7, matching the delivered build. The erroneous restarting delivery job and its scripts were removed, and no delivery/build processes remain. The restart incident is recorded in Tests/TEST_LOG.md; subsequent build and test work is restricted to Foundry.
