@@ -64,7 +64,7 @@ Retain FileProvider for listing, metadata, watches and platform adaptation. Rout
 
 Use three concrete units, not a generic transaction framework: a host session in src/Remote, an operation coordinator in src/Operations and transaction support shared by the Swift app and helper. Windows implements the same record and result contract in its existing PowerShell adapter. The following lifecycle and filesystem rules are one implementation scope. Fixing a transport alone or retaining an old mutation path does not satisfy it.
 
-Source edits and commits remain on Spectre. All builds used for verification, fixtures, unit tests, live checks and XCUI run on Foundry. The only live remote test targets authorized for this work are devtest and detours-windows; kali-vienna requires Marco's explicit permission. Follow AGENTS.md for source synchronization, the guarded runner and the final normal build.sh install on Spectre after Foundry is green. This specification changes application behaviour only and owns no infrastructure.
+Source edits and commits remain on Spectre. All builds, fixtures, unit tests, live checks and XCUI run on Foundry. The only live remote test targets authorized for this work are devtest and detours-windows; kali-vienna requires Marco's explicit permission. Follow AGENTS.md for source synchronization, the guarded runner and delivery of the intact verified signed app to Spectre without rebuilding. This specification changes application behaviour only and owns no infrastructure.
 
 #### Ownership and interfaces
 
@@ -292,7 +292,7 @@ The new interruption controls suspend or lose a response around the actual opera
 - [x] **T18** Exercise known unchanged, confirmed and lost-return native macOS Trash handoffs using real temporary files; retain accurate backup location/uncertainty and disable undo that would require an unlocated original (A3, A5, A10).
 - [x] **T19** Drive clipboard, drag/drop, rename, create-folder, archive creation/extraction, editor save, restore and explicitly confirmed permanent-delete callers through accepted coordinator context; assert typed results, editor replacement failure recovery and no raw mutation bypass (A2-A6, A10).
 - [x] **T20** Run focused local and macOS-helper filesystem regressions through the full Foundry suite once after the shared changes stabilized, separating the two login-session classes as required: 1445 tests with 0 failures, and 19 login-session tests with 0 failures. Deferred: the whole-app blocking qualification, which is credential-gated (see below).
-- [x] **T21** Confirm the clean synchronized source, build through build.sh, validate helper protocol/schema compatibility through the suite's helper checks, inspect installed launch evidence, record every run immediately in Tests/TEST_LOG.md and complete the final install-only build on Spectre.
+- [x] **T21** Confirm the clean synchronized source, build through build.sh, validate helper protocol/schema compatibility through the suite's helper checks, inspect installed launch evidence, record every run immediately in Tests/TEST_LOG.md and complete workstation delivery. This historical completion predates the Foundry-only build rule; current delivery follows AGENTS.md without a Spectre build.
 
 ### Deferred limitations
 

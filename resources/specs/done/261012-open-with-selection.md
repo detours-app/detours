@@ -77,7 +77,7 @@ All executable verification runs on Foundry. Commit on Spectre, synchronize the 
 - [x] **T7** (C3) OpenWithUITests/testMultipleDocumentsUseMenuAndOtherPicker exercises the installed context menu and actual application picker.
 - [x] **T8** (C3) OpenWithUITests/testLocalFolderUsesMenuAndOtherPicker exercises a local folder and inspects native menu and picker captures.
 - [x] **T9** (C3) OpenWithUITests/testRemoteFolderUsesNativeEditorFolderURL exercises remote folder selection through the installed menu.
-- [x] **T10** (C3) Build and install on Spectre after all named Foundry checks pass, using the normal build script and confirming the installed signature.
+- [x] **T10** (C3) Complete workstation delivery after all named Foundry checks pass and confirm the installed signature. This historical completion predates the Foundry-only build rule; current delivery follows AGENTS.md without a Spectre build.
 
 ## Build Log
 

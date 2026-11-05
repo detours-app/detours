@@ -135,7 +135,7 @@ Create missing-part and deterministic damaged copies only within test-owned Foun
 
 ## Testing
 
-Follow the repository machine boundary: edit and commit on Spectre, synchronize Foundry to the same clean commit, build using resources/scripts/build.sh, and run tests on Foundry. Linux helper checks use the existing Foundry-controlled devtest path; Windows checks use the existing detours-windows fixture host. No fixture setup, runtime probes or tests run on Spectre. The final normal Spectre build/install follows successful Foundry verification and the required relaunch notice.
+Follow the repository machine boundary: edit and commit on Spectre, synchronize Foundry to the same clean commit, build using resources/scripts/build.sh, and run tests on Foundry. Linux helper checks use the existing Foundry-controlled devtest path; Windows checks use the existing detours-windows fixture host. No builds, fixture setup, runtime probes or tests run on Spectre. Deliver the intact verified signed app once after successful Foundry verification and the required relaunch notice, following AGENTS.md.
 
 Each named case below is a focused filter, not authorization for a broad campaign. Update Tests/TEST_LOG.md after every run. Run the existing regressions in T18–T22 individually. A full suite requires Marco's separate approval after every targeted test is green. Missing required tools, fixtures or hosts block qualification rather than silently skipping it.
 
