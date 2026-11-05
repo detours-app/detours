@@ -318,6 +318,7 @@ final class DetoursPreviewWindowController: NSWindowController {
                 hasShownAnything = true
                 window?.contentView?.layoutSubtreeIfNeeded()
                 appearIfWaiting()
+                window?.makeFirstResponder(pdfPreview.pdfView)
                 endLoading()
             } catch {
                 endLoading()
@@ -355,6 +356,7 @@ final class DetoursPreviewWindowController: NSWindowController {
         loadingWebView = retired
         pdfPreview.isHidden = true
         pdfPreview.clear()
+        window?.makeFirstResponder(visibleWebView)
         hasShownAnything = true
         window?.contentView?.layoutSubtreeIfNeeded()
         window?.contentView?.displayIfNeeded()

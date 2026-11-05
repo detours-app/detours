@@ -5,7 +5,7 @@
 - Status: Implemented
 - Branch: feature/detours-native-text-previews
 
-The completed tasks below retain the original design and test names. Current preview behavior is documented in [Text Previews](../../docs/text-previews.md): PDFs use system Quick Look, and the responder tests live in `Tests/FileListResponderTests+QuickLook.swift` with live helper coverage in `Tests/RemoteIntegrationTests.swift`.
+The completed tasks below retain the original design and test names. Current preview behavior is documented in [Text Previews](../../docs/text-previews.md): PDFs use a native PDFKit reader in the Detours preview window, and the responder tests live in `Tests/FileListResponderTests+QuickLook.swift` with live helper coverage in `Tests/RemoteIntegrationTests.swift`.
 
 ---
 

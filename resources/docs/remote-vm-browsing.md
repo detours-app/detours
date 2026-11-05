@@ -90,7 +90,7 @@ Command-P follows the active tab and never falls back to searching the Mac from 
 
 ## Remote Quick Look
 
-On first opening, Quick Look shows its themed Detours preview window while downloading a remote file, with a delayed spinner for transfers that are not immediate. Up and Down select the previous and next file, keeping the current preview visible until the next file is ready. Supported text, Markdown, safely rendered HTML, images, delimited tables, Word documents and Excel workbooks use the Detours window. PDFs and unsupported types use the system Quick Look panel after download. Switching viewers preserves the preview's position and size. Files over 100 MB are rejected before transfer. A symbolic link previews the file it points at, under that file's name; a link to a folder closes the preview, as selecting a folder does.
+On first opening, Quick Look shows its themed Detours preview window while downloading a remote file, with a delayed spinner for transfers that are not immediate. Up and Down select the previous and next file, keeping the current preview visible until the next file is ready. Supported text, Markdown, safely rendered HTML, images, PDFs, delimited tables, Word documents and Excel workbooks use the Detours window. PDFs have a native reader with page thumbnails and zoom. Unsupported types use the system Quick Look panel after download. Switching viewers preserves the preview's position and size. Files over 100 MB are rejected before transfer. A symbolic link previews the file it points at, under that file's name; a link to a folder closes the preview, as selecting a folder does.
 
 ## Remote Open With
 

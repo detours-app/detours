@@ -2,6 +2,7 @@
 
 | Check | Commit | Result |
 | --- | --- | --- |
+| Native PDF affected-file inspection, 2026-11-05 | `351f5573` | FAIL: the guarded interactive run opened the exact PDF with both thumbnails and used native Zoom In, but stopped when an unsupported multi-character key name was sent to XCUITest. Earlier page-down commands had no visible effect. Added explicit PDF keyboard focus and a regression; annotation-quality inspection remains pending. Evidence: rar-manual-pdf-261105. |
 | Native PDF routing, 2026-11-05 | `d91a50c8` | PASS: FileListResponderTests/testPDFUsesDetoursViewerWithPageThumbnails passed on Foundry in 0.002s. A PDF handed back unchanged by the generator now uses the Detours preview window. |
 | Native PDF preview lifecycle, 2026-11-05 | `d91a50c8` | PASS: signed Foundry build completed in 58.19s, installed and relaunched. DetoursPDFPreviewTests passed all five checks in 0.114s: annotations and source bytes retained, page selection, replacement, release and corrupt-file refusal. CoreGraphics logged its expected diagnostic for the intentionally invalid PDF. |
 | Native PDF preview build, 2026-11-05 | `ef690bbd` | FAIL: Foundry compilation rejected PDFThumbnailView.layoutMode, which is an iOS-only API. Removed the setting; macOS supplies the required vertical thumbnail layout. No tests ran. |

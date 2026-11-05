@@ -5,6 +5,19 @@ import XCTest
 
 @MainActor
 final class DetoursPDFPreviewTests: XCTestCase {
+    func testPDFReceivesKeyboardFocusWhenPresented() throws {
+        let directory = try createTempDirectory()
+        defer { cleanupTempDirectory(directory) }
+        let source = try makeDocument(in: directory)
+        let preview = DetoursPreviewWindowController(theme: .dark, frameAutosaveName: UUID().uuidString)
+        defer { preview.close(notifyingDelegate: false) }
+
+        preview.present(previewURL: source, title: source.lastPathComponent, theme: .dark)
+
+        let focused = try XCTUnwrap(preview.window?.firstResponder as? PDFView)
+        XCTAssertEqual(focused.document?.documentURL, source)
+    }
+
     func testLoadingRetainsAnnotationsWithoutChangingSource() throws {
         let directory = try createTempDirectory()
         defer { cleanupTempDirectory(directory) }
