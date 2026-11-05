@@ -52,8 +52,8 @@ The exact reported two-page PDF contains a Stamp signature and a FreeText note. 
 
 ### Implementation Plan
 
-- [ ] **C1** Add a PDFKit preview surface with linked thumbnails and integrate its visibility and lifecycle into DetoursPreviewWindowController.
-- [ ] **C2** Route local and remote PDFs to the native preview and update PDF routing and installed-navigation assertions.
+- [x] **C1** Add a PDFKit preview surface with linked thumbnails and integrate its visibility and lifecycle into DetoursPreviewWindowController.
+- [x] **C2** Route local and remote PDFs to the native preview and update PDF routing and installed-navigation assertions.
 
 ## Testing
 
@@ -63,3 +63,6 @@ The exact reported two-page PDF contains a Stamp signature and a FreeText note. 
 - [ ] **T4** (C1, C2) Run RarInteractiveUITests/testInteractiveSession through the guarded Foundry archive workflow to inspect the affected local PDF at enlarged scale, select its second thumbnail and close with Space.
 
 ## Build Log
+
+- **C1** Added a native PDF surface with linked thumbnails, automatic sizing and document release. Integrated PDF presentation with the preview window's loading and WebKit handoff; Foundry verification follows.
+- **C2** Routed PDFs into the shared local and remote preview and updated routing and installed file-switching assertions; Foundry verification follows.

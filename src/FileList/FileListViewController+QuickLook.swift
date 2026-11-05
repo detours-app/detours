@@ -91,15 +91,11 @@ extension FileListViewController {
         }
     }
 
-    /// Images are handed back unchanged and still display in the preview window, so they need not be
-    /// sent to the system panel.
-    ///
-    /// PDFs deliberately are. The preview window draws them through WebKit, which offers no page
-    /// thumbnails and no way to tab through pages; the system panel does both, and reading a PDF is
-    /// page navigation more than it is looking at one page.
+    /// Images and PDFs display directly in the Detours window. PDFKit supplies page thumbnails
+    /// and renders annotations without the system Quick Look panel's low-resolution surfaces.
     static func isDisplayableWithoutGeneration(_ url: URL) -> Bool {
         guard let type = UTType(filenameExtension: url.pathExtension.lowercased()) else { return false }
-        return type.conforms(to: .image)
+        return type.conforms(to: .image) || type.conforms(to: .pdf)
     }
 
     static func usesDetoursPreview(previewURL: URL, sourceURL: URL) -> Bool {

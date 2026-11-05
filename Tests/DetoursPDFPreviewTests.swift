@@ -1,0 +1,99 @@
+import AppKit
+import PDFKit
+import XCTest
+@testable import Detours
+
+@MainActor
+final class DetoursPDFPreviewTests: XCTestCase {
+    func testLoadingRetainsAnnotationsWithoutChangingSource() throws {
+        let directory = try createTempDirectory()
+        defer { cleanupTempDirectory(directory) }
+        let source = try makeDocument(in: directory)
+        let original = try Data(contentsOf: source)
+        let preview = DetoursPDFPreviewView()
+
+        try preview.load(source)
+
+        let page = try XCTUnwrap(preview.pdfView.document?.page(at: 0))
+        XCTAssertEqual(page.annotations.count, 1)
+        XCTAssertEqual(page.annotations.first?.contents, "Blue annotation")
+        XCTAssertEqual(try Data(contentsOf: source), original)
+    }
+
+    func testThumbnailsFollowPageSelection() throws {
+        let directory = try createTempDirectory()
+        defer { cleanupTempDirectory(directory) }
+        let source = try makeDocument(in: directory)
+        let preview = DetoursPDFPreviewView()
+        preview.frame = NSRect(x: 0, y: 0, width: 900, height: 700)
+        try preview.load(source)
+        let second = try XCTUnwrap(preview.pdfView.document?.page(at: 1))
+
+        preview.pdfView.go(to: second)
+
+        XCTAssertTrue(preview.pdfView.currentPage === second)
+        XCTAssertTrue(preview.thumbnails.pdfView === preview.pdfView)
+        XCTAssertFalse(preview.thumbnails.isHidden)
+    }
+
+    func testReplacingDocumentDropsOldPagesAndHidesSinglePageThumbnails() throws {
+        let directory = try createTempDirectory()
+        defer { cleanupTempDirectory(directory) }
+        let source = try makeDocument(in: directory)
+        let replacement = directory.appendingPathComponent("replacement.pdf")
+        let document = PDFDocument()
+        document.insert(PDFPage(), at: 0)
+        XCTAssertTrue(document.write(to: replacement))
+        let preview = DetoursPDFPreviewView()
+        try preview.load(source)
+
+        try preview.load(replacement)
+
+        XCTAssertEqual(preview.pdfView.document?.pageCount, 1)
+        XCTAssertTrue(preview.thumbnails.isHidden)
+        XCTAssertEqual(preview.pdfView.document?.documentURL, replacement)
+    }
+
+    func testClearReleasesDocument() throws {
+        let directory = try createTempDirectory()
+        defer { cleanupTempDirectory(directory) }
+        let source = try makeDocument(in: directory)
+        let preview = DetoursPDFPreviewView()
+        try preview.load(source)
+
+        preview.clear()
+
+        XCTAssertNil(preview.pdfView.document)
+    }
+
+    func testUnreadablePDFThrowsWithoutReplacingCurrentDocument() throws {
+        let directory = try createTempDirectory()
+        defer { cleanupTempDirectory(directory) }
+        let source = try makeDocument(in: directory)
+        let invalid = try createTestFile(in: directory, name: "invalid.pdf", content: "invalid")
+        let preview = DetoursPDFPreviewView()
+        try preview.load(source)
+        let current = preview.pdfView.document
+
+        XCTAssertThrowsError(try preview.load(invalid))
+
+        XCTAssertTrue(preview.pdfView.document === current)
+    }
+
+    private func makeDocument(in directory: URL) throws -> URL {
+        let document = PDFDocument()
+        let first = PDFPage()
+        first.setBounds(NSRect(x: 0, y: 0, width: 612, height: 792), for: .mediaBox)
+        let note = PDFAnnotation(
+            bounds: NSRect(x: 80, y: 100, width: 250, height: 30), forType: .freeText, withProperties: nil
+        )
+        note.contents = "Blue annotation"
+        note.fontColor = .blue
+        first.addAnnotation(note)
+        document.insert(first, at: 0)
+        document.insert(PDFPage(), at: 1)
+        let source = directory.appendingPathComponent("annotated.pdf")
+        XCTAssertTrue(document.write(to: source))
+        return source
+    }
+}

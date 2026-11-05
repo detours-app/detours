@@ -247,18 +247,17 @@ final class RealRemoteFileOperationsUITests: BaseUITest {
         pressKey(.space)
 
         let firstPreview = app.windows["preview-a.md"]
-        let pdfPreview = app.windows.matching(
-            NSPredicate(format: "title == %@ OR title == %@", "Quick Look", "preview-b.pdf")
-        ).firstMatch
-        XCTAssertTrue(pdfPreview.waitForExistence(timeout: 20), "The PDF must open in system Quick Look")
+        let pdfPreview = app.windows["preview-b.pdf"]
+        let secondPDFPreview = app.windows["preview-c.pdf"]
+        XCTAssertTrue(pdfPreview.waitForExistence(timeout: 20), "The PDF must open in the native preview")
         XCTAssertTrue(pdfPreview.staticTexts["First remote PDF"].existsOrWait(timeout: 20))
         pdfPreview.click()
         captureRemotePreview(named: "remote-pdf")
 
         pressKey(.downArrow)
-        XCTAssertTrue(app.windows["Quick Look"].staticTexts["Second remote PDF"].existsOrWait(timeout: 20),
-                      "Down between remote PDFs must render the second PDF in the system preview")
-        let pdfFrame = app.windows["Quick Look"].frame
+        XCTAssertTrue(secondPDFPreview.staticTexts["Second remote PDF"].existsOrWait(timeout: 20),
+                      "Down between remote PDFs must render the second PDF")
+        let pdfFrame = secondPDFPreview.frame
         captureRemotePreview(named: "remote-second-pdf")
         pressKey(.downArrow)
         let lastPreview = app.windows["preview-d.md"]
@@ -274,18 +273,18 @@ final class RealRemoteFileOperationsUITests: BaseUITest {
         XCTAssertGreaterThan(movedFrame.minX - pdfFrame.minX, 100, "The preview must move before testing the handoff")
 
         pressKey(.upArrow)
-        XCTAssertTrue(app.windows["Quick Look"].staticTexts["Second remote PDF"].existsOrWait(timeout: 20),
+        XCTAssertTrue(secondPDFPreview.staticTexts["Second remote PDF"].existsOrWait(timeout: 20),
                       "Up must return to the second PDF")
-        assertPreviewFrame(app.windows["Quick Look"], matches: movedFrame)
+        assertPreviewFrame(secondPDFPreview, matches: movedFrame)
         captureRemotePreview(named: "remote-pdf-after-moving-markdown")
-        let pdfTitleBar = app.windows["Quick Look"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0))
+        let pdfTitleBar = secondPDFPreview.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0))
             .withOffset(CGVector(dx: 0, dy: 12))
         pdfTitleBar.click(forDuration: 0.2, thenDragTo: pdfTitleBar.withOffset(CGVector(dx: -60, dy: -20)))
-        let movedPDFFrame = app.windows["Quick Look"].frame
-        XCTAssertLessThan(movedPDFFrame.minX - movedFrame.minX, -40, "The system preview must remain movable")
+        let movedPDFFrame = secondPDFPreview.frame
+        XCTAssertLessThan(movedPDFFrame.minX - movedFrame.minX, -40, "The PDF preview must remain movable")
         pressKey(.upArrow)
         XCTAssertTrue(pdfPreview.staticTexts["First remote PDF"].existsOrWait(timeout: 20),
-                      "Up between remote PDFs must render the first PDF in the system preview")
+                      "Up between remote PDFs must render the first PDF")
         let returnPDFFrame = pdfPreview.frame
         pressKey(.upArrow)
         XCTAssertTrue(firstPreview.staticTexts["First remote document"].waitForExistence(timeout: 20),
