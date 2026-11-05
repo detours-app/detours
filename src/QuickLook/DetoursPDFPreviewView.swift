@@ -18,7 +18,6 @@ final class DetoursPDFPreviewView: NSView {
 
         thumbnails.translatesAutoresizingMaskIntoConstraints = false
         thumbnails.pdfView = pdfView
-        thumbnails.layoutMode = .vertical
         thumbnails.thumbnailSize = NSSize(width: 80, height: 110)
         thumbnails.allowsDragging = false
         thumbnails.setAccessibilityIdentifier("pdfPageThumbnails")

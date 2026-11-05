@@ -2,6 +2,7 @@
 
 | Check | Commit | Result |
 | --- | --- | --- |
+| Native PDF preview build, 2026-11-05 | `ef690bbd` | FAIL: Foundry compilation rejected PDFThumbnailView.layoutMode, which is an iOS-only API. Removed the setting; macOS supplies the required vertical thumbnail layout. No tests ran. |
 | Open With line-icon delivery, 2026-11-04 | `80d4e3d8` | PASS: after Foundry image and native-menu verification, the normal Spectre build compiled in 51.61s, signed, installed and relaunched Detours. Strict signature verification passed; built and installed executable UUIDs match 0DA4887D-3B4C-3A91-B927-941322F0439E. |
 | Open With light fine outlines, 2026-11-04 | `974344bf` | PASS: guarded multi-document menu and Other picker check passed in a 40.643s result interval with no failures, skips, runtime warnings or prompts. Cleanup passed. Inspected native ordinary and highlighted captures: application icons have thin accent contours and empty interiors, including TextEdit. Evidence: openwith-lines-local2-261104. |
 | Open With dark fine outlines, 2026-11-04 | `98d6c943` | PASS: guarded remote-folder menu check passed in a 38.206s result interval with no failures, skips, runtime warnings or prompts. Cleanup passed. Inspected native captures: Redmargin shows thin accent outlines with an empty interior, readable in ordinary and highlighted rows. Evidence: openwith-lines-remote2-261104. |
