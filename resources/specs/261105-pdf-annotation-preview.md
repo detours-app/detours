@@ -1,0 +1,65 @@
+# Sharp PDF Annotation Previews
+
+## Meta
+
+- Status: In Progress
+- Branch: main
+
+## Business
+
+### The idea
+
+PDF previews show signatures and notes sharply. Page thumbnails, zoom and switching between files remain available.
+
+### What it's for
+
+Read annotated documents without blocky notes and signatures.
+
+### How it works
+
+- Press Space on a PDF to read it, zoom and select a page thumbnail.
+- Press Up or Down to preview another file, and Space or Escape to close.
+
+### Acceptance Criteria
+
+- [ ] **A1** The reported document's blue note and signature appear smoothly at an enlarged reading size.
+- [ ] **A2** Page thumbnails select the corresponding page, and zoom keeps annotations sharp.
+- [ ] **A3** Switching between PDFs and text previews keeps the preview's position and size.
+- [ ] **A4** Previewing leaves the original PDF unchanged.
+
+### Out of scope
+
+PDF editing and annotation tools.
+
+## Technical
+
+### Approach
+
+Embed a native PDFKit PDFView and PDFThumbnailView in the existing DetoursPreviewWindowController. Route PDFs to that controller for local files and downloaded remote files. Keep the original URL as the source for Open in System Preview. Use continuous vertical pages, automatic initial sizing and native zoom. Show a compact vertical thumbnail sidebar for multipage documents. Reuse theme surfaces, the existing title bar, saved frame and key handling.
+
+Cancel pending WebKit readiness work when showing a PDF. Keep the previous content visible while a new preview loads and reveal WebKit again only after its existing readiness handoff completes. Release the PDF document when leaving that preview. Do not write to the source or create a flattened PDF on disk.
+
+### Approach Validation
+
+The exact reported two-page PDF contains a Stamp signature and a FreeText note. Foundry's PDFPage.draw renders both smoothly at twice the page's point size. The current preview generator returns the original PDF unchanged and FileListViewController passes it to QLPreviewPanel. Apple's [PDFView](https://developer.apple.com/documentation/pdfkit/pdfview) and [PDFThumbnailView](https://developer.apple.com/documentation/pdfkit/pdfthumbnailview) supply native rendering and page navigation. The UI consultation recommends retaining the existing preview shell and original-file actions. Actual installed-view rendering must establish the visual result; a direct page render alone does not prove it.
+
+### Risks
+
+| Risk | Mitigation |
+| --- | --- |
+| Native view rendering differs from direct page rendering | Inspect installed-app captures of the affected document at enlarged scale. |
+| PDF and WebKit content overlap during file switching | Exercise consecutive PDFs and both directions of the PDF/Markdown transition. |
+
+### Implementation Plan
+
+- [ ] **C1** Add a PDFKit preview surface with linked thumbnails and integrate its visibility and lifecycle into DetoursPreviewWindowController.
+- [ ] **C2** Route local and remote PDFs to the native preview and update PDF routing and installed-navigation assertions.
+
+## Testing
+
+- [ ] **T1** (C1) Run DetoursPDFPreviewTests on Foundry for annotation retention, page selection, document replacement and unchanged source bytes.
+- [ ] **T2** (C2) Run FileListResponderTests/testPDFUsesDetoursViewerWithPageThumbnails on Foundry.
+- [ ] **T3** (C1, C2) Run RealRemoteFileOperationsUITests/testRemoteQuickLookArrowsCrossPDFAndMarkdownPreviews through the guarded Foundry connection workflow and inspect PDF and Markdown captures.
+- [ ] **T4** (C1, C2) Run RarInteractiveUITests/testInteractiveSession through the guarded Foundry archive workflow to inspect the affected local PDF at enlarged scale, select its second thumbnail and close with Space.
+
+## Build Log
