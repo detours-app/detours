@@ -9,8 +9,8 @@ final class DetoursScannedPDFPage: PDFPage {
     private var checkedScan = false
     private var scan: PDFScanImage?
     // NSCache is thread safe. PDFKit draws page tiles and thumbnails on different queues.
-    nonisolated(unsafe) private static let images: NSCache<NSString, NSImage> = {
-        let cache = NSCache<NSString, NSImage>()
+    nonisolated(unsafe) private static let images: NSCache<NSString, CGImage> = {
+        let cache = NSCache<NSString, CGImage>()
         cache.totalCostLimit = 128 * 1024 * 1024
         return cache
     }()
@@ -35,17 +35,21 @@ final class DetoursScannedPDFPage: PDFPage {
             }
         }
         guard let scan else { return nil }
-        if let cached = Self.images.object(forKey: imageKey),
-           let image = cached.cgImage(forProposedRect: nil, context: nil, hints: nil) {
+        if let image = Self.images.object(forKey: imageKey) {
             return (scan, image)
         }
         guard let source = CGImageSourceCreateWithData(scan.data, nil),
-              let decoded = CGImageSourceCreateImageAtIndex(source, 0, [
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = properties[kCGImagePropertyPixelWidth] as? Int,
+              let height = properties[kCGImagePropertyPixelHeight] as? Int,
+              let decoded = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceThumbnailMaxPixelSize: max(width, height),
                 kCGImageSourceShouldCacheImmediately: true
               ] as CFDictionary),
+              decoded.width == width, decoded.height == height,
               let image = decoded.copy(colorSpace: scan.colorSpace) else { return nil }
-        Self.images.setObject(NSImage(cgImage: image, size: .zero), forKey: imageKey,
-                              cost: image.bytesPerRow * image.height)
+        Self.images.setObject(image, forKey: imageKey, cost: image.bytesPerRow * image.height)
         return (scan, image)
     }
 
@@ -155,7 +159,7 @@ private final class PDFScanParser {
         }
         CGPDFOperatorTableSetCallback(table, "Do") { scanner, info in PDFScanParser.parser(info).readImage(scanner) }
         for operation in ["m", "l", "c", "v", "y", "h", "S", "s", "f", "F", "f*", "B", "B*",
-                          "b", "b*", "sh", "BI", "ID", "EI", "BDC", "BMC", "EMC", "BX", "EX"] {
+                          "b", "b*", "sh", "BI", "BDC", "BMC", "EMC", "BX", "EX"] {
             CGPDFOperatorTableSetCallback(table, operation) { _, info in PDFScanParser.parser(info).valid = false }
         }
     }
