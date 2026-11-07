@@ -66,11 +66,13 @@ The exact reported two-page PDF contains a Stamp signature and a FreeText note. 
 - [x] **T2** (C2) Run FileListResponderTests/testPDFUsesDetoursViewerWithPageThumbnails on Foundry.
 - [x] **T3** (C1, C2) Run RealRemoteFileOperationsUITests/testRemoteQuickLookArrowsCrossPDFAndMarkdownPreviews through the guarded Foundry connection workflow and inspect PDF and Markdown captures.
 - [x] **T4** (C1, C2) Run RarInteractiveUITests/testInteractiveSession through the guarded Foundry archive workflow to inspect the affected local PDF at enlarged scale, select its second thumbnail and close with Space.
-- [ ] **T5** (C3) Measure the current and revised PDF loading and first draw on Foundry using the reported document and a long annotated document. Add and run focused DetoursPDFPreviewTests regressions for the reduced work.
+- [x] **T5** (C3) Measure the current and revised PDF loading and first draw on Foundry using the reported document and a long annotated document. Add and run focused DetoursPDFPreviewTests regressions for the reduced work.
 - [ ] **T6** (C3) Run PreviewFlashCaptureUITests/testPDFOpeningShowsContentWithinOneSecond and RealRemoteFileOperationsUITests/testRemoteQuickLookArrowsCrossPDFAndMarkdownPreviews on Foundry through guarded installed-smoke, inspect captures and record visible-content timing.
-- [ ] **T7** (C3) Run DetoursPDFPreviewTests, PreviewWindowContentTests and PreviewWebViewBackgroundTests on Foundry for PDF startup, annotation fidelity and lazy web-view lifecycle.
+- [x] **T7** (C3) Run DetoursPDFPreviewTests, PreviewWindowContentTests and PreviewWebViewBackgroundTests on Foundry for PDF startup, annotation fidelity and lazy web-view lifecycle.
 
 ## Build Log
+
+- **T5**, **T7** Foundry at a471074b passed the signed build and all 17 PDF/content/background checks in 2.036 seconds. The same 200-page annotated document loaded in 34.87 ms instead of 4317.92 ms. The original two-page document loaded in 46.20 ms and drew directly in 18.57 ms.
 
 - **C3** PDF previews no longer initialize or warm either WebKit view. PDF sizing precedes document assignment and the first-page destination precedes window reveal. Source and lint checks passed. Foundry verification follows.
 - **C3** A 200-page annotated document exposed 4.318 seconds of eager conversion on Foundry. Annotation preparation now follows visible-page and current-page changes, retains the viewing destination and skips link-only pages. Added a regression that opens a long document without converting its last page, then checks sharp searchable notes when that page is selected.
