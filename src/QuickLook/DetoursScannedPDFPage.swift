@@ -5,46 +5,64 @@ import PDFKit
 
 /// Scanned pages retain their original PDF text and geometry. Only the image drawing changes.
 final class DetoursScannedPDFPage: PDFPage {
-    private let imageLock = NSLock()
-    private let imageKey = UUID().uuidString
-    private var checkedScan = false
-    private var scan: PDFScanImage?
-    private var decodeCount = 0
+    // PDFKit's page factory does not initialize Swift stored properties on the page subclass.
+    private final class DrawingState {
+        let lock = NSLock()
+        let key = UUID().uuidString
+        var checkedScan = false
+        var scan: PDFScanImage?
+        var decodeCount = 0
+
+        deinit {
+            let key = key
+            DetoursScannedPDFPage.images.withLock { $0.removeAll { $0.key == key } }
+        }
+    }
+    private static let stateLock = NSLock()
+    nonisolated(unsafe) private static var stateKey: UInt8 = 0
+
+    private var drawingState: DrawingState {
+        Self.stateLock.withLock {
+            if let state = objc_getAssociatedObject(self, &Self.stateKey) as? DrawingState { return state }
+            let state = DrawingState()
+            objc_setAssociatedObject(self, &Self.stateKey, state, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+            return state
+        }
+    }
     private struct CachedImage: Sendable {
         let key: String
         let image: CGImage
     }
-    // Keep a bounded set strongly. NSCache can discard a scan before its first tile draws.
+    // Reuse full-resolution pixels across the page's tiles and its thumbnail.
     private static let images = OSAllocatedUnfairLock(initialState: [CachedImage]())
-
-    deinit {
-        let key = imageKey
-        Self.images.withLock { $0.removeAll { $0.key == key } }
-    }
 
     func prepareScan() {
         _ = decodedScan()
     }
 
     var hasPreparedScan: Bool {
-        imageLock.lock()
-        defer { imageLock.unlock() }
-        return scan != nil
+        let state = drawingState
+        return state.lock.withLock { state.scan != nil }
     }
 
-    var imageDecodeCount: Int { imageLock.withLock { decodeCount } }
+    var imageDecodeCount: Int {
+        let state = drawingState
+        return state.lock.withLock { state.decodeCount }
+    }
 
     private func decodedScan() -> (PDFScanImage, CGImage)? {
-        imageLock.lock()
-        defer { imageLock.unlock() }
-        if !checkedScan {
-            checkedScan = true
+        let state = drawingState
+        state.lock.lock()
+        defer { state.lock.unlock() }
+        if !state.checkedScan {
+            state.checkedScan = true
             if annotations.isEmpty, let pageRef {
-                scan = PDFScanImage.read(pageRef)
+                state.scan = PDFScanImage.read(pageRef)
             }
         }
-        guard let scan else { return nil }
-        if let image = Self.images.withLock({ $0.first { $0.key == imageKey }?.image }) {
+        guard let scan = state.scan else { return nil }
+        let key = state.key
+        if let image = Self.images.withLock({ $0.first { $0.key == key }?.image }) {
             return (scan, image)
         }
         guard let source = CGImageSourceCreateWithData(scan.data, nil),
@@ -58,9 +76,9 @@ final class DetoursScannedPDFPage: PDFPage {
               ] as CFDictionary),
               decoded.width == width, decoded.height == height,
               let image = decoded.copy(colorSpace: scan.colorSpace) else { return nil }
-        decodeCount += 1
+        state.decodeCount += 1
         Self.images.withLock { images in
-            images.append(CachedImage(key: imageKey, image: image))
+            images.append(CachedImage(key: key, image: image))
             var bytes = images.reduce(0) { $0 + $1.image.bytesPerRow * $1.image.height }
             while images.count > 1 && bytes > 128 * 1024 * 1024 {
                 let removed = images.removeFirst()
