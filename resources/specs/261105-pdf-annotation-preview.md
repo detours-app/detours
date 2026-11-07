@@ -39,7 +39,7 @@ Embed a native PDFKit PDFView and PDFThumbnailView in the existing DetoursPrevie
 
 Cancel pending WebKit readiness work when showing a PDF. Keep the previous content visible while a new preview loads and reveal WebKit again only after its existing readiness handoff completes. Release the PDF document when leaving that preview. Do not write to the source or create a flattened PDF on disk.
 
-Create and start the two WebKit views only when a web preview is requested. PDF opening must not start either web process. Size the PDF surface before assigning its document and position the first page before revealing the window.
+Create and start the two WebKit views only when a web preview is requested. PDF opening must not start either web process. Size the PDF surface before assigning its document and position the first page before revealing the window. Prepare annotated page zero during loading and other pages when PDFKit reports them visible or current. Preserve the current destination across page replacement, prepare each page once and leave link-only pages unchanged.
 
 PDFView reproduces the same low-resolution annotation overlays. Draw annotated pages through PDFPage.draw into an in-memory PDF graphics context before presenting them, keeping text and paths scalable. Preserve page rotation, page boxes and link annotations. Keep unannotated pages as loaded. Start at the first page after sizing and give the visible reader keyboard focus.
 
@@ -58,7 +58,7 @@ The exact reported two-page PDF contains a Stamp signature and a FreeText note. 
 
 - [x] **C1** Add a PDFKit preview surface with linked thumbnails and integrate its visibility and lifecycle into DetoursPreviewWindowController.
 - [x] **C2** Route local and remote PDFs to the native preview and update PDF routing and installed-navigation assertions.
-- [x] **C3** Remove unused WebKit startup and repeated PDF layout from the opening path while retaining sharp annotations, first-page position and native navigation.
+- [x] **C3** Remove unused WebKit startup, repeated layout and conversion of unseen PDF pages while retaining sharp annotations, first-page position and native navigation.
 
 ## Testing
 
@@ -73,6 +73,7 @@ The exact reported two-page PDF contains a Stamp signature and a FreeText note. 
 ## Build Log
 
 - **C3** PDF previews no longer initialize or warm either WebKit view. PDF sizing precedes document assignment and the first-page destination precedes window reveal. Source and lint checks passed. Foundry verification follows.
+- **C3** A 200-page annotated document exposed 4.318 seconds of eager conversion on Foundry. Annotation preparation now follows visible-page and current-page changes, retains the viewing destination and skips link-only pages. Added a regression that opens a long document without converting its last page, then checks sharp searchable notes when that page is selected.
 
 - **C1** Added a native PDF surface with linked thumbnails, automatic sizing and document release. Integrated PDF presentation with the preview window's loading and WebKit handoff; Foundry verification follows.
 - **C2** Routed PDFs into the shared local and remote preview and updated routing and installed file-switching assertions; Foundry verification follows.

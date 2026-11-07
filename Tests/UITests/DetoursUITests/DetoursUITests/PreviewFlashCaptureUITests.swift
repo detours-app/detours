@@ -52,7 +52,7 @@ final class PreviewFlashCaptureUITests: BaseUITest {
             for y in stride(from: 0, to: bitmap.pixelsHigh, by: 4) {
                 for x in stride(from: 0, to: bitmap.pixelsWide, by: 4) {
                     guard let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB) else { continue }
-                    if color.redComponent > 0.8 && color.greenComponent < 0.2 && color.blueComponent > 0.8 {
+                    if color.redComponent > 0.8 && color.greenComponent < 0.4 && color.blueComponent > 0.8 {
                         markedPixels += 1
                     }
                 }

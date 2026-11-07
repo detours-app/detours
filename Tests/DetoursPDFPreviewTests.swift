@@ -36,6 +36,33 @@ final class DetoursPDFPreviewTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(focused.convert(focused.bounds, to: first).maxY, first.bounds(for: .cropBox).maxY)
     }
 
+    func testUnseenPagesArePreparedWhenNavigatedTo() throws {
+        let directory = try createTempDirectory()
+        defer { cleanupTempDirectory(directory) }
+        let source = try makeDocument(in: directory)
+        let document = try XCTUnwrap(PDFDocument(url: source))
+        let first = try XCTUnwrap(document.page(at: 0))
+        for index in 2..<100 {
+            document.insert(try XCTUnwrap(first.copy() as? PDFPage), at: index)
+        }
+        XCTAssertTrue(document.write(to: source))
+        let original = try Data(contentsOf: source)
+        let preview = DetoursPDFPreviewView()
+        preview.frame = NSRect(x: 0, y: 0, width: 900, height: 700)
+
+        try preview.load(source)
+
+        let loaded = try XCTUnwrap(preview.pdfView.document)
+        let last = try XCTUnwrap(loaded.page(at: 99))
+        XCTAssertEqual(last.annotations.count, 2, "Opening must leave unseen annotation content unprocessed")
+        preview.pdfView.go(to: last)
+        let displayed = try XCTUnwrap(loaded.page(at: 99))
+        XCTAssertEqual(displayed.annotations.count, 1)
+        XCTAssertTrue(try XCTUnwrap(displayed.string).contains("Blue annotation"))
+        XCTAssertEqual(preview.pdfView.currentPage, displayed)
+        XCTAssertEqual(try Data(contentsOf: source), original)
+    }
+
     func testLoadingRetainsAnnotationsWithoutChangingSource() throws {
         let directory = try createTempDirectory()
         defer { cleanupTempDirectory(directory) }
