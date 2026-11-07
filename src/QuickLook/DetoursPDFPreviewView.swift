@@ -6,6 +6,8 @@ final class DetoursPDFPreviewView: NSView {
     let pdfView = PDFView()
     let thumbnails = PDFThumbnailView()
     private var thumbnailWidth: NSLayoutConstraint?
+    private var preparedPages: Set<Int> = []
+    private var isPreparingPages = false
 
     init() {
         super.init(frame: .zero)
@@ -15,6 +17,11 @@ final class DetoursPDFPreviewView: NSView {
         pdfView.displayDirection = .vertical
         pdfView.autoScales = true
         pdfView.setAccessibilityIdentifier("pdfPreview")
+        for name in [Notification.Name.PDFViewPageChanged, .PDFViewVisiblePagesChanged] {
+            NotificationCenter.default.addObserver(
+                self, selector: #selector(prepareVisiblePages), name: name, object: pdfView
+            )
+        }
 
         thumbnails.translatesAutoresizingMaskIntoConstraints = false
         thumbnails.pdfView = pdfView
@@ -47,23 +54,69 @@ final class DetoursPDFPreviewView: NSView {
         guard let document = PDFDocument(url: url) else {
             throw CocoaError(.fileReadCorruptFile, userInfo: [NSURLErrorKey: url])
         }
-        for index in 0..<document.pageCount {
-            guard let page = document.page(at: index), !page.annotations.isEmpty else { continue }
+        if let page = document.page(at: 0), needsRendering(page) {
             let rendered = try renderedPage(page)
-            document.removePage(at: index)
-            document.insert(rendered, at: index)
+            document.removePage(at: 0)
+            document.insert(rendered, at: 0)
         }
+        preparedPages = [0]
+        isPreparingPages = true
         thumbnails.isHidden = document.pageCount < 2
         thumbnailWidth?.constant = thumbnails.isHidden ? 0 : 110
         layoutSubtreeIfNeeded()
         pdfView.autoScales = true
         pdfView.document = document
+        isPreparingPages = false
+        try renderVisiblePages()
     }
 
     func showFirstPage() {
         guard let page = pdfView.document?.page(at: 0) else { return }
         let bounds = page.bounds(for: pdfView.displayBox)
         pdfView.go(to: PDFDestination(page: page, at: NSPoint(x: bounds.minX, y: bounds.maxY)))
+    }
+
+    @objc private func prepareVisiblePages() {
+        do {
+            try renderVisiblePages()
+        } catch {
+            FileOperationQueue.shared.presentError(error)
+        }
+    }
+
+    private func needsRendering(_ page: PDFPage) -> Bool {
+        page.annotations.contains { $0.type != "Link" }
+    }
+
+    private func renderVisiblePages() throws {
+        guard !isPreparingPages, let document = pdfView.document else { return }
+        var pages = pdfView.visiblePages
+        if let current = pdfView.currentPage { pages.append(current) }
+        let indexes = Set(pages.map { document.index(for: $0) })
+            .filter { $0 < document.pageCount && !preparedPages.contains($0) }
+        guard !indexes.isEmpty else { return }
+        isPreparingPages = true
+        defer { isPreparingPages = false }
+
+        let destination = pdfView.currentDestination
+        let destinationIndex = destination?.page.map { document.index(for: $0) }
+        var changed = false
+        for index in indexes.sorted() {
+            guard let page = document.page(at: index) else { continue }
+            if needsRendering(page) {
+                let rendered = try renderedPage(page)
+                document.removePage(at: index)
+                document.insert(rendered, at: index)
+                changed = true
+            }
+            preparedPages.insert(index)
+        }
+        guard changed else { return }
+        pdfView.layoutDocumentView()
+        if let destination, let destinationIndex,
+           let page = document.page(at: destinationIndex) {
+            pdfView.go(to: PDFDestination(page: page, at: destination.point))
+        }
     }
 
     /// PDFView rasterizes annotation overlays at a lower resolution than its page tiles. Drawing
@@ -106,6 +159,7 @@ final class DetoursPDFPreviewView: NSView {
     }
 
     func clear() {
+        preparedPages.removeAll()
         pdfView.document = nil
     }
 
