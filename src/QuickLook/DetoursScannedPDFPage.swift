@@ -62,7 +62,12 @@ final class DetoursScannedPDFPage: PDFPage {
         }
         guard let scan = state.scan else { return nil }
         let key = state.key
-        if let image = Self.images.withLock({ $0.first { $0.key == key }?.image }) {
+        if let image = Self.images.withLock({ images -> CGImage? in
+            guard let index = images.firstIndex(where: { $0.key == key }) else { return nil }
+            let cached = images.remove(at: index)
+            images.append(cached)
+            return cached.image
+        }) {
             return (scan, image)
         }
         guard let source = CGImageSourceCreateWithData(scan.data, nil),
@@ -80,7 +85,7 @@ final class DetoursScannedPDFPage: PDFPage {
         Self.images.withLock { images in
             images.append(CachedImage(key: key, image: image))
             var bytes = images.reduce(0) { $0 + $1.image.bytesPerRow * $1.image.height }
-            while images.count > 1 && bytes > 128 * 1024 * 1024 {
+            while images.count > 1 && bytes > 256 * 1024 * 1024 {
                 let removed = images.removeFirst()
                 bytes -= removed.image.bytesPerRow * removed.image.height
             }

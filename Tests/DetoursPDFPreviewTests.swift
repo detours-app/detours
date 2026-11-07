@@ -5,6 +5,95 @@ import XCTest
 
 @MainActor
 final class DetoursPDFPreviewTests: XCTestCase {
+    func testReturningToDocumentReusesItsPreparedPages() throws {
+        let directory = try createTempDirectory()
+        defer { cleanupTempDirectory(directory) }
+        let first = try makeDocument(in: directory)
+        let second = try makeDocument(in: directory, name: "second.pdf")
+        let preview = DetoursPDFPreviewView()
+        try preview.load(first)
+        let document = try XCTUnwrap(preview.pdfView.document)
+        let page = try XCTUnwrap(document.page(at: 0))
+
+        try preview.load(second)
+        try preview.load(first)
+
+        XCTAssertTrue(preview.pdfView.document === document)
+        XCTAssertTrue(preview.pdfView.document?.page(at: 0) === page)
+        XCTAssertTrue(try XCTUnwrap(page.string).contains("Blue annotation"))
+    }
+
+    func testHiddenDocumentIsReusedUntilPreviewCloses() throws {
+        let directory = try createTempDirectory()
+        defer { cleanupTempDirectory(directory) }
+        let source = try makeDocument(in: directory)
+        let preview = DetoursPDFPreviewView()
+        try preview.load(source)
+        let document = try XCTUnwrap(preview.pdfView.document)
+
+        preview.clear(keepingRecentDocuments: true)
+        XCTAssertNil(preview.pdfView.document)
+        try preview.load(source)
+        XCTAssertTrue(preview.pdfView.document === document)
+
+        preview.clear()
+        try preview.load(source)
+        XCTAssertFalse(preview.pdfView.document === document)
+    }
+
+    func testRecentDocumentsEvictTheLeastRecentlyViewed() throws {
+        let directory = try createTempDirectory()
+        defer { cleanupTempDirectory(directory) }
+        let urls = try (0..<4).map { try makeDocument(in: directory, name: "document-\($0).pdf") }
+        let preview = DetoursPDFPreviewView()
+        try preview.load(urls[0])
+        let first = try XCTUnwrap(preview.pdfView.document)
+        try preview.load(urls[1])
+        let second = try XCTUnwrap(preview.pdfView.document)
+        try preview.load(urls[2])
+        try preview.load(urls[0])
+
+        try preview.load(urls[3])
+        try preview.load(urls[0])
+        XCTAssertTrue(preview.pdfView.document === first)
+        try preview.load(urls[1])
+        XCTAssertFalse(preview.pdfView.document === second)
+    }
+
+    func testChangedFileReloadsEvenWhenSizeAndModificationDateMatch() throws {
+        for atomicReplacement in [false, true] {
+            let directory = try createTempDirectory()
+            defer { cleanupTempDirectory(directory) }
+            let source = try makeDocument(in: directory)
+            let replacement = try makeDocument(in: directory, name: "replacement.pdf", note: "Rose annotation")
+            let modified = Date(timeIntervalSince1970: 1_000)
+            var originalData = try Data(contentsOf: source)
+            var newData = try Data(contentsOf: replacement)
+            let length = max(originalData.count, newData.count)
+            originalData.append(Data(repeating: 10, count: length - originalData.count))
+            newData.append(Data(repeating: 10, count: length - newData.count))
+            try originalData.write(to: source)
+            try FileManager.default.setAttributes([.modificationDate: modified], ofItemAtPath: source.path)
+            XCTAssertEqual(originalData.count, newData.count)
+            let preview = DetoursPDFPreviewView()
+            try preview.load(source)
+            let original = try XCTUnwrap(preview.pdfView.document)
+
+            if atomicReplacement {
+                try newData.write(to: source, options: .atomic)
+            } else {
+                let file = try FileHandle(forWritingTo: source)
+                try file.write(contentsOf: newData)
+                try file.close()
+            }
+            try FileManager.default.setAttributes([.modificationDate: modified], ofItemAtPath: source.path)
+            try preview.load(source)
+
+            XCTAssertFalse(preview.pdfView.document === original)
+            XCTAssertTrue(try XCTUnwrap(preview.pdfView.document?.page(at: 0)?.string).contains("Rose annotation"))
+        }
+    }
+
     func testPDFOpeningDoesNotStartWebViewers() throws {
         let directory = try createTempDirectory()
         defer { cleanupTempDirectory(directory) }
@@ -167,14 +256,15 @@ final class DetoursPDFPreviewTests: XCTestCase {
         XCTAssertTrue(preview.pdfView.document === current)
     }
 
-    private func makeDocument(in directory: URL) throws -> URL {
+    private func makeDocument(in directory: URL, name: String = "annotated.pdf",
+                              note contents: String = "Blue annotation") throws -> URL {
         let document = PDFDocument()
         let first = PDFPage()
         first.setBounds(NSRect(x: 0, y: 0, width: 612, height: 792), for: .mediaBox)
         let note = PDFAnnotation(
             bounds: NSRect(x: 80, y: 100, width: 250, height: 30), forType: .freeText, withProperties: nil
         )
-        note.contents = "Blue annotation"
+        note.contents = contents
         note.fontColor = .blue
         first.addAnnotation(note)
         let link = PDFAnnotation(
@@ -184,7 +274,7 @@ final class DetoursPDFPreviewTests: XCTestCase {
         first.addAnnotation(link)
         document.insert(first, at: 0)
         document.insert(PDFPage(), at: 1)
-        let source = directory.appendingPathComponent("annotated.pdf")
+        let source = directory.appendingPathComponent(name)
         XCTAssertTrue(document.write(to: source))
         return source
     }

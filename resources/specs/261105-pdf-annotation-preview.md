@@ -2,7 +2,7 @@
 
 ## Meta
 
-- Status: Complete
+- Status: In progress
 - Branch: main
 
 ## Business
@@ -37,7 +37,7 @@ PDF editing and annotation tools.
 
 Embed a native PDFKit PDFView and PDFThumbnailView in the existing DetoursPreviewWindowController. Route PDFs to that controller for local files and downloaded remote files. Keep the original URL as the source for Open in System Preview. Use continuous vertical pages, automatic initial sizing and native zoom. Show a compact vertical thumbnail sidebar for multipage documents. Reuse theme surfaces, the existing title bar, saved frame and key handling.
 
-Cancel pending WebKit readiness work when showing a PDF. Keep the previous content visible while a new preview loads and reveal WebKit again only after its existing readiness handoff completes. Release the PDF document when leaving that preview. Do not write to the source or create a flattened PDF on disk.
+Cancel pending WebKit readiness work when showing a PDF. Keep the previous content visible while a new preview loads and reveal WebKit again only after its existing readiness handoff completes. Retain up to three recent PDF documents within a 32 MiB source-size budget and reuse their prepared pages when switching back. Limit the shared decoded scan cache to 256 MiB and evict the least recently used images first. Check file identity, size and modification/change timestamps before reuse. Clear retained documents when the preview closes. Do not write to the source or create a flattened PDF on disk.
 
 Create and start the two WebKit views only when a web preview is requested. PDF opening must not start either web process. Size the PDF surface before assigning its document and position the first page before revealing the window. Prepare annotated page zero during loading and other pages when PDFKit reports them visible or current. Preserve the current destination across page replacement, prepare each page once and leave link-only pages unchanged.
 
@@ -60,6 +60,7 @@ The exact reported two-page PDF contains a Stamp signature and a FreeText note. 
 - [x] **C2** Route local and remote PDFs to the native preview and update PDF routing and installed-navigation assertions.
 - [x] **C3** Remove unused WebKit startup, repeated layout and conversion of unseen PDF pages while retaining sharp annotations, first-page position and native navigation.
 - [x] **C4** Remove the reported scanned PDF's image decoding delay without losing page detail, navigation or original content.
+- [x] **C5** Reuse recent PDF documents and their prepared pages while switching files, with bounded retention and fresh content after edits or replacement.
 
 ## Testing
 
@@ -71,8 +72,11 @@ The exact reported two-page PDF contains a Stamp signature and a FreeText note. 
 - [x] **T6** (C3) Run PreviewFlashCaptureUITests/testPDFOpeningShowsContentWithinOneSecond and RealRemoteFileOperationsUITests/testRemoteQuickLookArrowsCrossPDFAndMarkdownPreviews on Foundry through guarded installed-smoke, inspect captures and record visible-content timing.
 - [x] **T7** (C3) Run DetoursPDFPreviewTests, PreviewWindowContentTests and PreviewWebViewBackgroundTests on Foundry for PDF startup, annotation fidelity and lazy web-view lifecycle.
 - [x] **T8** (C4) Measure the exact reported image PDF on Foundry, run RarInteractiveUITests/testInteractiveSession for before/after opening captures, and run DetoursScannedPDFPageTests and DetoursPDFPreviewTests for the rendering change.
+- [ ] **T9** (C5) Run DetoursPDFPreviewTests and DetoursScannedPDFPageTests on Foundry for document and bitmap reuse, changed-file invalidation, eviction and release. Compare exact-document switching before and after the cache and inspect back-and-forth captures through guarded RarInteractiveUITests/testInteractiveSession.
 
 ## Build Log
+
+- **C5** Retain the three most recently viewed documents within the source-size budget, including their prepared-page state. File identity and nanosecond modification/change timestamps invalidate old content. Web previews retain recent PDFs and closing the preview releases them. The decoded-image cache now keeps recently used scans first within its fixed budget. Foundry verification follows.
 
 - **C4** Delivered the intact signed build verified at 910a5977 on Foundry to Spectre with one installation and one relaunch. Transfer checksum, strict signature verification and full bundle comparison passed. The executable UUID matches 624D22E1-1A72-3B74-913D-EC07E65AC8C7 on both machines.
 

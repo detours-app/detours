@@ -349,7 +349,7 @@ final class DetoursPreviewWindowController: NSWindowController {
         visibleWebView = loadingWebView
         loadingWebView = retired
         pdfPreview.isHidden = true
-        pdfPreview.clear()
+        pdfPreview.clear(keepingRecentDocuments: true)
         window?.makeFirstResponder(visibleWebView)
         hasShownAnything = true
         window?.contentView?.layoutSubtreeIfNeeded()

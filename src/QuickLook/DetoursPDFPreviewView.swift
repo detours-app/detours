@@ -1,4 +1,5 @@
 import AppKit
+import Darwin
 import PDFKit
 
 @MainActor
@@ -6,8 +7,46 @@ final class DetoursPDFPreviewView: NSView {
     let pdfView = PDFView()
     let thumbnails = PDFThumbnailView()
     private var thumbnailWidth: NSLayoutConstraint?
-    private var preparedPages: Set<Int> = []
+    private var currentDocument: CachedDocument?
+    private var recentDocuments: [CachedDocument] = []
     private var isPreparingPages = false
+
+    private struct FileVersion: Equatable {
+        let device: Int32
+        let inode: UInt64
+        let byteCount: Int64
+        let modifiedSeconds: Int
+        let modifiedNanoseconds: Int
+        let changedSeconds: Int
+        let changedNanoseconds: Int
+
+        init(_ url: URL) throws {
+            var info = stat()
+            guard url.path.withCString({ Darwin.stat($0, &info) }) == 0 else {
+                throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno), userInfo: [NSURLErrorKey: url])
+            }
+            device = info.st_dev
+            inode = info.st_ino
+            byteCount = info.st_size
+            modifiedSeconds = info.st_mtimespec.tv_sec
+            modifiedNanoseconds = info.st_mtimespec.tv_nsec
+            changedSeconds = info.st_ctimespec.tv_sec
+            changedNanoseconds = info.st_ctimespec.tv_nsec
+        }
+    }
+
+    private final class CachedDocument {
+        let url: URL
+        let version: FileVersion
+        let document: PDFDocument
+        var preparedPages: Set<Int> = [0]
+
+        init(url: URL, version: FileVersion, document: PDFDocument) {
+            self.url = url
+            self.version = version
+            self.document = document
+        }
+    }
 
     init() {
         super.init(frame: .zero)
@@ -51,6 +90,32 @@ final class DetoursPDFPreviewView: NSView {
     }
 
     func load(_ url: URL) throws {
+        let key = url.standardizedFileURL
+        let version = try FileVersion(key)
+        recentDocuments.removeAll { $0.url == key && $0.version != version }
+        let cached: CachedDocument
+        if let index = recentDocuments.firstIndex(where: { $0.url == key }) {
+            cached = recentDocuments.remove(at: index)
+            (cached.document.page(at: 0) as? DetoursScannedPDFPage)?.prepareScan()
+        } else {
+            cached = CachedDocument(url: key, version: version, document: try prepareDocument(url))
+        }
+        recentDocuments.append(cached)
+        while recentDocuments.count > 3 || recentDocuments.reduce(Int64(0), { $0 + $1.version.byteCount }) > 32 * 1024 * 1024 {
+            recentDocuments.removeFirst()
+        }
+        isPreparingPages = true
+        currentDocument = cached
+        thumbnails.isHidden = cached.document.pageCount < 2
+        thumbnailWidth?.constant = thumbnails.isHidden ? 0 : 110
+        layoutSubtreeIfNeeded()
+        pdfView.autoScales = true
+        pdfView.document = cached.document
+        isPreparingPages = false
+        try renderVisiblePages()
+    }
+
+    private func prepareDocument(_ url: URL) throws -> PDFDocument {
         guard let document = PDFDocument(url: url) else {
             throw CocoaError(.fileReadCorruptFile, userInfo: [NSURLErrorKey: url])
         }
@@ -61,15 +126,7 @@ final class DetoursPDFPreviewView: NSView {
             document.removePage(at: 0)
             document.insert(rendered, at: 0)
         }
-        preparedPages = [0]
-        isPreparingPages = true
-        thumbnails.isHidden = document.pageCount < 2
-        thumbnailWidth?.constant = thumbnails.isHidden ? 0 : 110
-        layoutSubtreeIfNeeded()
-        pdfView.autoScales = true
-        pdfView.document = document
-        isPreparingPages = false
-        try renderVisiblePages()
+        return document
     }
 
     func showFirstPage() {
@@ -91,11 +148,12 @@ final class DetoursPDFPreviewView: NSView {
     }
 
     private func renderVisiblePages() throws {
-        guard !isPreparingPages, let document = pdfView.document else { return }
+        guard !isPreparingPages, let cached = currentDocument,
+              let document = pdfView.document, document === cached.document else { return }
         var pages = pdfView.visiblePages
         if let current = pdfView.currentPage { pages.append(current) }
         let indexes = Set(pages.map { document.index(for: $0) })
-            .filter { $0 < document.pageCount && !preparedPages.contains($0) }
+            .filter { $0 < document.pageCount && !cached.preparedPages.contains($0) }
         guard !indexes.isEmpty else { return }
         isPreparingPages = true
         defer { isPreparingPages = false }
@@ -112,7 +170,7 @@ final class DetoursPDFPreviewView: NSView {
                 document.insert(rendered, at: index)
                 changed = true
             }
-            preparedPages.insert(index)
+            cached.preparedPages.insert(index)
         }
         guard changed else { return }
         pdfView.layoutDocumentView()
@@ -161,9 +219,10 @@ final class DetoursPDFPreviewView: NSView {
         return page
     }
 
-    func clear() {
-        preparedPages.removeAll()
+    func clear(keepingRecentDocuments: Bool = false) {
+        currentDocument = nil
         pdfView.document = nil
+        if !keepingRecentDocuments { recentDocuments.removeAll() }
     }
 
     func applyTheme(_ theme: Theme) {

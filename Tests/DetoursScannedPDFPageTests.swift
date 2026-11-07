@@ -6,6 +6,34 @@ import XCTest
 
 @MainActor
 final class DetoursScannedPDFPageTests: XCTestCase {
+    func testSwitchingBetweenFullResolutionScansReusesDecodedPages() throws {
+        let directory = try createTempDirectory()
+        defer { cleanupTempDirectory(directory) }
+        let firstURL = directory.appendingPathComponent("first.pdf")
+        let secondURL = directory.appendingPathComponent("second.pdf")
+        let source = try XCTUnwrap(PDFDocument(data: scannedPDF(pixelWidth: 2479, pixelHeight: 3504)))
+        source.insert(try XCTUnwrap(source.page(at: 0)?.copy() as? PDFPage), at: 1)
+        XCTAssertTrue(source.write(to: firstURL))
+        try FileManager.default.copyItem(at: firstURL, to: secondURL)
+        let preview = DetoursPDFPreviewView()
+        preview.frame = NSRect(x: 0, y: 0, width: 900, height: 700)
+        try preview.load(firstURL)
+        let document = try XCTUnwrap(preview.pdfView.document)
+        let first = try XCTUnwrap(document.page(at: 0) as? DetoursScannedPDFPage)
+        let second = try XCTUnwrap(document.page(at: 1) as? DetoursScannedPDFPage)
+        preview.pdfView.go(to: second)
+
+        try preview.load(secondURL)
+        preview.pdfView.go(to: try XCTUnwrap(preview.pdfView.document?.page(at: 1)))
+        try preview.load(firstURL)
+        _ = try pixels(first, box: .mediaBox)
+        _ = try pixels(second, box: .mediaBox)
+
+        XCTAssertTrue(preview.pdfView.document === document)
+        XCTAssertEqual(first.imageDecodeCount, 1)
+        XCTAssertEqual(second.imageDecodeCount, 1)
+    }
+
     func testScannedPageIsPreparedWhenNavigatedTo() throws {
         let directory = try createTempDirectory()
         defer { cleanupTempDirectory(directory) }
