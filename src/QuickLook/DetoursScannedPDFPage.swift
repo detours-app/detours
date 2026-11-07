@@ -1,19 +1,26 @@
 import AppKit
 import ImageIO
+import os
 import PDFKit
 
 /// Scanned pages retain their original PDF text and geometry. Only the image drawing changes.
 final class DetoursScannedPDFPage: PDFPage {
     private let imageLock = NSLock()
-    private let imageKey = UUID().uuidString as NSString
+    private let imageKey = UUID().uuidString
     private var checkedScan = false
     private var scan: PDFScanImage?
-    // NSCache is thread safe. PDFKit draws page tiles and thumbnails on different queues.
-    nonisolated(unsafe) private static let images: NSCache<NSString, CGImage> = {
-        let cache = NSCache<NSString, CGImage>()
-        cache.totalCostLimit = 128 * 1024 * 1024
-        return cache
-    }()
+    private var decodeCount = 0
+    private struct CachedImage: Sendable {
+        let key: String
+        let image: CGImage
+    }
+    // Keep a bounded set strongly. NSCache can discard a scan before its first tile draws.
+    private static let images = OSAllocatedUnfairLock(initialState: [CachedImage]())
+
+    deinit {
+        let key = imageKey
+        Self.images.withLock { $0.removeAll { $0.key == key } }
+    }
 
     func prepareScan() {
         _ = decodedScan()
@@ -25,6 +32,8 @@ final class DetoursScannedPDFPage: PDFPage {
         return scan != nil
     }
 
+    var imageDecodeCount: Int { imageLock.withLock { decodeCount } }
+
     private func decodedScan() -> (PDFScanImage, CGImage)? {
         imageLock.lock()
         defer { imageLock.unlock() }
@@ -35,7 +44,7 @@ final class DetoursScannedPDFPage: PDFPage {
             }
         }
         guard let scan else { return nil }
-        if let image = Self.images.object(forKey: imageKey) {
+        if let image = Self.images.withLock({ $0.first { $0.key == imageKey }?.image }) {
             return (scan, image)
         }
         guard let source = CGImageSourceCreateWithData(scan.data, nil),
@@ -49,7 +58,15 @@ final class DetoursScannedPDFPage: PDFPage {
               ] as CFDictionary),
               decoded.width == width, decoded.height == height,
               let image = decoded.copy(colorSpace: scan.colorSpace) else { return nil }
-        Self.images.setObject(image, forKey: imageKey, cost: image.bytesPerRow * image.height)
+        decodeCount += 1
+        Self.images.withLock { images in
+            images.append(CachedImage(key: imageKey, image: image))
+            var bytes = images.reduce(0) { $0 + $1.image.bytesPerRow * $1.image.height }
+            while images.count > 1 && bytes > 128 * 1024 * 1024 {
+                let removed = images.removeFirst()
+                bytes -= removed.image.bytesPerRow * removed.image.height
+            }
+        }
         return (scan, image)
     }
 
