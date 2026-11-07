@@ -52,8 +52,9 @@ final class RarInteractiveUITests: BaseUITest {
                 throw InteractiveError.invalidCommand("Timed out waiting for interactive command \(sequence)")
             }
             let command = try JSONDecoder().decode(Command.self, from: Data(contentsOf: commandURL))
+            let started = Date()
             let detail = try execute(command)
-            try capture(sequence: sequence, detail: detail)
+            try capture(sequence: sequence, detail: detail, started: started)
             if command.action == "finish" { return }
         }
         XCTFail("Interactive command limit reached without a finish command")
@@ -143,8 +144,9 @@ final class RarInteractiveUITests: BaseUITest {
         return flags
     }
 
-    private func capture(sequence: Int, detail: String) throws {
+    private func capture(sequence: Int, detail: String, started: Date? = nil) throws {
         let screenshot = app.screenshot()
+        let detail = detail + (started.map { String(format: " capture_seconds=%.3f", Date().timeIntervalSince($0)) } ?? "")
         let prefix = uiTestControlRootURL.appendingPathComponent("manual-\(sequence)")
         try screenshot.pngRepresentation.write(to: prefix.appendingPathExtension("png"), options: .atomic)
         try app.debugDescription.write(to: prefix.appendingPathExtension("txt"), atomically: true, encoding: .utf8)
