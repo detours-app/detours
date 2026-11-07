@@ -53,12 +53,11 @@ final class DetoursPDFPreviewView: NSView {
             document.removePage(at: index)
             document.insert(rendered, at: index)
         }
-        pdfView.document = document
         thumbnails.isHidden = document.pageCount < 2
         thumbnailWidth?.constant = thumbnails.isHidden ? 0 : 110
         layoutSubtreeIfNeeded()
         pdfView.autoScales = true
-        pdfView.layoutDocumentView()
+        pdfView.document = document
     }
 
     func showFirstPage() {

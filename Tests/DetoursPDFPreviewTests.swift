@@ -5,6 +5,22 @@ import XCTest
 
 @MainActor
 final class DetoursPDFPreviewTests: XCTestCase {
+    func testPDFOpeningDoesNotStartWebViewers() throws {
+        let directory = try createTempDirectory()
+        defer { cleanupTempDirectory(directory) }
+        let source = try makeDocument(in: directory)
+        let preview = DetoursPreviewWindowController(theme: .dark, frameAutosaveName: UUID().uuidString)
+        defer { preview.close(notifyingDelegate: false) }
+
+        XCTAssertFalse(preview.hasPreparedWebViews)
+        preview.present(previewURL: source, title: source.lastPathComponent, theme: .dark)
+
+        XCTAssertTrue(preview.showsLoadedContent)
+        XCTAssertFalse(preview.hasPreparedWebViews)
+        preview.update(previewURL: source, title: source.lastPathComponent, theme: .light)
+        XCTAssertFalse(preview.hasPreparedWebViews)
+    }
+
     func testPDFReceivesKeyboardFocusWhenPresented() throws {
         let directory = try createTempDirectory()
         defer { cleanupTempDirectory(directory) }
