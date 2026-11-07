@@ -233,9 +233,13 @@ Excel **.xlsx** previews show the first non-hidden worksheet, or the first sheet
 
 ### Preview controls and limits
 
+PDFs open at the top of the first page in a native reader with continuous scrolling and zoom. Multipage documents have a thumbnail sidebar. Notes and signatures scale with the page without changing the original file.
+
+While the preview stays open, Detours keeps up to three recent PDFs ready within a combined 32 MiB source-file limit. Returning to one reuses its prepared pages, including after viewing a text file or image. Changed files reload, and closing the preview clears these retained documents. A first visit still needs to prepare the page.
+
 - **Option-W** or View → Wrap Lines in Preview changes wrapping. In tables, it switches between full values and one-line rows.
 - **Option-P** or View → Open in System Preview hands the current file to macOS Quick Look. Moving to another file returns to its usual viewer.
-- Images and PDFs use the Detours window. PDF previews include page thumbnails, page-by-page navigation and zoom. RTF uses the system viewer.
+- Images use the Detours window. RTF uses the system viewer.
 - Remote previews download before display, with a **100 MB** limit per file. The first download shows a loading window; moving between files keeps the current preview visible until the next one is ready.
 - A symbolic link previews its target under the target's name. A folder, or a link to a folder, closes the preview.
 
