@@ -74,6 +74,8 @@ The exact reported two-page PDF contains a Stamp signature and a FreeText note. 
 
 ## Build Log
 
+- **C4** Newly visible scanned pages are prepared during page navigation, before their drawing tiles request the bitmap. Added a navigation regression and consecutive native screenshot capture for the exact document's second page.
+
 - **C4** The reported PDF contains full-page JPEG 2000 images and invisible searchable text. A PDFPage subclass decodes eligible scans through ImageIO at full resolution, retains the original PDF text and geometry, and reuses decoded images across tiles and thumbnails. Pages with visible text, vector marks, annotations or unsupported graphics states keep the complete PDF renderer. Apple's [custom page drawing](https://developer.apple.com/documentation/pdfkit/custom-graphics) supplies the supported integration point. Foundry verification follows.
 
 - **C3** Delivered the intact signed app verified on Foundry to Spectre with one installation and one relaunch. Transfer checksum, strict signature verification and full bundle comparison passed. The installed executable UUID C7A92E1A-C945-375F-88A8-E1574E60D6AF matches Foundry.

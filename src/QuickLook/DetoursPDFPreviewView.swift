@@ -105,6 +105,7 @@ final class DetoursPDFPreviewView: NSView {
         var changed = false
         for index in indexes.sorted() {
             guard let page = document.page(at: index) else { continue }
+            (page as? DetoursScannedPDFPage)?.prepareScan()
             if needsRendering(page) {
                 let rendered = try renderedPage(page)
                 document.removePage(at: index)
