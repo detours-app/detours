@@ -2,6 +2,7 @@
 
 | Check | Commit | Result |
 | --- | --- | --- |
+| Scanned PDF renderer build, 2026-11-07 | `230152e4` | FAIL before tests. Swift rejected incorrect optional handling for the Core Graphics scanner, unqualified static callback helpers and a missing stream format pointer. Corrected these API declarations and added matching scanner resource releases. |
 | Reported PDF installed reproduction, 2026-11-07 | `99d9d520` | FAIL performance. The guarded Foundry interactive run completed, and its first opening capture shows the exact reported document as a blank white page with empty thumbnails. The same embedded image decodes at full resolution through ImageIO in 324 ms. Evidence is rar-manual-pdf-real-before-261107. |
 | Reported PDF installed baseline preflight, 2026-11-07 | `ecfeeafe` | FAIL before build or tests. Archiving the PDF spec exposed a missing completed-spec census entry. Reopened the spec for the unresolved image rendering delay. No UI test ran in rar-manual-pdf-real-before-261107. |
 | Reported image PDF opening, 2026-11-07 | `ecfeeafe` | FAIL performance. The newly reported two-page PDF has no annotations. Foundry's production view loads it in 9.94 ms but directly drawing its first page takes 1656.84 ms. The earlier synthetic opening check does not prove this document opens quickly. Installed reproduction and rendering diagnosis are in progress. |

@@ -71,12 +71,15 @@ private struct PDFScanImage {
     let clip: CGRect
 
     static func read(_ page: CGPDFPage) -> PDFScanImage? {
-        guard let content = CGPDFContentStreamCreateWithPage(page),
-              let table = CGPDFOperatorTableCreate() else { return nil }
+        let content = CGPDFContentStreamCreateWithPage(page)
+        defer { CGPDFContentStreamRelease(content) }
+        guard let table = CGPDFOperatorTableCreate() else { return nil }
+        defer { CGPDFOperatorTableRelease(table) }
         let scan = PDFScanParser(bounds: page.getBoxRect(.mediaBox))
         scan.register(table)
-        guard let scanner = CGPDFScannerCreate(content, table, Unmanaged.passUnretained(scan).toOpaque()),
-              CGPDFScannerScan(scanner), scan.valid, scan.stack.isEmpty else { return nil }
+        let scanner = CGPDFScannerCreate(content, table, Unmanaged.passUnretained(scan).toOpaque())
+        defer { CGPDFScannerRelease(scanner) }
+        guard CGPDFScannerScan(scanner), scan.valid, scan.stack.isEmpty else { return nil }
         return scan.image
     }
 }
@@ -105,59 +108,59 @@ private final class PDFScanParser {
 
     func register(_ table: CGPDFOperatorTableRef) {
         CGPDFOperatorTableSetCallback(table, "q") { _, info in
-            let parser = parser(info)
+            let parser = PDFScanParser.parser(info)
             parser.stack.append(parser.state)
         }
         CGPDFOperatorTableSetCallback(table, "Q") { _, info in
-            let parser = parser(info)
+            let parser = PDFScanParser.parser(info)
             guard let state = parser.stack.popLast() else { parser.valid = false; return }
             parser.state = state
         }
         CGPDFOperatorTableSetCallback(table, "cm") { scanner, info in
-            let parser = parser(info)
-            guard let values = numbers(scanner, count: 6) else { parser.valid = false; return }
+            let parser = PDFScanParser.parser(info)
+            guard let values = PDFScanParser.numbers(scanner, count: 6) else { parser.valid = false; return }
             let matrix = CGAffineTransform(a: values[0], b: values[1], c: values[2],
                                           d: values[3], tx: values[4], ty: values[5])
             parser.state.transform = matrix.concatenating(parser.state.transform)
         }
         CGPDFOperatorTableSetCallback(table, "re") { scanner, info in
-            let parser = parser(info)
+            let parser = PDFScanParser.parser(info)
             guard parser.rectangle == nil, parser.state.transform.b == 0, parser.state.transform.c == 0,
-                  let values = numbers(scanner, count: 4) else { parser.valid = false; return }
+                  let values = PDFScanParser.numbers(scanner, count: 4) else { parser.valid = false; return }
             parser.rectangle = CGRect(x: values[0], y: values[1], width: values[2], height: values[3])
                 .applying(parser.state.transform)
         }
         for operation in ["W", "W*"] {
             CGPDFOperatorTableSetCallback(table, operation) { _, info in
-                let parser = parser(info)
+                let parser = PDFScanParser.parser(info)
                 guard let rectangle = parser.rectangle else { parser.valid = false; return }
                 parser.state.clip = parser.state.clip.intersection(rectangle)
             }
         }
-        CGPDFOperatorTableSetCallback(table, "n") { _, info in parser(info).rectangle = nil }
+        CGPDFOperatorTableSetCallback(table, "n") { _, info in PDFScanParser.parser(info).rectangle = nil }
         CGPDFOperatorTableSetCallback(table, "gs") { scanner, info in
-            parser(info).readGraphicsState(scanner)
+            PDFScanParser.parser(info).readGraphicsState(scanner)
         }
         CGPDFOperatorTableSetCallback(table, "Tr") { scanner, info in
-            let parser = parser(info)
+            let parser = PDFScanParser.parser(info)
             if !CGPDFScannerPopInteger(scanner, &parser.state.textMode) { parser.valid = false }
         }
         for operation in ["Tj", "TJ", "'", "\""] {
             CGPDFOperatorTableSetCallback(table, operation) { _, info in
-                let parser = parser(info)
+                let parser = PDFScanParser.parser(info)
                 if parser.state.textMode != 3 && !(parser.state.textMode == 0 && parser.state.fillAlpha == 0) {
                     parser.valid = false
                 }
             }
         }
-        CGPDFOperatorTableSetCallback(table, "Do") { scanner, info in parser(info).readImage(scanner) }
+        CGPDFOperatorTableSetCallback(table, "Do") { scanner, info in PDFScanParser.parser(info).readImage(scanner) }
         for operation in ["m", "l", "c", "v", "y", "h", "S", "s", "f", "F", "f*", "B", "B*",
                           "b", "b*", "sh", "BI", "ID", "EI", "BDC", "BMC", "EMC", "BX", "EX"] {
-            CGPDFOperatorTableSetCallback(table, operation) { _, info in parser(info).valid = false }
+            CGPDFOperatorTableSetCallback(table, operation) { _, info in PDFScanParser.parser(info).valid = false }
         }
     }
 
-    private static func numbers(_ scanner: CGPDFScannerRef?, count: Int) -> [CGFloat]? {
+    private static func numbers(_ scanner: CGPDFScannerRef, count: Int) -> [CGFloat]? {
         var values = [CGFloat](repeating: 0, count: count)
         for index in (0..<count).reversed() {
             guard CGPDFScannerPopNumber(scanner, &values[index]) else { return nil }
@@ -165,11 +168,11 @@ private final class PDFScanParser {
         return values
     }
 
-    private func readGraphicsState(_ scanner: CGPDFScannerRef?) {
+    private func readGraphicsState(_ scanner: CGPDFScannerRef) {
         var name: UnsafePointer<CChar>?
         var dictionary: CGPDFDictionaryRef?
+        let content = CGPDFScannerGetContentStream(scanner)
         guard CGPDFScannerPopName(scanner, &name), let name,
-              let content = CGPDFScannerGetContentStream(scanner),
               let object = CGPDFContentStreamGetResource(content, "ExtGState", name),
               CGPDFObjectGetValue(object, .dictionary, &dictionary), let dictionary else {
             valid = false
@@ -177,17 +180,17 @@ private final class PDFScanParser {
         }
         // Only alpha is relevant to the accepted invisible OCR. Reject masks, blending and transfers.
         CGPDFDictionaryApplyFunction(dictionary, { key, _, info in
-            if !["Type", "ca"].contains(String(cString: key)) { parser(info).valid = false }
+            if !["Type", "ca"].contains(String(cString: key)) { PDFScanParser.parser(info).valid = false }
         }, Unmanaged.passUnretained(self).toOpaque())
         var alpha: CGPDFReal = 1
         if CGPDFDictionaryGetNumber(dictionary, "ca", &alpha) { state.fillAlpha = alpha }
     }
 
-    private func readImage(_ scanner: CGPDFScannerRef?) {
+    private func readImage(_ scanner: CGPDFScannerRef) {
         var name: UnsafePointer<CChar>?
         var stream: CGPDFStreamRef?
+        let content = CGPDFScannerGetContentStream(scanner)
         guard image == nil, state.fillAlpha == 1, CGPDFScannerPopName(scanner, &name), let name,
-              let content = CGPDFScannerGetContentStream(scanner),
               let object = CGPDFContentStreamGetResource(content, "XObject", name),
               CGPDFObjectGetValue(object, .stream, &stream), let stream,
               let dictionary = CGPDFStreamGetDictionary(stream),
@@ -223,10 +226,11 @@ private final class PDFScanParser {
         var array: CGPDFArrayRef?
         var kind: UnsafePointer<CChar>?
         var profile: CGPDFStreamRef?
+        var format = CGPDFDataFormat.raw
         guard CGPDFDictionaryGetArray(dictionary, "ColorSpace", &array), let array,
               CGPDFArrayGetName(array, 0, &kind), let kind, String(cString: kind) == "ICCBased",
               CGPDFArrayGetStream(array, 1, &profile), let profile,
-              let data = CGPDFStreamCopyData(profile, nil) else { return nil }
+              let data = CGPDFStreamCopyData(profile, &format) else { return nil }
         return CGColorSpace(iccData: data)
     }
 }
