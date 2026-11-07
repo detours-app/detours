@@ -47,17 +47,7 @@ final class PreviewFlashCaptureUITests: BaseUITest {
                 to: uiTestControlRootURL.appendingPathComponent(captureName + ".png"), options: .atomic
             )
             attach(screenshot, named: captureName)
-            let bitmap = try XCTUnwrap(NSBitmapImageRep(data: screenshot.pngRepresentation))
-            var markedPixels = 0
-            for y in stride(from: 0, to: bitmap.pixelsHigh, by: 4) {
-                for x in stride(from: 0, to: bitmap.pixelsWide, by: 4) {
-                    guard let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB) else { continue }
-                    if color.redComponent > 0.8 && color.greenComponent < 0.4 && color.blueComponent > 0.8 {
-                        markedPixels += 1
-                    }
-                }
-            }
-            if markedPixels > 300 {
+            if try screenshot.containsPDFContentMarker() {
                 firstContent = elapsed
                 break
             }
@@ -136,5 +126,22 @@ final class PreviewFlashCaptureUITests: BaseUITest {
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
+    }
+}
+
+extension XCUIScreenshot {
+    func containsPDFContentMarker() throws -> Bool {
+        let bitmap = try XCTUnwrap(NSBitmapImageRep(data: pngRepresentation))
+        var markedPixels = 0
+        for y in stride(from: 0, to: bitmap.pixelsHigh, by: 4) {
+            for x in stride(from: 0, to: bitmap.pixelsWide, by: 4) {
+                guard let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB) else { continue }
+                if color.redComponent > 0.8 && color.greenComponent < 0.4 && color.blueComponent > 0.8 {
+                    markedPixels += 1
+                    if markedPixels > 300 { return true }
+                }
+            }
+        }
+        return false
     }
 }
