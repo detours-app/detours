@@ -54,6 +54,8 @@ final class DetoursPDFPreviewView: NSView {
         guard let document = PDFDocument(url: url) else {
             throw CocoaError(.fileReadCorruptFile, userInfo: [NSURLErrorKey: url])
         }
+        document.delegate = self
+        (document.page(at: 0) as? DetoursScannedPDFPage)?.prepareScan()
         if let page = document.page(at: 0), needsRendering(page) {
             let rendered = try renderedPage(page)
             document.removePage(at: 0)
@@ -167,4 +169,8 @@ final class DetoursPDFPreviewView: NSView {
         pdfView.backgroundColor = theme.content
         thumbnails.backgroundColor = theme.content
     }
+}
+
+extension DetoursPDFPreviewView: PDFDocumentDelegate {
+    nonisolated func classForPage() -> AnyClass { DetoursScannedPDFPage.self }
 }
