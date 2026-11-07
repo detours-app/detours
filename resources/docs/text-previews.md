@@ -70,7 +70,9 @@ After download, supported text, Markdown, HTML, images, PDFs, delimited tables, 
 
 ## Presentation
 
-PDFs use a native PDFKit reader with continuous vertical pages, automatic initial sizing and a thumbnail sidebar for multipage documents. The reader opens at the top of the first page and receives keyboard focus for native page navigation and zoom. Annotated pages are drawn into an in-memory PDF display copy so annotation text and paths scale with the page; rotation, page boxes and external links are retained. The original file is never rewritten, and Open in System Preview still receives its original URL. Leaving the PDF preview releases its document.
+PDFs use a native PDFKit reader with continuous vertical pages, automatic initial sizing and a thumbnail sidebar for multipage documents. The reader opens at the top of the first page and receives keyboard focus for native page navigation and zoom. Annotated pages are drawn into an in-memory PDF display copy so annotation text and paths scale with the page. Rotation, page boxes and external links are retained. The original file is never rewritten, and Open in System Preview still receives its original URL.
+
+Opening a PDF does not start WebKit. The first page is prepared on load, with other pages prepared when they become visible or current. Eligible scans containing one opaque JPEG2000 image and invisible OCR reuse decoded pixels at the original image dimensions and colour space. The original searchable text and page geometry remain available. Other page content uses PDFKit's normal renderer.
 
 Up and Down move to the previous and next file in the listing while the preview is open. Space or Escape closes the preview. Switching between a Detours preview and system Quick Look preserves the window's position and size. A newly created Detours preview window is centred over its owning Detours window.
 
@@ -84,7 +86,11 @@ View > Open in System Preview (`Option-P`) closes the Detours preview and hands 
 
 ## Cache
 
-Generated previews live in the user caches directory:
+The PDF reader retains up to three recent documents and their drawn reader views, with a combined source-file budget of 32 MiB. Returning to an unchanged document reuses that view instead of rebuilding its page tiles. Switching to text or images keeps these entries, while closing the preview releases them. A document larger than the budget can still be viewed but is not retained for a return visit.
+
+PDF entries use the standardized file URL and a fingerprint of device, inode, size, modification time and change time, with nanosecond precision. A changed fingerprint invalidates the entry. The least recently used entries are evicted first. Decoded scan pixels have a separate 256 MiB budget, retaining at least one image even if it exceeds that budget. These are cache budgets, not a limit on total reader memory.
+
+Generated HTML previews live in the user caches directory:
 
 ```text
 ~/Library/Caches/Detours/previews/

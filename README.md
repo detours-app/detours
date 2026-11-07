@@ -42,7 +42,7 @@ Start typing to find a file or folder. A local tab searches your Mac; a remote t
 
 ## Space. See what's inside.
 
-Check the contents before opening another app. CSV and TSV files become readable tables. Code gets syntax highlighting. Markdown and HTML have rendered and source views. Images, Word (.docx) documents and Excel (.xlsx) spreadsheets have previews too, including files on supported remote hosts.
+Check the contents before opening another app. PDFs have a native reader with page thumbnails and zoom, and recent PDFs stay ready while you move between files. CSV and TSV files become readable tables. Code gets syntax highlighting. Markdown and HTML have rendered and source views. Images, Word (.docx) documents and Excel (.xlsx) spreadsheets have previews too, including files on supported remote hosts.
 
 ![An invoice CSV rendered as a table in the dark Detours preview window](resources/docs/preview-data.png)
 
