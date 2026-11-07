@@ -22,7 +22,7 @@ final class DetoursPDFPreviewView: NSView {
 
         init(_ url: URL) throws {
             var info = stat()
-            guard url.path.withCString({ Darwin.stat($0, &info) }) == 0 else {
+            guard url.path.withCString({ fstatat(AT_FDCWD, $0, &info, 0) }) == 0 else {
                 throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno), userInfo: [NSURLErrorKey: url])
             }
             device = info.st_dev
