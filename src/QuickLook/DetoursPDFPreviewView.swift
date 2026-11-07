@@ -4,9 +4,9 @@ import PDFKit
 
 @MainActor
 final class DetoursPDFPreviewView: NSView {
-    let pdfView = PDFView()
-    let thumbnails = PDFThumbnailView()
-    private var thumbnailWidth: NSLayoutConstraint?
+    var pdfView: PDFView { surface.pdfView }
+    var thumbnails: PDFThumbnailView { surface.thumbnails }
+    private var surface = PDFSurface()
     private var currentDocument: CachedDocument?
     private var recentDocuments: [CachedDocument] = []
     private var isPreparingPages = false
@@ -35,10 +35,12 @@ final class DetoursPDFPreviewView: NSView {
         }
     }
 
+    @MainActor
     private final class CachedDocument {
         let url: URL
         let version: FileVersion
         let document: PDFDocument
+        let surface = PDFSurface()
         var preparedPages: Set<Int> = [0]
 
         init(url: URL, version: FileVersion, document: PDFDocument) {
@@ -51,37 +53,44 @@ final class DetoursPDFPreviewView: NSView {
     init() {
         super.init(frame: .zero)
         translatesAutoresizingMaskIntoConstraints = false
-        pdfView.translatesAutoresizingMaskIntoConstraints = false
-        pdfView.displayMode = .singlePageContinuous
-        pdfView.displayDirection = .vertical
-        pdfView.autoScales = true
-        pdfView.setAccessibilityIdentifier("pdfPreview")
+        install(surface)
+    }
+
+    private func install(_ surface: PDFSurface) {
+        guard surface.superview == nil else { return }
+        addSubview(surface)
+        NSLayoutConstraint.activate([
+            surface.leadingAnchor.constraint(equalTo: leadingAnchor),
+            surface.trailingAnchor.constraint(equalTo: trailingAnchor),
+            surface.topAnchor.constraint(equalTo: topAnchor),
+            surface.bottomAnchor.constraint(equalTo: bottomAnchor)
+        ])
         for name in [Notification.Name.PDFViewPageChanged, .PDFViewVisiblePagesChanged] {
             NotificationCenter.default.addObserver(
-                self, selector: #selector(prepareVisiblePages), name: name, object: pdfView
+                self, selector: #selector(prepareVisiblePages(_:)), name: name, object: surface.pdfView
             )
         }
+    }
 
-        thumbnails.translatesAutoresizingMaskIntoConstraints = false
-        thumbnails.pdfView = pdfView
-        thumbnails.thumbnailSize = NSSize(width: 80, height: 110)
-        thumbnails.allowsDragging = false
-        thumbnails.setAccessibilityIdentifier("pdfPageThumbnails")
+    private func activate(_ next: PDFSurface) {
+        guard surface !== next else { return }
+        let background = pdfView.backgroundColor
+        let thumbnailBackground = thumbnails.backgroundColor
+        surface.isHidden = true
+        surface = next
+        install(surface)
+        pdfView.backgroundColor = background
+        thumbnails.backgroundColor = thumbnailBackground
+        surface.isHidden = false
+    }
 
-        addSubview(thumbnails)
-        addSubview(pdfView)
-        let width = thumbnails.widthAnchor.constraint(equalToConstant: 110)
-        thumbnailWidth = width
-        NSLayoutConstraint.activate([
-            thumbnails.leadingAnchor.constraint(equalTo: leadingAnchor),
-            thumbnails.topAnchor.constraint(equalTo: topAnchor),
-            thumbnails.bottomAnchor.constraint(equalTo: bottomAnchor),
-            width,
-            pdfView.leadingAnchor.constraint(equalTo: thumbnails.trailingAnchor),
-            pdfView.trailingAnchor.constraint(equalTo: trailingAnchor),
-            pdfView.topAnchor.constraint(equalTo: topAnchor),
-            pdfView.bottomAnchor.constraint(equalTo: bottomAnchor)
-        ])
+    private func discardUnusedSurfaces() {
+        for old in subviews.compactMap({ $0 as? PDFSurface }) {
+            guard old !== surface, !recentDocuments.contains(where: { $0.surface === old }) else { continue }
+            NotificationCenter.default.removeObserver(self, name: nil, object: old.pdfView)
+            old.pdfView.document = nil
+            old.removeFromSuperview()
+        }
     }
 
     @available(*, unavailable)
@@ -106,11 +115,13 @@ final class DetoursPDFPreviewView: NSView {
         }
         isPreparingPages = true
         currentDocument = cached
+        activate(cached.surface)
         thumbnails.isHidden = cached.document.pageCount < 2
-        thumbnailWidth?.constant = thumbnails.isHidden ? 0 : 110
+        surface.thumbnailWidth.constant = thumbnails.isHidden ? 0 : 110
         layoutSubtreeIfNeeded()
-        pdfView.autoScales = true
-        pdfView.document = cached.document
+        if !pdfView.autoScales { pdfView.autoScales = true }
+        if pdfView.document == nil { pdfView.document = cached.document }
+        discardUnusedSurfaces()
         isPreparingPages = false
         try renderVisiblePages()
     }
@@ -135,7 +146,8 @@ final class DetoursPDFPreviewView: NSView {
         pdfView.go(to: PDFDestination(page: page, at: NSPoint(x: bounds.minX, y: bounds.maxY)))
     }
 
-    @objc private func prepareVisiblePages() {
+    @objc private func prepareVisiblePages(_ notification: Notification) {
+        guard let changed = notification.object as? PDFView, changed === pdfView else { return }
         do {
             try renderVisiblePages()
         } catch {
@@ -221,16 +233,59 @@ final class DetoursPDFPreviewView: NSView {
 
     func clear(keepingRecentDocuments: Bool = false) {
         currentDocument = nil
-        pdfView.document = nil
         if !keepingRecentDocuments { recentDocuments.removeAll() }
+        activate(PDFSurface())
+        discardUnusedSurfaces()
     }
 
     func applyTheme(_ theme: Theme) {
-        pdfView.backgroundColor = theme.content
-        thumbnails.backgroundColor = theme.content
+        for content in subviews.compactMap({ $0 as? PDFSurface }) {
+            content.pdfView.backgroundColor = theme.content
+            content.thumbnails.backgroundColor = theme.content
+        }
     }
 }
 
 extension DetoursPDFPreviewView: PDFDocumentDelegate {
     nonisolated func classForPage() -> AnyClass { DetoursScannedPDFPage.self }
+}
+
+@MainActor
+private final class PDFSurface: NSView {
+    let pdfView = PDFView()
+    let thumbnails: PDFThumbnailView
+    let thumbnailWidth: NSLayoutConstraint
+
+    init() {
+        let thumbnails = PDFThumbnailView()
+        self.thumbnails = thumbnails
+        thumbnailWidth = thumbnails.widthAnchor.constraint(equalToConstant: 110)
+        super.init(frame: .zero)
+        translatesAutoresizingMaskIntoConstraints = false
+        pdfView.translatesAutoresizingMaskIntoConstraints = false
+        pdfView.displayMode = .singlePageContinuous
+        pdfView.displayDirection = .vertical
+        pdfView.autoScales = true
+        pdfView.setAccessibilityIdentifier("pdfPreview")
+        thumbnails.translatesAutoresizingMaskIntoConstraints = false
+        thumbnails.pdfView = pdfView
+        thumbnails.thumbnailSize = NSSize(width: 80, height: 110)
+        thumbnails.allowsDragging = false
+        thumbnails.setAccessibilityIdentifier("pdfPageThumbnails")
+        addSubview(thumbnails)
+        addSubview(pdfView)
+        NSLayoutConstraint.activate([
+            thumbnails.leadingAnchor.constraint(equalTo: leadingAnchor),
+            thumbnails.topAnchor.constraint(equalTo: topAnchor),
+            thumbnails.bottomAnchor.constraint(equalTo: bottomAnchor),
+            thumbnailWidth,
+            pdfView.leadingAnchor.constraint(equalTo: thumbnails.trailingAnchor),
+            pdfView.trailingAnchor.constraint(equalTo: trailingAnchor),
+            pdfView.topAnchor.constraint(equalTo: topAnchor),
+            pdfView.bottomAnchor.constraint(equalTo: bottomAnchor)
+        ])
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 }
