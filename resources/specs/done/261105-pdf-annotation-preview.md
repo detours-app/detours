@@ -2,7 +2,7 @@
 
 ## Meta
 
-- Status: In progress
+- Status: Complete
 - Branch: main
 
 ## Business
@@ -70,9 +70,15 @@ The exact reported two-page PDF contains a Stamp signature and a FreeText note. 
 - [x] **T5** (C3) Measure the current and revised PDF loading and first draw on Foundry using the reported document and a long annotated document. Add and run focused DetoursPDFPreviewTests regressions for the reduced work.
 - [x] **T6** (C3) Run PreviewFlashCaptureUITests/testPDFOpeningShowsContentWithinOneSecond and RealRemoteFileOperationsUITests/testRemoteQuickLookArrowsCrossPDFAndMarkdownPreviews on Foundry through guarded installed-smoke, inspect captures and record visible-content timing.
 - [x] **T7** (C3) Run DetoursPDFPreviewTests, PreviewWindowContentTests and PreviewWebViewBackgroundTests on Foundry for PDF startup, annotation fidelity and lazy web-view lifecycle.
-- [ ] **T8** (C4) Measure the exact reported image PDF on Foundry, run RarInteractiveUITests/testInteractiveSession for before/after opening captures, and run DetoursScannedPDFPageTests and DetoursPDFPreviewTests for the rendering change.
+- [x] **T8** (C4) Measure the exact reported image PDF on Foundry, run RarInteractiveUITests/testInteractiveSession for before/after opening captures, and run DetoursScannedPDFPageTests and DetoursPDFPreviewTests for the rendering change.
 
 ## Build Log
+
+- **C4** Delivered the intact signed build verified at 910a5977 on Foundry to Spectre with one installation and one relaunch. Transfer checksum, strict signature verification and full bundle comparison passed. The executable UUID matches 624D22E1-1A72-3B74-913D-EC07E65AC8C7 on both machines.
+
+- **T8** Foundry at 910a5977 passed all 14 PDF rendering and navigation checks in 2.728 seconds and the signed build. The unchanged reported image PDF has readable content in the first native capture at 0.738 seconds after Space dispatch begins. The second page is visible in its first capture, native Zoom In retains sharp text and Space closes the preview. Inspected the captures from rar-manual-pdf-real-navigation-261107. The guarded run and cleanup passed with zero prompt events. The source SHA-256 is unchanged.
+
+- **C4** Full-resolution decoding now happens once per retained page image. Explicitly initialized associated state avoids PDFKit's subclass factory leaving Swift stored properties uninitialized. The bounded cache keeps decoded pixels across page tiles and thumbnails and releases them with the page.
 
 - **C4** Newly visible scanned pages are prepared during page navigation, before their drawing tiles request the bitmap. Added a navigation regression and consecutive native screenshot capture for the exact document's second page.
 

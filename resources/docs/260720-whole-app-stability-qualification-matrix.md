@@ -193,6 +193,7 @@ The census is mechanically audited by `qualification.sh audit-matrix`: main-menu
 | `261012-command-p-navigation` | NAV-001, NAV-009, ACCESS-001 |
 | `261016-prompt-application-quit` | APP-004, REMOTE-005 |
 | `261022-copy-destinations` | EDIT-005, DRAG-001, XFER-001..002 |
+| `261105-pdf-annotation-preview` | VIEW-009..010 |
 
 ## Final Run Records
 
