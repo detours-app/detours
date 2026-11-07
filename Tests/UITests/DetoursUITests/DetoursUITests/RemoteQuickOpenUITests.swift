@@ -252,13 +252,13 @@ final class RealRemoteFileOperationsUITests: BaseUITest {
         XCTAssertTrue(pdfPreview.waitForExistence(timeout: 20), "The PDF must open in the native preview")
         XCTAssertTrue(pdfPreview.staticTexts["First remote PDF"].existsOrWait(timeout: 20))
         pdfPreview.click()
-        captureRemotePreview(named: "remote-pdf")
+        try capturePaintedPDF(named: "remote-pdf")
 
         pressKey(.downArrow)
         XCTAssertTrue(secondPDFPreview.staticTexts["Second remote PDF"].existsOrWait(timeout: 20),
                       "Down between remote PDFs must render the second PDF")
         let pdfFrame = secondPDFPreview.frame
-        captureRemotePreview(named: "remote-second-pdf")
+        try capturePaintedPDF(named: "remote-second-pdf")
         pressKey(.downArrow)
         let lastPreview = app.windows["preview-d.md"]
         XCTAssertTrue(lastPreview.staticTexts["Last remote document"].waitForExistence(timeout: 20),
@@ -276,7 +276,7 @@ final class RealRemoteFileOperationsUITests: BaseUITest {
         XCTAssertTrue(secondPDFPreview.staticTexts["Second remote PDF"].existsOrWait(timeout: 20),
                       "Up must return to the second PDF")
         assertPreviewFrame(secondPDFPreview, matches: movedFrame)
-        captureRemotePreview(named: "remote-pdf-after-moving-markdown")
+        try capturePaintedPDF(named: "remote-pdf-after-moving-markdown")
         let pdfTitleBar = secondPDFPreview.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0))
             .withOffset(CGVector(dx: 0, dy: 12))
         pdfTitleBar.click(forDuration: 0.2, thenDragTo: pdfTitleBar.withOffset(CGVector(dx: -60, dy: -20)))
@@ -310,8 +310,28 @@ final class RealRemoteFileOperationsUITests: BaseUITest {
         add(attachment)
     }
 
+    private func capturePaintedPDF(named name: String) throws {
+        let started = Date()
+        for index in 0..<5 {
+            let screenshot = XCUIScreen.main.screenshot()
+            let elapsed = Date().timeIntervalSince(started)
+            try screenshot.pngRepresentation.write(
+                to: uiTestControlRootURL.appendingPathComponent("\(name)-\(index).png"), options: .atomic
+            )
+            if try screenshot.containsPDFContentMarker() {
+                XCTAssertLessThan(elapsed, 1, "The loaded remote PDF must paint within one second")
+                let attachment = XCTAttachment(screenshot: screenshot)
+                attachment.name = name
+                attachment.lifetime = .keepAlways
+                add(attachment)
+                return
+            }
+        }
+        XCTFail("The remote PDF did not paint its page content")
+    }
+
     private func remotePreviewPDF(_ marker: String) -> String {
-        let content = "BT /F1 18 Tf 30 200 Td (\(marker)) Tj ET\n"
+        let content = "1 0 1 rg 30 650 300 80 re f\n0 g\nBT /F1 18 Tf 30 750 Td (\(marker)) Tj ET\n"
         let objects = [
             "<< /Type /Catalog /Pages 2 0 R >>",
             "<< /Type /Pages /Kids [3 0 R 6 0 R 7 0 R] /Count 3 >>",
