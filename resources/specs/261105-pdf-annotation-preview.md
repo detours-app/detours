@@ -39,6 +39,8 @@ Embed a native PDFKit PDFView and PDFThumbnailView in the existing DetoursPrevie
 
 Cancel pending WebKit readiness work when showing a PDF. Keep the previous content visible while a new preview loads and reveal WebKit again only after its existing readiness handoff completes. Release the PDF document when leaving that preview. Do not write to the source or create a flattened PDF on disk.
 
+Create and start the two WebKit views only when a web preview is requested. PDF opening must not start either web process. Size the PDF surface before assigning its document and position the first page before revealing the window.
+
 PDFView reproduces the same low-resolution annotation overlays. Draw annotated pages through PDFPage.draw into an in-memory PDF graphics context before presenting them, keeping text and paths scalable. Preserve page rotation, page boxes and link annotations. Keep unannotated pages as loaded. Start at the first page after sizing and give the visible reader keyboard focus.
 
 ### Approach Validation
@@ -56,7 +58,7 @@ The exact reported two-page PDF contains a Stamp signature and a FreeText note. 
 
 - [x] **C1** Add a PDFKit preview surface with linked thumbnails and integrate its visibility and lifecycle into DetoursPreviewWindowController.
 - [x] **C2** Route local and remote PDFs to the native preview and update PDF routing and installed-navigation assertions.
-- [ ] **C3** Remove the measured opening delay in DetoursPDFPreviewView while retaining sharp annotations, first-page position and native navigation.
+- [x] **C3** Remove unused WebKit startup and repeated PDF layout from the opening path while retaining sharp annotations, first-page position and native navigation.
 
 ## Testing
 
@@ -66,8 +68,11 @@ The exact reported two-page PDF contains a Stamp signature and a FreeText note. 
 - [x] **T4** (C1, C2) Run RarInteractiveUITests/testInteractiveSession through the guarded Foundry archive workflow to inspect the affected local PDF at enlarged scale, select its second thumbnail and close with Space.
 - [ ] **T5** (C3) Measure the current and revised PDF loading and first draw on Foundry using the reported document and a long annotated document. Add and run focused DetoursPDFPreviewTests regressions for the reduced work.
 - [ ] **T6** (C3) Run PreviewFlashCaptureUITests/testPDFOpeningShowsContentWithinOneSecond and RealRemoteFileOperationsUITests/testRemoteQuickLookArrowsCrossPDFAndMarkdownPreviews on Foundry through guarded installed-smoke, inspect captures and record visible-content timing.
+- [ ] **T7** (C3) Run DetoursPDFPreviewTests, PreviewWindowContentTests and PreviewWebViewBackgroundTests on Foundry for PDF startup, annotation fidelity and lazy web-view lifecycle.
 
 ## Build Log
+
+- **C3** PDF previews no longer initialize or warm either WebKit view. PDF sizing precedes document assignment and the first-page destination precedes window reveal. Source and lint checks passed. Foundry verification follows.
 
 - **C1** Added a native PDF surface with linked thumbnails, automatic sizing and document release. Integrated PDF presentation with the preview window's loading and WebKit handoff; Foundry verification follows.
 - **C2** Routed PDFs into the shared local and remote preview and updated routing and installed file-switching assertions; Foundry verification follows.

@@ -2,6 +2,7 @@
 
 | Check | Commit | Result |
 | --- | --- | --- |
+| PDF first-frame baseline, 2026-11-07 | `ef488182` | FAIL. The guarded Foundry capture check found no magenta page marker in twelve opening frames. The sentry stopped the exact run at the failed assertion. Inspecting its captures before attributing this to rendering or keyboard dispatch. Evidence is pdf-speed-timed-before-261107. |
 | PDF installed opening baseline, 2026-11-07 | `4d2a7048` | PASS. The guarded Foundry interactive run opened the reported PDF and its capture shows the first-page header and text. The opening sample includes construction and startup of two unused WKWebViews. This capture follows the key action and does not measure the first visible frame. Prompt sentries and cleanup passed. Evidence is rar-manual-pdf-speed-before-261107. |
 | PDF opening baseline probe, 2026-11-07 | `00210ac6` | PASS. Foundry ran the current production PDF view against the reported two-page document. PDFDocument opening took 75.27 ms, production load 48.83 ms and direct first-page drawing 13.68 ms. These measurements do not reproduce the multi-second installed-view delay. |
 | PDF opening baseline probe compilation, 2026-11-07 | `00210ac6` | FAIL. The temporary timing script called the main-actor view from a nonisolated top-level context. Wrapped the probe in MainActor.assumeIsolated and reran it successfully. No app build or test ran on Spectre. |

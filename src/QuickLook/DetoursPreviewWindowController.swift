@@ -28,8 +28,9 @@ final class DetoursPreviewWindowController: NSWindowController {
     /// Two views, one shown and one loading. The loading view stays attached at zero opacity, then
     /// WebKit is asked to produce an image of its finished page. That image covers the swap while
     /// the live WebKit layer crosses real display refreshes, so its remote surface cannot flash.
-    private var visibleWebView: WKWebView
-    private var loadingWebView: WKWebView
+    private lazy var visibleWebView = Self.makePreviewWebView(theme: currentTheme, chunkHandler: chunkHandler)
+    private lazy var loadingWebView = Self.makePreviewWebView(theme: currentTheme, chunkHandler: chunkHandler)
+    private(set) var hasPreparedWebViews = false
     private let pdfPreview = DetoursPDFPreviewView()
     private var hasShownAnything = false
     private var currentTheme: Theme
@@ -62,8 +63,6 @@ final class DetoursPreviewWindowController: NSWindowController {
     var isPresented: Bool { window?.isVisible ?? false }
 
     init(theme: Theme, frameAutosaveName: String = DetoursPreviewWindowController.frameAutosaveName) {
-        visibleWebView = Self.makePreviewWebView(theme: theme, chunkHandler: chunkHandler)
-        loadingWebView = Self.makePreviewWebView(theme: theme, chunkHandler: chunkHandler)
         currentTheme = theme
 
         let window = PreviewWindow(
@@ -97,21 +96,6 @@ final class DetoursPreviewWindowController: NSWindowController {
         spinnerPlate.isHidden = true
 
         let container = BackgroundView(color: theme.content)
-        // The loading view begins below the visible one. It remains a real, non-hidden member of the
-        // window throughout loading, while alpha zero prevents a cold or partially drawn WebKit
-        // frame from reaching the screen.
-        for web in [loadingWebView, visibleWebView] {
-            container.addSubview(web)
-            NSLayoutConstraint.activate([
-                web.topAnchor.constraint(equalTo: container.topAnchor),
-                web.leadingAnchor.constraint(equalTo: container.leadingAnchor),
-                web.trailingAnchor.constraint(equalTo: container.trailingAnchor),
-                web.bottomAnchor.constraint(equalTo: container.bottomAnchor)
-            ])
-        }
-        visibleWebView.alphaValue = 0
-        loadingWebView.alphaValue = 0
-
         pdfPreview.isHidden = true
         container.addSubview(pdfPreview)
         NSLayoutConstraint.activate([
@@ -142,9 +126,6 @@ final class DetoursPreviewWindowController: NSWindowController {
 
         super.init(window: window)
         window.delegate = self
-        visibleWebView.navigationDelegate = self
-        loadingWebView.navigationDelegate = self
-
         // The preview is shown directly rather than through showWindow(_:), so engage frame
         // autosave on the adopted window and restore it explicitly. Center only the initial default;
         // subsequent controllers preserve the size and position the reader chose.
@@ -152,14 +133,23 @@ final class DetoursPreviewWindowController: NSWindowController {
         if !window.setFrameUsingName(frameAutosaveName) {
             window.center()
         }
+    }
 
-        // Both views are cold until something is put through them, and the first file pays for
-        // starting them up. They are warmed here, while nothing is on screen, so the first preview
-        // is not the one that waits. They are warmed with the theme colour, never a blank white
-        // page, so nothing white exists in either of them at any point.
-        let blank = Self.blankDocument(for: theme)
-        visibleWebView.loadHTMLString(blank, baseURL: nil)
-        loadingWebView.loadHTMLString(blank, baseURL: nil)
+    private func prepareWebViews() {
+        guard !hasPreparedWebViews, let container = window?.contentView else { return }
+        hasPreparedWebViews = true
+        for web in [loadingWebView, visibleWebView] {
+            web.alphaValue = 0
+            web.navigationDelegate = self
+            container.addSubview(web, positioned: .below, relativeTo: pdfPreview)
+            NSLayoutConstraint.activate([
+                web.topAnchor.constraint(equalTo: container.topAnchor),
+                web.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+                web.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+                web.bottomAnchor.constraint(equalTo: container.bottomAnchor)
+            ])
+            web.loadHTMLString(Self.blankDocument(for: currentTheme), baseURL: nil)
+        }
     }
 
     @available(*, unavailable)
@@ -312,14 +302,16 @@ final class DetoursPreviewWindowController: NSWindowController {
             do {
                 try pdfPreview.load(previewURL)
                 dismissSnapshotCover()
-                visibleWebView.alphaValue = 0
-                loadingWebView.alphaValue = 0
+                if hasPreparedWebViews {
+                    visibleWebView.alphaValue = 0
+                    loadingWebView.alphaValue = 0
+                }
                 pdfPreview.isHidden = false
                 hasShownAnything = true
                 window?.contentView?.layoutSubtreeIfNeeded()
+                pdfPreview.showFirstPage()
                 appearIfWaiting()
                 window?.makeFirstResponder(pdfPreview.pdfView)
-                pdfPreview.showFirstPage()
                 endLoading()
             } catch {
                 endLoading()
@@ -327,6 +319,7 @@ final class DetoursPreviewWindowController: NSWindowController {
             }
             return
         }
+        prepareWebViews()
         // Only this preview's own folder may be served to the page.
         chunkHandler.directory = previewURL.deletingLastPathComponent()
         // Read access covers the preview's own folder so its stylesheets and scripts resolve.
@@ -419,12 +412,21 @@ final class DetoursPreviewWindowController: NSWindowController {
 
     /// What is on screen, for tests: nothing until a file has crossed a drawn-frame boundary.
     var showsLoadedContent: Bool {
-        hasShownAnything && (visibleWebView.alphaValue == 1 || !pdfPreview.isHidden)
+        hasShownAnything && (!pdfPreview.isHidden || (hasPreparedWebViews && visibleWebView.alphaValue == 1))
     }
 
-    var previewWebViewsForTesting: [WKWebView] { [visibleWebView, loadingWebView] }
-    var visiblePreviewWebViewForTesting: WKWebView { visibleWebView }
-    var loadingPreviewWebViewForTesting: WKWebView { loadingWebView }
+    var previewWebViewsForTesting: [WKWebView] {
+        prepareWebViews()
+        return [visibleWebView, loadingWebView]
+    }
+    var visiblePreviewWebViewForTesting: WKWebView {
+        prepareWebViews()
+        return visibleWebView
+    }
+    var loadingPreviewWebViewForTesting: WKWebView {
+        prepareWebViews()
+        return loadingWebView
+    }
     var isShowingSnapshotCoverForTesting: Bool { !snapshotCover.isHidden && snapshotCover.image != nil }
 
     fileprivate func finishLoad(in web: WKWebView, navigation: WKNavigation?) -> Bool {
@@ -491,9 +493,11 @@ final class DetoursPreviewWindowController: NSWindowController {
         spinnerPlate.apply(theme: theme)
         pdfPreview.applyTheme(theme)
         snapshotCover.backgroundColor = theme.content
-        for web in [visibleWebView, loadingWebView] {
-            web.underPageBackgroundColor = theme.content
-            web.layer?.backgroundColor = theme.content.cgColor
+        if hasPreparedWebViews {
+            for web in [visibleWebView, loadingWebView] {
+                web.underPageBackgroundColor = theme.content
+                web.layer?.backgroundColor = theme.content.cgColor
+            }
         }
         window?.backgroundColor = theme.content
         (window?.contentView as? BackgroundView)?.color = theme.content

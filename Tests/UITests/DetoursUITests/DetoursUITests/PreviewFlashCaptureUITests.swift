@@ -37,12 +37,16 @@ final class PreviewFlashCaptureUITests: BaseUITest {
         row.staticTexts[name].click()
 
         let started = Date()
-        postSpaceKeyEvent()
+        app.typeKey(.space, modifierFlags: [])
         var firstContent: TimeInterval?
         for index in 0..<12 {
             let screenshot = XCUIScreen.main.screenshot()
             let elapsed = Date().timeIntervalSince(started)
-            attach(screenshot, named: String(format: "pdf-opening-%02d-%.3fs", index, elapsed))
+            let captureName = String(format: "pdf-opening-%02d-%.3fs", index, elapsed)
+            try screenshot.pngRepresentation.write(
+                to: uiTestControlRootURL.appendingPathComponent(captureName + ".png"), options: .atomic
+            )
+            attach(screenshot, named: captureName)
             let bitmap = try XCTUnwrap(NSBitmapImageRep(data: screenshot.pngRepresentation))
             var markedPixels = 0
             for y in stride(from: 0, to: bitmap.pixelsHigh, by: 4) {
@@ -60,8 +64,12 @@ final class PreviewFlashCaptureUITests: BaseUITest {
         }
         let latency = try XCTUnwrap(firstContent, "The PDF page must actually be painted")
         print(String(format: "PDF_FIRST_VISIBLE_CONTENT_SECONDS=%.3f", latency))
+        try String(format: "%.3f\n", latency).write(
+            to: uiTestControlRootURL.appendingPathComponent("pdf-opening-seconds.txt"),
+            atomically: true, encoding: .utf8
+        )
         XCTAssertLessThan(latency, 1, "PDF opening must show content within one second of Space")
-        postEscapeKeyEvent()
+        app.typeKey(.escape, modifierFlags: [])
     }
 
     /// The first preview of a session, on a small file. This is the case still reported as flashing,
