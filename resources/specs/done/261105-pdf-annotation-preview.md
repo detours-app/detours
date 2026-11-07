@@ -2,7 +2,7 @@
 
 ## Meta
 
-- Status: In progress
+- Status: Complete
 - Branch: main
 
 ## Business
@@ -67,10 +67,14 @@ The exact reported two-page PDF contains a Stamp signature and a FreeText note. 
 - [x] **T3** (C1, C2) Run RealRemoteFileOperationsUITests/testRemoteQuickLookArrowsCrossPDFAndMarkdownPreviews through the guarded Foundry connection workflow and inspect PDF and Markdown captures.
 - [x] **T4** (C1, C2) Run RarInteractiveUITests/testInteractiveSession through the guarded Foundry archive workflow to inspect the affected local PDF at enlarged scale, select its second thumbnail and close with Space.
 - [x] **T5** (C3) Measure the current and revised PDF loading and first draw on Foundry using the reported document and a long annotated document. Add and run focused DetoursPDFPreviewTests regressions for the reduced work.
-- [ ] **T6** (C3) Run PreviewFlashCaptureUITests/testPDFOpeningShowsContentWithinOneSecond and RealRemoteFileOperationsUITests/testRemoteQuickLookArrowsCrossPDFAndMarkdownPreviews on Foundry through guarded installed-smoke, inspect captures and record visible-content timing.
+- [x] **T6** (C3) Run PreviewFlashCaptureUITests/testPDFOpeningShowsContentWithinOneSecond and RealRemoteFileOperationsUITests/testRemoteQuickLookArrowsCrossPDFAndMarkdownPreviews on Foundry through guarded installed-smoke, inspect captures and record visible-content timing.
 - [x] **T7** (C3) Run DetoursPDFPreviewTests, PreviewWindowContentTests and PreviewWebViewBackgroundTests on Foundry for PDF startup, annotation fidelity and lazy web-view lifecycle.
 
 ## Build Log
+
+- **C3** Delivered the intact signed app verified on Foundry to Spectre with one installation and one relaunch. Transfer checksum, strict signature verification and full bundle comparison passed. The installed executable UUID C7A92E1A-C945-375F-88A8-E1574E60D6AF matches Foundry.
+
+- **T6** Foundry's guarded opening check at af39b54a showed the PDF title and page content at 0.437 seconds including native Space dispatch. The real-SSH navigation check at fa950b2d passed in a 22.765-second result interval. Inspected all five captures and confirmed painted PDF content, Markdown text and preserved window placement. Both prompt sentries and cleanup passed with zero prompt events.
 
 - **T5**, **T7** Foundry at a471074b passed the signed build and all 17 PDF/content/background checks in 2.036 seconds. The same 200-page annotated document loaded in 34.87 ms instead of 4317.92 ms. The original two-page document loaded in 46.20 ms and drew directly in 18.57 ms.
 
