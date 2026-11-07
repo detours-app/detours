@@ -37,7 +37,7 @@ PDF editing and annotation tools.
 
 Embed a native PDFKit PDFView and PDFThumbnailView in the existing DetoursPreviewWindowController. Route PDFs to that controller for local files and downloaded remote files. Keep the original URL as the source for Open in System Preview. Use continuous vertical pages, automatic initial sizing and native zoom. Show a compact vertical thumbnail sidebar for multipage documents. Reuse theme surfaces, the existing title bar, saved frame and key handling.
 
-Cancel pending WebKit readiness work when showing a PDF. Keep the previous content visible while a new preview loads and reveal WebKit again only after its existing readiness handoff completes. Retain up to three recent PDF documents within a 32 MiB source-size budget and reuse their prepared pages when switching back. Limit the shared decoded scan cache to 256 MiB and evict the least recently used images first. Check file identity, size and modification/change timestamps before reuse. Clear retained documents when the preview closes. Do not write to the source or create a flattened PDF on disk.
+Cancel pending WebKit readiness work when showing a PDF. Keep the previous content visible while a new preview loads and reveal WebKit again only after its existing readiness handoff completes. Retain up to three recent PDF documents and their reader views within a 32 MiB source-size budget. Reuse their prepared pages and displayed tiles when switching back. Limit the shared decoded scan cache to 256 MiB and evict the least recently used images first. Check file identity, size and modification/change timestamps before reuse. Clear retained documents and views when the preview closes. Do not write to the source or create a flattened PDF on disk.
 
 Create and start the two WebKit views only when a web preview is requested. PDF opening must not start either web process. Size the PDF surface before assigning its document and position the first page before revealing the window. Prepare annotated page zero during loading and other pages when PDFKit reports them visible or current. Preserve the current destination across page replacement, prepare each page once and leave link-only pages unchanged.
 
@@ -75,6 +75,8 @@ The exact reported two-page PDF contains a Stamp signature and a FreeText note. 
 - [ ] **T9** (C5) Run DetoursPDFPreviewTests and DetoursScannedPDFPageTests on Foundry for document and bitmap reuse, changed-file invalidation, eviction and release. Compare exact-document switching before and after the cache and inspect back-and-forth captures through guarded RarInteractiveUITests/testInteractiveSession.
 
 ## Build Log
+
+- **C5** Native captures exposed a blank interval after fast cached preparation because assigning the document rebuilt PDFKit's display. Each recent entry now retains its reader and thumbnail views, and switching shows that prepared surface without reassigning its document. Eviction removes the unused views and their observers. The reuse regression now checks the actual reader instance too.
 
 - **C5** Retain the three most recently viewed documents within the source-size budget, including their prepared-page state. File identity and nanosecond modification/change timestamps invalidate old content. Web previews retain recent PDFs and closing the preview releases them. The decoded-image cache now keeps recently used scans first within its fixed budget. Foundry verification follows.
 

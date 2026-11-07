@@ -13,11 +13,14 @@ final class DetoursPDFPreviewTests: XCTestCase {
         let preview = DetoursPDFPreviewView()
         try preview.load(first)
         let document = try XCTUnwrap(preview.pdfView.document)
+        let view = preview.pdfView
         let page = try XCTUnwrap(document.page(at: 0))
 
         try preview.load(second)
+        XCTAssertFalse(preview.pdfView === view)
         try preview.load(first)
 
+        XCTAssertTrue(preview.pdfView === view)
         XCTAssertTrue(preview.pdfView.document === document)
         XCTAssertTrue(preview.pdfView.document?.page(at: 0) === page)
         XCTAssertTrue(try XCTUnwrap(page.string).contains("Blue annotation"))
@@ -30,13 +33,16 @@ final class DetoursPDFPreviewTests: XCTestCase {
         let preview = DetoursPDFPreviewView()
         try preview.load(source)
         let document = try XCTUnwrap(preview.pdfView.document)
+        let view = preview.pdfView
 
         preview.clear(keepingRecentDocuments: true)
         XCTAssertNil(preview.pdfView.document)
+        XCTAssertTrue(view.document === document)
         try preview.load(source)
         XCTAssertTrue(preview.pdfView.document === document)
 
         preview.clear()
+        XCTAssertNil(view.document)
         try preview.load(source)
         XCTAssertFalse(preview.pdfView.document === document)
     }
@@ -50,10 +56,13 @@ final class DetoursPDFPreviewTests: XCTestCase {
         let first = try XCTUnwrap(preview.pdfView.document)
         try preview.load(urls[1])
         let second = try XCTUnwrap(preview.pdfView.document)
+        let secondView = preview.pdfView
         try preview.load(urls[2])
         try preview.load(urls[0])
 
         try preview.load(urls[3])
+        XCTAssertNil(secondView.document)
+        XCTAssertNil(secondView.superview?.superview)
         try preview.load(urls[0])
         XCTAssertTrue(preview.pdfView.document === first)
         try preview.load(urls[1])
