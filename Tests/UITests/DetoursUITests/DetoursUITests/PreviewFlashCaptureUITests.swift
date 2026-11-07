@@ -1,3 +1,4 @@
+import AppKit
 import XCTest
 
 /// Captures what the preview window actually shows while a large file is opening, and attaches the
@@ -7,6 +8,61 @@ import XCTest
 /// The file is deliberately large so the loading stage lasts long enough to be caught.
 final class PreviewFlashCaptureUITests: BaseUITest {
     private let fixtureName = "zzz-huge.log"
+
+    func testPDFOpeningShowsContentWithinOneSecond() throws {
+        let name = "pdf-opening.pdf"
+        let content = "1 0 1 rg 50 500 300 200 re f\nBT /F1 24 Tf 50 750 Td (PDF opening) Tj ET\n"
+        let objects = [
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+            "<< /Length \(content.utf8.count) >>\nstream\n\(content)endstream"
+        ]
+        var document = "%PDF-1.4\n"
+        var offsets: [Int] = [0]
+        for (index, object) in objects.enumerated() {
+            offsets.append(document.utf8.count)
+            document += "\(index + 1) 0 obj\n\(object)\nendobj\n"
+        }
+        let crossReference = document.utf8.count
+        document += "xref\n0 \(offsets.count)\n0000000000 65535 f \n"
+        for offset in offsets.dropFirst() {
+            document += String(format: "%010d 00000 n \n", offset)
+        }
+        document += "trailer\n<< /Size \(offsets.count) /Root 1 0 R >>\nstartxref\n\(crossReference)\n%%EOF\n"
+        try performFixtureMutation(action: "write", relativePath: name, contents: document)
+        let row = app.fileListOutlineView.outlineRow(withStaticText: name)
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.staticTexts[name].click()
+
+        let started = Date()
+        postSpaceKeyEvent()
+        var firstContent: TimeInterval?
+        for index in 0..<12 {
+            let screenshot = XCUIScreen.main.screenshot()
+            let elapsed = Date().timeIntervalSince(started)
+            attach(screenshot, named: String(format: "pdf-opening-%02d-%.3fs", index, elapsed))
+            let bitmap = try XCTUnwrap(NSBitmapImageRep(data: screenshot.pngRepresentation))
+            var markedPixels = 0
+            for y in stride(from: 0, to: bitmap.pixelsHigh, by: 4) {
+                for x in stride(from: 0, to: bitmap.pixelsWide, by: 4) {
+                    guard let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB) else { continue }
+                    if color.redComponent > 0.8 && color.greenComponent < 0.2 && color.blueComponent > 0.8 {
+                        markedPixels += 1
+                    }
+                }
+            }
+            if markedPixels > 300 {
+                firstContent = elapsed
+                break
+            }
+        }
+        let latency = try XCTUnwrap(firstContent, "The PDF page must actually be painted")
+        print(String(format: "PDF_FIRST_VISIBLE_CONTENT_SECONDS=%.3f", latency))
+        XCTAssertLessThan(latency, 1, "PDF opening must show content within one second of Space")
+        postEscapeKeyEvent()
+    }
 
     /// The first preview of a session, on a small file. This is the case still reported as flashing,
     /// and it is over quickly, so the keypress is posted directly rather than through the typing
