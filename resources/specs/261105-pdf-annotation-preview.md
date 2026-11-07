@@ -65,7 +65,7 @@ The exact reported two-page PDF contains a Stamp signature and a FreeText note. 
 - [x] **T3** (C1, C2) Run RealRemoteFileOperationsUITests/testRemoteQuickLookArrowsCrossPDFAndMarkdownPreviews through the guarded Foundry connection workflow and inspect PDF and Markdown captures.
 - [x] **T4** (C1, C2) Run RarInteractiveUITests/testInteractiveSession through the guarded Foundry archive workflow to inspect the affected local PDF at enlarged scale, select its second thumbnail and close with Space.
 - [ ] **T5** (C3) Measure the current and revised PDF loading and first draw on Foundry using the reported document and a long annotated document. Add and run focused DetoursPDFPreviewTests regressions for the reduced work.
-- [ ] **T6** (C3) Run the guarded installed PDF opening and remote PDF/Markdown navigation checks on Foundry, inspect opening captures and record visible-content timing.
+- [ ] **T6** (C3) Run PreviewFlashCaptureUITests/testPDFOpeningShowsContentWithinOneSecond and RealRemoteFileOperationsUITests/testRemoteQuickLookArrowsCrossPDFAndMarkdownPreviews on Foundry through guarded installed-smoke, inspect captures and record visible-content timing.
 
 ## Build Log
 
