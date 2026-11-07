@@ -2,7 +2,7 @@
 
 ## Meta
 
-- Status: In progress
+- Status: Complete
 - Branch: main
 
 ## Business
@@ -72,9 +72,13 @@ The exact reported two-page PDF contains a Stamp signature and a FreeText note. 
 - [x] **T6** (C3) Run PreviewFlashCaptureUITests/testPDFOpeningShowsContentWithinOneSecond and RealRemoteFileOperationsUITests/testRemoteQuickLookArrowsCrossPDFAndMarkdownPreviews on Foundry through guarded installed-smoke, inspect captures and record visible-content timing.
 - [x] **T7** (C3) Run DetoursPDFPreviewTests, PreviewWindowContentTests and PreviewWebViewBackgroundTests on Foundry for PDF startup, annotation fidelity and lazy web-view lifecycle.
 - [x] **T8** (C4) Measure the exact reported image PDF on Foundry, run RarInteractiveUITests/testInteractiveSession for before/after opening captures, and run DetoursScannedPDFPageTests and DetoursPDFPreviewTests for the rendering change.
-- [ ] **T9** (C5) Run DetoursPDFPreviewTests and DetoursScannedPDFPageTests on Foundry for document and bitmap reuse, changed-file invalidation, eviction and release. Compare exact-document switching before and after the cache and inspect back-and-forth captures through guarded RarInteractiveUITests/testInteractiveSession.
+- [x] **T9** (C5) Run DetoursPDFPreviewTests and DetoursScannedPDFPageTests on Foundry for document and bitmap reuse, changed-file invalidation, eviction and release. Compare exact-document switching before and after the cache and inspect back-and-forth captures through guarded RarInteractiveUITests/testInteractiveSession.
 
 ## Build Log
+
+- **C5** Delivered the intact signed build verified at 985091f0 on Foundry to Spectre with one installation and one relaunch. Transfer checksum, strict signature verification and full bundle comparison passed. The executable UUID matches 2112C0A7-7186-3EC5-9456-38656413B988 on both machines.
+
+- **T9** Foundry at 985091f0 passed all 19 focused PDF checks and the signed build. Cached returns show the correct content in their first native captures at 0.444 and 0.376 seconds, and at 0.410 and 0.384 seconds after visiting Markdown. Inspected those frames, Markdown and Space-close. The guarded run and cleanup passed with zero prompt events. Direct return preparation fell from roughly 340 ms to 0.60–1.14 ms. The original PDF is unchanged.
 
 - **C5** Native captures exposed a blank interval after fast cached preparation because assigning the document rebuilt PDFKit's display. Each recent entry now retains its reader and thumbnail views, and switching shows that prepared surface without reassigning its document. Eviction removes the unused views and their observers. The reuse regression now checks the actual reader instance too.
 
