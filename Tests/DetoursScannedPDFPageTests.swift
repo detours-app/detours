@@ -6,6 +6,29 @@ import XCTest
 
 @MainActor
 final class DetoursScannedPDFPageTests: XCTestCase {
+    func testScannedPageIsPreparedWhenNavigatedTo() throws {
+        let directory = try createTempDirectory()
+        defer { cleanupTempDirectory(directory) }
+        let source = directory.appendingPathComponent("scan.pdf")
+        let document = try XCTUnwrap(PDFDocument(data: scannedPDF()))
+        let first = try XCTUnwrap(document.page(at: 0))
+        for index in 1..<5 {
+            document.insert(try XCTUnwrap(first.copy() as? PDFPage), at: index)
+        }
+        XCTAssertTrue(document.write(to: source))
+        let preview = DetoursPDFPreviewView()
+        preview.frame = NSRect(x: 0, y: 0, width: 900, height: 700)
+        try preview.load(source)
+        let last = try XCTUnwrap(preview.pdfView.document?.page(at: 4) as? DetoursScannedPDFPage)
+        XCTAssertEqual(last.imageDecodeCount, 0)
+
+        preview.pdfView.go(to: last)
+
+        XCTAssertEqual(last.imageDecodeCount, 1)
+        _ = try pixels(last, box: .mediaBox)
+        XCTAssertEqual(last.imageDecodeCount, 1)
+    }
+
     func testFullResolutionScanIsDecodedOnceAcrossDraws() throws {
         let document = try XCTUnwrap(PDFDocument(data: scannedPDF(pixelWidth: 2479, pixelHeight: 3504)))
         let delegate = DetoursPDFPreviewView()

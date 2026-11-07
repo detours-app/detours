@@ -18,6 +18,7 @@ final class RarInteractiveUITests: BaseUITest {
         var home: String?
         var scenario: String?
         var sentinel: String?
+        var frames: Int?
     }
 
     override var navigatesToLocalFixtureInSetUp: Bool { false }
@@ -54,7 +55,7 @@ final class RarInteractiveUITests: BaseUITest {
             let command = try JSONDecoder().decode(Command.self, from: Data(contentsOf: commandURL))
             let started = Date()
             let detail = try execute(command)
-            try capture(sequence: sequence, detail: detail, started: started)
+            try capture(sequence: sequence, detail: detail, started: started, frames: command.frames ?? 1)
             if command.action == "finish" { return }
         }
         XCTFail("Interactive command limit reached without a finish command")
@@ -144,7 +145,19 @@ final class RarInteractiveUITests: BaseUITest {
         return flags
     }
 
-    private func capture(sequence: Int, detail: String, started: Date? = nil) throws {
+    private func capture(sequence: Int, detail: String, started: Date? = nil, frames: Int = 1) throws {
+        for frame in 1..<max(1, min(frames, 5)) {
+            let screenshot = app.screenshot()
+            let elapsed = started.map { Date().timeIntervalSince($0) } ?? 0
+            let name = String(format: "manual-%d-frame-%d-%.3fs", sequence, frame, elapsed)
+            try screenshot.pngRepresentation.write(
+                to: uiTestControlRootURL.appendingPathComponent(name + ".png"), options: .atomic
+            )
+            let attachment = XCTAttachment(screenshot: screenshot)
+            attachment.name = name
+            attachment.lifetime = .keepAlways
+            add(attachment)
+        }
         let screenshot = app.screenshot()
         let detail = detail + (started.map { String(format: " capture_seconds=%.3f", Date().timeIntervalSince($0)) } ?? "")
         let prefix = uiTestControlRootURL.appendingPathComponent("manual-\(sequence)")
