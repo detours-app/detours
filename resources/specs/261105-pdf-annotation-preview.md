@@ -2,7 +2,7 @@
 
 ## Meta
 
-- Status: Complete
+- Status: In progress
 - Branch: main
 
 ## Business
@@ -59,6 +59,7 @@ The exact reported two-page PDF contains a Stamp signature and a FreeText note. 
 - [x] **C1** Add a PDFKit preview surface with linked thumbnails and integrate its visibility and lifecycle into DetoursPreviewWindowController.
 - [x] **C2** Route local and remote PDFs to the native preview and update PDF routing and installed-navigation assertions.
 - [x] **C3** Remove unused WebKit startup, repeated layout and conversion of unseen PDF pages while retaining sharp annotations, first-page position and native navigation.
+- [ ] **C4** Remove the reported scanned PDF's image decoding delay without losing page detail, navigation or original content.
 
 ## Testing
 
@@ -69,6 +70,7 @@ The exact reported two-page PDF contains a Stamp signature and a FreeText note. 
 - [x] **T5** (C3) Measure the current and revised PDF loading and first draw on Foundry using the reported document and a long annotated document. Add and run focused DetoursPDFPreviewTests regressions for the reduced work.
 - [x] **T6** (C3) Run PreviewFlashCaptureUITests/testPDFOpeningShowsContentWithinOneSecond and RealRemoteFileOperationsUITests/testRemoteQuickLookArrowsCrossPDFAndMarkdownPreviews on Foundry through guarded installed-smoke, inspect captures and record visible-content timing.
 - [x] **T7** (C3) Run DetoursPDFPreviewTests, PreviewWindowContentTests and PreviewWebViewBackgroundTests on Foundry for PDF startup, annotation fidelity and lazy web-view lifecycle.
+- [ ] **T8** (C4) Measure the exact reported image PDF on Foundry, run RarInteractiveUITests/testInteractiveSession for before/after opening captures, and run focused PDF regressions for the rendering change.
 
 ## Build Log
 
