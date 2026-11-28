@@ -137,7 +137,7 @@ Bounded single-case and blocking XCUI commands on Foundry do not need a separate
 - Before any command that changes Foundry app state, user preferences, screenshot fixtures, installed apps, or files outside the repo, state that it affects Foundry.
 - Do not run tests, stage fixtures, create test files/folders/volumes, write Detours preferences, populate caches, move test artifacts to Trash, relaunch Detours for a probe, or otherwise mutate Spectre runtime state during verification.
 - If a command touches both machines, call out both sides explicitly before running it.
-- For SSH work on `foundry` that needs the user/keychain password, fetch it with `~/dev/scripts/get_secret infra BECOME_FOUNDRY`; never use the generic `SCRIPT_SUDO_PASS` for that host.
+- For SSH work on `foundry` that needs the user/keychain password, fetch it with `~/dev/scripts/bin/get_secret infra BECOME_FOUNDRY`; never use the generic `SCRIPT_SUDO_PASS` for that host.
 
 ### Build, Prove, Then Install on Spectre (MANDATORY FLOW)
 
