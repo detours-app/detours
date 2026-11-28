@@ -126,6 +126,33 @@ final class GitStatusTests: XCTestCase {
         XCTAssertEqual(item.gitStatus, .modified)
     }
 
+    @MainActor
+    func testGitStatusRefreshKeepsSymlinkAndTargetBadgesSeparate() async throws {
+        let projectDir = try makeGitRepository()
+        defer { cleanupTempDirectory(projectDir) }
+        let target = try createTestFile(in: projectDir, name: "target.txt")
+        try runGit(["add", "target.txt"], in: projectDir)
+        let symlink = projectDir.appendingPathComponent("link.txt")
+        try FileManager.default.createSymbolicLink(at: symlink, withDestinationURL: target)
+        let aliasDir = try createTempDirectory()
+        defer { cleanupTempDirectory(aliasDir) }
+        let alias = aliasDir.appendingPathComponent("repo")
+        try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: projectDir)
+
+        let source = FileListDataSource()
+        source.currentDirectoryForGit = projectDir
+        let targetItem = FileItem(url: alias.appendingPathComponent("target.txt"))
+        let symlinkItem = FileItem(url: alias.appendingPathComponent("link.txt"))
+        source.applier.setRootItems([targetItem, symlinkItem])
+
+        source.fetchGitStatus(for: projectDir)
+        let task = try XCTUnwrap(source.localGitStatusTask)
+        await task.value
+
+        XCTAssertEqual(targetItem.gitStatus, .staged)
+        XCTAssertEqual(symlinkItem.gitStatus, .untracked)
+    }
+
     // MARK: - FileItem GitStatus Tests
 
     func testFileItemGitStatusProperty() throws {

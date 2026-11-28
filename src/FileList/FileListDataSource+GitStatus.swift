@@ -8,10 +8,11 @@ extension FileListDataSource {
                 await GitStatusProvider.shared.invalidateCache(for: directory)
             }
             let providerStatuses = await LocalFileProvider.shared.gitStatus(for: .local(directory))
-            let statuses: [URL: GitStatus] = Dictionary(uniqueKeysWithValues: providerStatuses.compactMap { location, status in
+            let localStatuses = providerStatuses.compactMap { location, status -> (URL, GitStatus)? in
                 guard case .local(let url) = location else { return nil }
                 return (Self.canonicalGitStatusURL(url), status)
-            })
+            }
+            let statuses = Dictionary(localStatuses, uniquingKeysWith: { existing, _ in existing })
             guard !Task.isCancelled else { return }
 
             // Update on main thread
@@ -122,38 +123,27 @@ extension FileListDataSource {
     ///   those rows.
     @discardableResult
     func updateGitStatus(for items: [FileItem], statuses: [URL: GitStatus]) -> [FileItem] {
-        let canonicalStatuses = Dictionary(uniqueKeysWithValues: statuses.map {
-            (Self.canonicalGitStatusURL($0.key), $0.value)
-        })
-        return updateGitStatus(for: items, canonicalStatuses: canonicalStatuses)
-    }
-
-    private func updateGitStatus(
-        for items: [FileItem],
-        canonicalStatuses: [URL: GitStatus]
-    ) -> [FileItem] {
         var changed: [FileItem] = []
         for item in items {
             // Remote items get git status from the remote provider, keyed by
             // Location; the URL-keyed local statuses don't apply (and .url traps).
             guard case .local(let url) = item.location else { continue }
-            let newStatus = canonicalStatuses[Self.canonicalGitStatusURL(url)]
+            let newStatus = statuses[Self.canonicalGitStatusURL(url)]
             if item.gitStatus != newStatus {
                 item.gitStatus = newStatus
                 changed.append(item)
             }
             if let children = item.children {
-                changed.append(contentsOf: updateGitStatus(
-                    for: children,
-                    canonicalStatuses: canonicalStatuses
-                ))
+                changed.append(contentsOf: updateGitStatus(for: children, statuses: statuses))
             }
         }
         return changed
     }
 
-    private static func canonicalGitStatusURL(_ url: URL) -> URL {
-        url.resolvingSymlinksInPath().standardizedFileURL
+    static func canonicalGitStatusURL(_ url: URL) -> URL {
+        // Git tracks a symlink as its own entry. Resolve aliases of the containing directory.
+        url.deletingLastPathComponent().resolvingSymlinksInPath()
+            .appendingPathComponent(url.lastPathComponent, isDirectory: false).standardizedFileURL
     }
 
     @discardableResult
