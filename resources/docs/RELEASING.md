@@ -25,16 +25,16 @@ Publish from a clean `main` checkout only when requested. Development pushes go 
 
 ## Creating a Release
 
-Reconcile and commit the release documentation on Spectre, push `main` to `origin`, then update a clean Foundry checkout with `git pull --ff-only`. Run the preflight confirmation and the release itself on Foundry, which owns the build-sign-notarize toolchain and its local `.build` preflight marker.
+Reconcile and commit the release documentation on Enigma. Push `main` to `origin`, then update the clean Foundry checkout. Foundry runs the release and stores its preflight confirmation under `.build`.
 
 ### Using the release script
 
 Run the docs reconciliation before every release:
 
-On Spectre:
+Invoke `$update-docs` on Enigma. From the checkout, push and sync.
 
 ```bash
-$update-docs
+cd ~/dev/apps/detours
 git push origin main
 ssh foundry 'cd ~/dev/detours && git pull --ff-only'
 ```
@@ -49,7 +49,7 @@ resources/scripts/confirm-update-docs.sh
 
 The confirmation helper records the current clean commit after the docs pass. `release.sh` refuses to continue if the confirmation is missing, stale, or the worktree has uncommitted changes.
 
-Every build runs on Foundry, including the delivery build. The build script asks Swift for the executable output directory using the same configuration and architecture arguments as the build, then logs the executable it bundles. It does not assume a fixed architecture-specific cache path. A matching app version alone does not prove that the installed executable is current: compare the built and installed Mach-O UUIDs when checking delivery. Install the intact verified signed app on Spectre once at the end of the work, without rebuilding or signing it again, and announce the single relaunch first.
+Every build runs on Foundry. The build script logs the executable it bundles. Compare the built and installed Mach-O UUIDs when checking delivery. Install the intact verified signed app on Enigma once at the end of the work and announce the relaunch first.
 
 Background launchers preserve the normal shell's `PATH`, `LANG` and `LC_ALL`. The helper cache hash sorts paths using the inherited locale, so changing that locale can trigger a helper rebuild without a source change. Build, test and delivery jobs must never restart automatically on either machine. Do not use `launchctl submit` for one-time work. If a GUI-session job requires launchd, use `RunAtLoad=true` and `KeepAlive=false` and remove the registration after completion.
 

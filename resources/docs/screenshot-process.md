@@ -1,6 +1,6 @@
 # Chrome Polish Screenshot Process
 
-The README screenshot is staged on Foundry so it does not touch Spectre's filesystem. The managed fixture folders live under `~/Projects` and are recreated by the setup script.
+Stage the README screenshot on Foundry. The setup script recreates the managed fixture folders under `~/Projects`.
 
 ## Target State
 

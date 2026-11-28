@@ -14,7 +14,7 @@ Native macOS file manager. Swift tools 6.2, AppKit, SwiftUI (dialogs), macOS 14.
 
 ### Safe Deletes in Shell Commands
 
-Marco has called this out more than once. Every delete an agent runs, on Spectre, Foundry or any other host, in the scratchpad or anywhere else, follows these rules without exception.
+Marco has called this out more than once. These rules apply to every delete an agent runs on any host.
 
 - **Every `rm` names each file as a literal absolute path.** Never build a delete target from a variable, a loop, a glob, a brace expansion or command substitution. `rm -f /tmp/detours-capture/light.png` is allowed; `rm -f "$DIR/$NAME"` and `rm -f /tmp/detours-capture/*.png` are not.
 - **Never `rm -r` or `rm -rf`.** Empty a folder file by file, then remove it with `rmdir`, which fails if anything unexpected is left.
@@ -49,14 +49,14 @@ The script:
 1. Compiles with `swift build`
 2. Creates fresh app bundle with Info.plist, icons
 3. Code signs to preserve macOS TCC permissions
-4. Installs to /Applications (removes build copy to avoid Spotlight duplicates)
-5. Relaunches `/Applications/Detours.app` unless `--no-install` is used
+4. Installs to `/Applications` and removes the build copy. `--no-install` and `--universal` leave the signed bundle under `build/`.
+5. Relaunches the installed app. A caller that owns the launch can set `DETOURS_BUILD_SKIP_RELAUNCH=1`.
 
 **NEVER bypass the script.** Manual codesigning or app bundle manipulation will reset TCC permissions, causing Marco to see permission prompts again.
 
 Do not separately launch the app after building. The script owns relaunch when it installs.
 
-**Always build after app, test, or automation changes** - never just edit executable code and call it done. Run the build script on Foundry to verify changes work. All Detours builds run on Foundry, including release and delivery builds. Never run the build script on Spectre. Documentation-only changes use documentation validation and do not require an app build.
+**Always build after app, test, or automation changes.** Run the build script on Foundry for all Detours builds, including release and delivery builds. Documentation-only changes use documentation validation.
 
 **One-time work must exit once.** Never give a build, test, delivery or cleanup job an automatic restart policy on either machine. Do not use `launchctl submit` for one-time work. If launchd is required for GUI-session work, use an explicit one-shot job with `RunAtLoad=true` and `KeepAlive=false` and remove its registration after completion.
 
@@ -72,7 +72,7 @@ Run before committing. Fix all warnings/errors before commit.
 
 ### Testing
 
-**NEVER test Detours on Spectre.** All unit tests, integration tests, live Windows tests, XCUITests, test builds, runtime probes, screenshot fixtures, and test-data setup run on Foundry. Never run `swift test`, `resources/scripts/uitest.sh`, `resources/scripts/wintest.sh`, or an equivalent test command locally on Spectre. Never create test files, folders, mounted volumes, preferences, caches, or Trash entries on Spectre. If Foundry is unavailable, stop and report that verification is blocked; do not use Spectre as a fallback.
+**Test Detours on Foundry.** All unit tests, integration tests, live Windows tests, XCUITests, test builds, runtime probes, screenshot fixtures and test-data setup run there. If Foundry is unavailable, report the verification blocker.
 
 During iteration, target the smallest relevant test class or method:
 
@@ -131,34 +131,31 @@ Bounded single-case and blocking XCUI commands on Foundry do not need a separate
 
 ### Machine Boundaries
 
-- **Spectre** is the source-of-truth editing and Git machine: edit source, make commits, manage repo state, and install the intact signed app verified on Foundry. Never build or test here.
+- **Enigma** is Marco's workstation. Edit and commit source in `~/dev/apps/detours` and install the intact signed app verified on Foundry.
 - **Foundry** is the exclusive Detours build and verification machine: all app and release builds, unit/integration/live tests, runtime staging, installed-app verification, screenshot fixtures, and capture setup happen here.
 - **Linux helper exception:** the build script runs Linux helper compilation and its container tests on **devtest**, orchestrated from Foundry during verification. **dockerhost is production and must never run Detours builds or tests.**
 - Before any command that changes Foundry app state, user preferences, screenshot fixtures, installed apps, or files outside the repo, state that it affects Foundry.
-- Do not run tests, stage fixtures, create test files/folders/volumes, write Detours preferences, populate caches, move test artifacts to Trash, relaunch Detours for a probe, or otherwise mutate Spectre runtime state during verification.
+- Keep test files, volumes, preferences, caches, Trash entries and probe launches on Foundry.
 - If a command touches both machines, call out both sides explicitly before running it.
 - For SSH work on `foundry` that needs the user/keychain password, fetch it with `~/dev/scripts/bin/get_secret infra BECOME_FOUNDRY`; never use the generic `SCRIPT_SUDO_PASS` for that host.
 
-### Build, Prove, Then Install on Spectre (MANDATORY FLOW)
+### Build, Prove, Then Install on Enigma
 
 Every app, test, or automation change follows this order. Do not skip ahead, and never declare executable changes done before they are proven crash-free on Foundry. Documentation-only changes use the docs reconciliation and validation workflow instead.
 
-1. **Edit + commit on Spectre.** Source changes and commits happen here. No build, test or test-data command runs here.
-2. **Build and prove on Foundry.** Build with `build.sh` on Foundry and run every relevant unit, integration, live-host, runtime, and XCUI check there. **A launch crash MUST be caught here, not by Marco.** UI tests that launch the app (e.g. `waitForExistence` on the main window) fail when the app crashes on launch, so always run the focused installed UI check named by the spec after any change that touches window/view/controller setup, and treat a crash as a failing test to fix before continuing. Broader runs follow the test-selection rules above. If Foundry is unavailable or any build/test is red, the change is not done; never substitute Spectre.
-3. **Install the verified signed app on Spectre once, at the end of the work.** Deliver the intact app built and proven on Foundry without rebuilding, modifying its bundle or signing it again on Spectre. Announce that this single delivery relaunches Marco's Detours before installing. Do not run fixtures, probes, workflows or tests against the installed app, and never schedule repeated delivery.
-
-A change is not complete until it is proven on Foundry AND installed on Spectre.
+1. **Edit and commit on Enigma.** Use the workstation checkout for source changes and commits.
+2. **Build and prove on Foundry.** Use `resources/scripts/build.sh` and run the relevant checks there. After a change to window, view or controller setup, run the focused installed UI check named by the spec to verify launch. Fix failed builds and checks before delivery. Broader runs follow the test-selection rules above.
+3. **Install the verified signed app on Enigma once.** Transfer the intact Foundry bundle at the end of the work. Announce the single relaunch before installing. Keep fixtures, probes and tests on Foundry.
 
 Fixable warnings, errors, or broken environment checks found during verification, deployment, sync, or handoff are fixed before the final response; they are not left as notes for Marco.
 
-### Spectre/Foundry Git Sync
+### Enigma and Foundry Git Sync
 
-- Commit on Spectre first. Do not leave source changes as the source of truth on Foundry.
-- Before using Foundry for builds, screenshots, or runtime verification, check `git status --short --branch` and `git rev-parse HEAD` on both Spectre and Foundry.
-- Foundry must be clean and at the same commit as Spectre before runtime or screenshot work starts.
-- **Sync Foundry with an ff-only pull.** Push the Spectre commit to `origin`, then, when Foundry is clean and already on the intended branch, run `git pull --ff-only` there.
+- Commit source changes on Enigma first.
+- Before using Foundry for builds, screenshots or runtime verification, use `git status --short --branch` and `git rev-parse HEAD` on both Macs to confirm Foundry is clean and at the intended commit.
+- **Sync Foundry with an ff-only pull.** Push the Enigma commit to `origin`, then run `git pull --ff-only` in Foundry's clean `~/dev/detours` checkout on the intended branch.
 - **Never `git reset --hard` a clean Foundry.** Reset is destructive and is reserved for the one case where Foundry is genuinely dirty or has diverged and `git pull` refuses to fast-forward. If you reach for reset on a clean tree, stop, you are overcomplicating it.
-- If files were temporarily copied to Foundry for staging, reconcile them by committing on Spectre, pushing, then `git pull --ff-only` on Foundry.
+- If files were temporarily copied to Foundry for staging, reconcile them by committing on Enigma, pushing, then running `git pull --ff-only` on Foundry.
 - Do not leave Foundry with uncommitted repo changes after a task. If Foundry is dirty, stop and cleanly reconcile it before continuing.
 
 ---

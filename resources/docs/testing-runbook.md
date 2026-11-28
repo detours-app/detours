@@ -6,7 +6,7 @@ This is the canonical runbook for designing, selecting, running, and evaluating 
 
 The qualification runner retains the older 100 in-process and 20 installed-app repetition machinery only for a separately scoped reliability exercise. Those campaign entry points are not blocking completion and remain suspended unless Marco explicitly authorizes the workflow groups, contexts, repetition count, and duration for that exercise.
 
-All Detours builds, tests, runtime probes, UI automation and fixture setup run on Foundry. Spectre edits and commits source and receives the intact verified signed app once at the end of the work, without rebuilding. It is never a build or test fallback. One-time jobs must not restart themselves on either machine; follow the machine and job boundaries in `AGENTS.md`.
+All Detours builds, tests, runtime probes, UI automation and fixture setup run on Foundry. Enigma is the source checkout and receives the intact verified signed app once at the end of the work. Follow the machine and one-time job rules in `AGENTS.md`.
 
 Start only the single failing test or a run named in the active spec. Broader runs require Marco's explicit approval through the question tool after every targeted test is green individually. The global broad-test guard enforces named filters; historical qualification authorizations below do not authorize a new full suite or whole-target run.
 
@@ -254,6 +254,8 @@ Remote change recovery is covered by `ServerWatchRecoveryTests` for missed event
 
 `RemoteGitStatusTests/testUnchangedRemoteListingClearsModifiedBadge` proves that an unchanged remote listing still clears a stale modified marker without replacing the row. `RemoteGitStatusTests/testDirectorySnapshotsDoNotRetainOverlappingStatuses` proves that each directory owns only its immediate children's statuses, preserves sibling results and excludes other hosts. `QualificationRefreshUITests/testRefreshStateRemainsCoherentAcrossExternalChanges` covers modified-to-clean Git status in an expanded folder through the installed app and retains a clean-state screenshot. All three checks passed on Foundry on 3 November 2026; the installed check used devtest, preserved selection and expansion, and recorded zero prompt events. See `Tests/TEST_LOG.md`.
 
+`GitStatusTests/testGitStatusRefreshKeepsSymlinkAndTargetBadgesSeparate` refreshes a real local repository with a staged file and an untracked symbolic link to it. The two rows keep their own marks when shown through a linked parent directory. The check passed on Foundry on 28 November 2026. See `Tests/TEST_LOG.md`.
+
 `RestoredRemoteConnectionTests` proves that a restored tab keeps its connection alive beyond the idle deadline and releases that ownership on close. `QualificationRefreshUITests/testRefreshProviderBoundary` verifies external creation through the real provider watcher before manual refresh and retains a screenshot of that state. `BuildCacheTests` covers selection of the current build's executable and inclusion of all three seeded geometry cases in whole-target qualification.
 
 `RemoteIntegrationTests/testRepeatedGitRefreshReleasesHelperDescriptors` checks the Linux helper's process cleanup on one persistent SSH connection. After one warm-up Git refresh, it counts `/proc/self/fd`, runs 32 more Git refreshes, allows at most two additional handles, and verifies that the repository can still be listed. The unfixed helper grew from 20 to 84 handles; the fixed helper passes the same assertion. Foundry verification on 2026-09-24 also passed the Git checks, full SSH suite and installed Linux refresh check; 14 Windows live cases skipped because their host was unreachable. See `Tests/TEST_LOG.md` for results. This proves the reproduced leak is caught and fixed, not multi-day endurance or cleanup of a child that ignores termination.
@@ -366,7 +368,7 @@ Acceptance requires all of the following:
 - all four known defects are detected by replay;
 - all 102 capability rows retain an automated owner;
 - every applicable provider boundary is exercised;
-- no test or fixture runs on Spectre;
+- every test and fixture runs on Foundry or its designated remote target;
 - prompt detection and cleanup remain fail-closed;
 - no warning, skip, retry-derived pass, leaked process, leaked watch, leaked   mount, or outside-root change remains.
 
