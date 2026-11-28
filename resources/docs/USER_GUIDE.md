@@ -479,6 +479,8 @@ When viewing a Git repository, a small mark after a file's name shows its git st
 
 Clean files have no mark. Hover over a mark to see its state; VoiceOver reads it as part of the file name. Git status indicators work for files inside expanded folders too.
 
+In a local repository, a symbolic link and the file it points to each show their own Git status.
+
 Press Cmd-R after committing changes outside Detours to refresh the marks. Remote refresh also updates marks in expanded folders when file sizes and modification dates have not changed.
 
 ### Configuration
