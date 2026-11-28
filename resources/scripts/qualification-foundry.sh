@@ -6,8 +6,8 @@
 set -euo pipefail
 set +x
 
-GET_SECRET="$HOME/dev/scripts/get_secret"
-DOPPLER_TOUCHID="$HOME/dev/scripts/doppler-touchid"
+GET_SECRET="$HOME/dev/scripts/bin/get_secret"
+DOPPLER_TOUCHID="$HOME/dev/scripts/bin/doppler-touchid"
 DOPPLER_WARM_MARKER="${TMPDIR:-/tmp}/detours-qualification-doppler-warm-$(id -u)"
 
 usage() {
