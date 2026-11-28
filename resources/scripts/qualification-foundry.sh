@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# Spectre-side launcher for credential-bearing Foundry qualification commands.
+# Enigma-side launcher for credential-bearing Foundry qualification commands.
 # The exact credential is removed from the combined SSH output before that output is emitted.
 
 set -euo pipefail

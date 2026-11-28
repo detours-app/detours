@@ -62,13 +62,13 @@ Do not separately launch the app after building. The script owns relaunch when i
 
 ### Linting
 
-**ALWAYS use swiftlint for linting (NOT swift build):**
+Run SwiftLint before committing. On Enigma, point it at Xcode so it can load SourceKit.
 
 ```bash
-swiftlint lint --quiet
+DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swiftlint lint --quiet
 ```
 
-Run before committing. Fix all warnings/errors before commit.
+Fix all findings before committing.
 
 ### Testing
 
