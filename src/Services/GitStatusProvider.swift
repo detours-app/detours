@@ -9,6 +9,8 @@ actor GitStatusProvider {
     typealias CommandRunner = @Sendable ([String], URL) async -> Data?
 
     private var cache: [URL: CachedStatus] = [:]
+    private var activeRequests: [URL: UUID] = [:]
+    private var invalidationGeneration = UUID()
     private let cacheTTL: TimeInterval = 5.0
     private let commandRunner: CommandRunner?
 
@@ -31,9 +33,21 @@ actor GitStatusProvider {
             return cached.statuses
         }
 
+        let requestID = UUID()
+        let generation = invalidationGeneration
+        activeRequests[directory] = requestID
+        defer {
+            if activeRequests[directory] == requestID {
+                activeRequests.removeValue(forKey: directory)
+            }
+        }
+
         // Check if this is a git repo
         let isRepository = await isGitRepository(directory)
         guard !Task.isCancelled else { return [:] }
+        guard generation == invalidationGeneration, activeRequests[directory] == requestID else {
+            return cache[directory]?.statuses ?? [:]
+        }
         guard isRepository else {
             cache[directory] = CachedStatus(statuses: [:], timestamp: Date())
             return [:]
@@ -42,6 +56,9 @@ actor GitStatusProvider {
         // Run git status
         let statuses = await runGitStatus(in: directory)
         guard !Task.isCancelled else { return [:] }
+        guard generation == invalidationGeneration, activeRequests[directory] == requestID else {
+            return cache[directory]?.statuses ?? [:]
+        }
         cache[directory] = CachedStatus(statuses: statuses, timestamp: Date())
         return statuses
     }
@@ -59,6 +76,7 @@ actor GitStatusProvider {
     /// Invalidate cache for a directory (call after file operations)
     func invalidateCache(for directory: URL) {
         cache.removeValue(forKey: directory)
+        activeRequests.removeValue(forKey: directory)
     }
 
     func invalidateCache(for directory: Location) {
@@ -69,6 +87,8 @@ actor GitStatusProvider {
     /// Invalidate all cached statuses
     func invalidateAllCaches() {
         cache.removeAll()
+        activeRequests.removeAll()
+        invalidationGeneration = UUID()
     }
 
     // MARK: - Private
