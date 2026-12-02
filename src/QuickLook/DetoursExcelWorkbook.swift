@@ -14,6 +14,11 @@ enum DetoursExcelWorkbookError: Error, Equatable {
 /// in a workbook is an ordinary number whose style says to show it as a date, so leaving it alone
 /// would show a five-digit serial where the reader expects a day.
 struct DetoursExcelWorkbook: Equatable {
+    static let maximumColumnCount = DetoursPreviewGrid.maximumColumnCount
+    static let maximumWorksheetColumnCount = 16_384
+    static let maximumRowNumber = 1_048_576
+    static let maximumRenderedCells = 1_000_000
+
     let sheetName: String
 
     /// Every row of the used range, keyed by the sheet's own row number so a gap stays a gap.
@@ -50,7 +55,7 @@ struct DetoursExcelWorkbook: Equatable {
 
         let sheetData = try archive.data(forEntry: Self.partPath(for: target))
         let styles = (try? archive.data(forEntry: "xl/styles.xml")).map(WorkbookStyles.parse) ?? WorkbookStyles()
-        let sheetReader = WorksheetReader(styles: styles, uses1904: workbook.uses1904)
+        let sheetReader = DetoursExcelWorksheetReader(styles: styles, uses1904: workbook.uses1904)
         guard sheetReader.parse(sheetData) else {
             throw DetoursExcelWorkbookError.corrupt
         }
@@ -63,7 +68,7 @@ struct DetoursExcelWorkbook: Equatable {
             sharedStrings = SharedStrings.parse(stringsData)
         }
 
-        return Self.assemble(
+        return try Self.assemble(
             sheetName: sheet.name,
             cells: sheetReader.cells,
             sharedStrings: sharedStrings
@@ -84,9 +89,9 @@ struct DetoursExcelWorkbook: Equatable {
 
     private static func assemble(
         sheetName: String,
-        cells: [WorksheetReader.ParsedRow],
+        cells: [DetoursExcelWorksheetReader.ParsedRow],
         sharedStrings: [String]
-    ) -> DetoursExcelWorkbook {
+    ) throws -> DetoursExcelWorkbook {
         var resolved: [(number: Int, values: [Int: String])] = []
         var widest = 0
         var populated = Set<Int>()
@@ -95,10 +100,12 @@ struct DetoursExcelWorkbook: Equatable {
         // Whether a column holds numbers is settled from the cell types the file itself carries,
         // which is better evidence than reading the text back and guessing at it.
         for row in cells {
+            try Task.checkCancellation()
             var values: [Int: String] = [:]
             for (column, cell) in row.cells {
                 let text = cell.resolvedText(sharedStrings: sharedStrings)
                 guard !text.isEmpty else { continue }
+                guard column < maximumColumnCount else { throw DetoursExcelWorkbookError.corrupt }
                 values[column] = text
                 widest = max(widest, column + 1)
                 populated.insert(column)
@@ -114,6 +121,10 @@ struct DetoursExcelWorkbook: Equatable {
         // A column nothing was ever written into is not a column of numbers.
         let numericColumns = populated.subtracting(textColumns)
 
+        guard widest <= maximumColumnCount,
+              widest == 0 || resolved.count <= maximumRenderedCells / widest else {
+            throw DetoursExcelWorkbookError.corrupt
+        }
         let dense = resolved.map { row in
             (
                 number: row.number,
@@ -128,24 +139,27 @@ struct DetoursExcelWorkbook: Equatable {
         )
     }
 
-    /// `AB` to 27, so a cell can be placed by the address it carries rather than by counting the
+    /// `AB1` to 27, so a cell can be placed by the address it carries rather than by counting the
     /// cells before it, which sparse rows make meaningless.
     static func columnIndex(fromReference reference: String) -> Int? {
         var index = 0
-        var sawLetter = false
-        for character in reference {
-            guard let ascii = character.asciiValue else { return nil }
-            if ascii >= 65, ascii <= 90 {
-                index = index * 26 + Int(ascii - 64)
-                sawLetter = true
-            } else if ascii >= 97, ascii <= 122 {
-                index = index * 26 + Int(ascii - 96)
-                sawLetter = true
+        var row = 0
+        var readingRow = false
+        for ascii in reference.utf8 {
+            if !readingRow, (65...90).contains(ascii) || (97...122).contains(ascii) {
+                let letter = Int(ascii >= 97 ? ascii - 96 : ascii - 64)
+                guard index <= (maximumWorksheetColumnCount - letter) / 26 else { return nil }
+                index = index * 26 + letter
+            } else if (48...57).contains(ascii), index > 0 {
+                readingRow = true
+                let digit = Int(ascii - 48)
+                guard row <= (maximumRowNumber - digit) / 10 else { return nil }
+                row = row * 10 + digit
             } else {
-                break
+                return nil
             }
         }
-        return sawLetter ? index - 1 : nil
+        return readingRow && row > 0 ? index - 1 : nil
     }
 
     /// `27` to `AB`, for the header row of the grid.
@@ -436,192 +450,5 @@ private final class StylesReader: NSObject, XMLParserDelegate {
         if officeLocalName(elementName) == "cellXfs" {
             inCellFormats = false
         }
-    }
-}
-
-// MARK: - Worksheet
-
-private final class WorksheetReader: NSObject, XMLParserDelegate {
-    struct Cell {
-        /// Set when the cell points into the shared string table rather than carrying its own text.
-        var sharedIndex: Int?
-        var text: String = ""
-        var isNumeric: Bool
-
-        func resolvedText(sharedStrings: [String]) -> String {
-            guard let sharedIndex else { return text }
-            guard sharedIndex >= 0, sharedIndex < sharedStrings.count else { return "" }
-            return sharedStrings[sharedIndex]
-        }
-    }
-
-    struct ParsedRow {
-        var number: Int
-        var cells: [Int: Cell]
-    }
-
-    private(set) var cells: [ParsedRow] = []
-    private(set) var needsSharedStrings = false
-
-    private let styles: WorkbookStyles
-    private let uses1904: Bool
-
-    private var currentRow: ParsedRow?
-    private var fallbackRowNumber = 0
-    private var currentColumn = 0
-    private var fallbackColumn = 0
-    private var currentType: String?
-    private var currentStyleIndex: Int?
-    private var value = ""
-    private var collectingValue = false
-    private var collectingInline = false
-    private var inlineText = ""
-
-    init(styles: WorkbookStyles, uses1904: Bool) {
-        self.styles = styles
-        self.uses1904 = uses1904
-    }
-
-    func parse(_ data: Data) -> Bool {
-        let parser = XMLParser(data: data)
-        parser.delegate = self
-        return parser.parse()
-    }
-
-    func parser(
-        _ parser: XMLParser,
-        didStartElement elementName: String,
-        namespaceURI: String?,
-        qualifiedName: String?,
-        attributes: [String: String]
-    ) {
-        switch officeLocalName(elementName) {
-        case "row":
-            fallbackRowNumber += 1
-            let number = attributes["r"].flatMap(Int.init) ?? fallbackRowNumber
-            fallbackRowNumber = number
-            currentRow = ParsedRow(number: number, cells: [:])
-            fallbackColumn = 0
-        case "c":
-            currentColumn = attributes["r"]
-                .flatMap(DetoursExcelWorkbook.columnIndex(fromReference:)) ?? fallbackColumn
-            fallbackColumn = currentColumn + 1
-            currentType = attributes["t"]
-            currentStyleIndex = attributes["s"].flatMap(Int.init)
-            value = ""
-            inlineText = ""
-        case "v":
-            collectingValue = true
-        case "is":
-            collectingInline = true
-        case "t":
-            if collectingInline { collectingValue = true }
-        default:
-            break
-        }
-    }
-
-    func parser(_ parser: XMLParser, foundCharacters string: String) {
-        guard collectingValue else { return }
-        if collectingInline {
-            inlineText.append(string)
-        } else {
-            value.append(string)
-        }
-    }
-
-    func parser(
-        _ parser: XMLParser,
-        didEndElement elementName: String,
-        namespaceURI: String?,
-        qualifiedName: String?
-    ) {
-        switch officeLocalName(elementName) {
-        case "v", "t":
-            collectingValue = false
-        case "is":
-            collectingInline = false
-        case "c":
-            finishCell()
-        case "row":
-            if let row = currentRow, !row.cells.isEmpty {
-                cells.append(row)
-            }
-            currentRow = nil
-        default:
-            break
-        }
-    }
-
-    private func finishCell() {
-        guard currentRow != nil else { return }
-        let cell: Cell?
-
-        switch currentType {
-        case "s":
-            needsSharedStrings = true
-            cell = Int(value.trimmingCharacters(in: .whitespacesAndNewlines))
-                .map { Cell(sharedIndex: $0, isNumeric: false) }
-        case "inlineStr":
-            cell = inlineText.isEmpty ? nil : Cell(text: inlineText, isNumeric: false)
-        case "str", "e":
-            cell = value.isEmpty ? nil : Cell(text: value, isNumeric: false)
-        case "b":
-            cell = value.isEmpty ? nil : Cell(text: value == "1" ? "TRUE" : "FALSE", isNumeric: false)
-        default:
-            if value.isEmpty {
-                cell = nil
-            } else if styles.isDate(styleIndex: currentStyleIndex), let serial = Double(value) {
-                cell = Cell(text: Self.dateText(serial: serial, uses1904: uses1904), isNumeric: false)
-            } else {
-                // Stored exactly as written. Reformatting is how a spreadsheet turns an order number
-                // into scientific notation.
-                cell = Cell(text: value, isNumeric: Double(value) != nil)
-            }
-        }
-
-        if let cell {
-            currentRow?.cells[currentColumn] = cell
-        }
-        currentType = nil
-        currentStyleIndex = nil
-        value = ""
-        inlineText = ""
-    }
-
-    /// Turns a serial into a date the way Excel shows it.
-    ///
-    /// Day zero is 30 December 1899, not 31 December, because Excel believes 1900 was a leap year
-    /// and counts a 29 February that never happened. That phantom day only affects serials below it,
-    /// which are shifted back by one to land on the date Excel prints.
-    static func dateText(serial: Double, uses1904: Bool) -> String {
-        var days = serial
-        if !uses1904, days < 60 {
-            days += 1
-        }
-        let epoch = uses1904
-            ? DateComponents(year: 1904, month: 1, day: 1)
-            : DateComponents(year: 1899, month: 12, day: 30)
-
-        var calendar = Calendar(identifier: .gregorian)
-        guard let timeZone = TimeZone(identifier: "UTC") else { return String(serial) }
-        calendar.timeZone = timeZone
-        guard let base = calendar.date(from: epoch) else { return String(serial) }
-
-        let whole = days.rounded(.down)
-        let fraction = days - whole
-        // Times are fractions of a day and carry float noise, so they are settled to the second.
-        let seconds = (fraction * 86_400).rounded()
-        guard let moment = calendar.date(byAdding: .day, value: Int(whole), to: base) else {
-            return String(serial)
-        }
-        let stamp = moment.addingTimeInterval(seconds)
-
-        let formatter = DateFormatter()
-        formatter.calendar = calendar
-        formatter.timeZone = timeZone
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = seconds > 0 ? "yyyy-MM-dd HH:mm:ss" : "yyyy-MM-dd"
-        return formatter.string(from: stamp)
     }
 }

@@ -71,13 +71,17 @@ final class DetoursOfficeArchive {
             throw DetoursOfficeArchiveError.unsupportedCompression(entry.compressionMethod)
         }
         guard entry.uncompressedSize <= partLimit,
-              inflatedTotal + entry.uncompressedSize <= documentLimit else {
+              inflatedTotal <= documentLimit,
+              entry.uncompressedSize <= documentLimit - inflatedTotal else {
             throw DetoursOfficeArchiveError.expansionLimitExceeded
         }
 
         let payload = try payloadRange(for: entry)
         let inflated: Data
         if entry.compressionMethod == 0 {
+            guard entry.compressedSize == entry.uncompressedSize else {
+                throw DetoursOfficeArchiveError.corrupt
+            }
             inflated = data.subdata(in: payload)
         } else {
             inflated = try Self.inflate(data.subdata(in: payload), expectedSize: entry.uncompressedSize)
@@ -93,18 +97,22 @@ final class DetoursOfficeArchive {
     /// extra field there may be a different length from the ones in the central directory.
     private func payloadRange(for entry: Entry) throws -> Range<Int> {
         let header = entry.localHeaderOffset
-        guard header >= 0, header + 30 <= data.count,
+        guard Self.contains(offset: header, length: 30, within: data.count),
               Self.uint32(data, at: header) == 0x0403_4B50 else {
             throw DetoursOfficeArchiveError.corrupt
         }
         let nameLength = Int(Self.uint16(data, at: header + 26))
         let extraLength = Int(Self.uint16(data, at: header + 28))
-        let start = header + 30 + nameLength + extraLength
-        let end = start + entry.compressedSize
-        guard start >= 0, end <= data.count, start <= end else {
+        let nameStart = header + 30
+        guard nameLength <= data.count - nameStart,
+              extraLength <= data.count - nameStart - nameLength else {
             throw DetoursOfficeArchiveError.corrupt
         }
-        return start..<end
+        let start = nameStart + nameLength + extraLength
+        guard Self.contains(offset: start, length: entry.compressedSize, within: data.count) else {
+            throw DetoursOfficeArchiveError.corrupt
+        }
+        return start..<(start + entry.compressedSize)
     }
 
     private static func inflate(_ compressed: Data, expectedSize: Int) throws -> Data {
@@ -146,23 +154,28 @@ final class DetoursOfficeArchive {
                   uint32(data, at: endIndex - 20) == 0x0706_4B50 else {
                 throw DetoursOfficeArchiveError.corrupt
             }
-            let zip64Offset = Int(uint64(data, at: endIndex - 20 + 8))
-            guard zip64Offset >= 0, zip64Offset + 56 <= data.count,
+            guard let zip64Offset = Int(exactly: uint64(data, at: endIndex - 12)),
+                  contains(offset: zip64Offset, length: 56, within: data.count),
                   uint32(data, at: zip64Offset) == 0x0606_4B50 else {
                 throw DetoursOfficeArchiveError.corrupt
             }
-            centralSize = Int(uint64(data, at: zip64Offset + 40))
-            centralOffset = Int(uint64(data, at: zip64Offset + 48))
+            guard let size = Int(exactly: uint64(data, at: zip64Offset + 40)),
+                  let offset = Int(exactly: uint64(data, at: zip64Offset + 48)) else {
+                throw DetoursOfficeArchiveError.corrupt
+            }
+            centralSize = size
+            centralOffset = offset
         }
 
-        guard centralOffset >= 0, centralSize >= 0, centralOffset + centralSize <= data.count else {
+        guard contains(offset: centralOffset, length: centralSize, within: data.count) else {
             throw DetoursOfficeArchiveError.corrupt
         }
 
         var entries: [String: Entry] = [:]
         var index = centralOffset
         let end = centralOffset + centralSize
-        while index + 46 <= end {
+        while contains(offset: index, length: 46, within: end) {
+            try Task.checkCancellation()
             guard uint32(data, at: index) == 0x0201_4B50 else {
                 throw DetoursOfficeArchiveError.corrupt
             }
@@ -176,10 +189,12 @@ final class DetoursOfficeArchive {
             var localOffset = Int(uint32(data, at: index + 42))
 
             let nameStart = index + 46
-            let extraStart = nameStart + nameLength
-            guard extraStart + extraLength + commentLength <= end else {
+            guard nameLength <= end - nameStart,
+                  extraLength <= end - nameStart - nameLength,
+                  commentLength <= end - nameStart - nameLength - extraLength else {
                 throw DetoursOfficeArchiveError.corrupt
             }
+            let extraStart = nameStart + nameLength
             let nameBytes = data.subdata(in: nameStart..<extraStart)
             // Office writes UTF-8 names; the Latin-1 reading is a never-failing last resort so one
             // oddly named part cannot take the whole container down.
@@ -193,27 +208,31 @@ final class DetoursOfficeArchive {
                 || localOffset == Int(UInt32.max) {
                 var cursor = extraStart
                 let extraEnd = extraStart + extraLength
-                while cursor + 4 <= extraEnd {
+                var foundZIP64 = false
+                while contains(offset: cursor, length: 4, within: extraEnd) {
                     let fieldID = uint16(data, at: cursor)
                     let fieldSize = Int(uint16(data, at: cursor + 2))
                     var value = cursor + 4
-                    guard value + fieldSize <= extraEnd else { break }
+                    guard contains(offset: value, length: fieldSize, within: extraEnd) else {
+                        throw DetoursOfficeArchiveError.corrupt
+                    }
+                    let fieldEnd = value + fieldSize
                     if fieldID == 0x0001 {
-                        if uncompressedSize == Int(UInt32.max), value + 8 <= extraEnd {
-                            uncompressedSize = Int(uint64(data, at: value))
-                            value += 8
+                        if uncompressedSize == Int(UInt32.max) {
+                            uncompressedSize = try zip64Integer(data, cursor: &value, end: fieldEnd)
                         }
-                        if compressedSize == Int(UInt32.max), value + 8 <= extraEnd {
-                            compressedSize = Int(uint64(data, at: value))
-                            value += 8
+                        if compressedSize == Int(UInt32.max) {
+                            compressedSize = try zip64Integer(data, cursor: &value, end: fieldEnd)
                         }
-                        if localOffset == Int(UInt32.max), value + 8 <= extraEnd {
-                            localOffset = Int(uint64(data, at: value))
+                        if localOffset == Int(UInt32.max) {
+                            localOffset = try zip64Integer(data, cursor: &value, end: fieldEnd)
                         }
+                        foundZIP64 = true
                         break
                     }
-                    cursor += 4 + fieldSize
+                    cursor = fieldEnd
                 }
+                guard foundZIP64 else { throw DetoursOfficeArchiveError.corrupt }
             }
 
             entries[name] = Entry(
@@ -225,8 +244,22 @@ final class DetoursOfficeArchive {
             )
             index = extraStart + extraLength + commentLength
         }
+        guard index == end else { throw DetoursOfficeArchiveError.corrupt }
         guard !entries.isEmpty else { throw DetoursOfficeArchiveError.notAnArchive }
         return entries
+    }
+
+    private static func zip64Integer(_ data: Data, cursor: inout Int, end: Int) throws -> Int {
+        guard contains(offset: cursor, length: 8, within: end),
+              let value = Int(exactly: uint64(data, at: cursor)) else {
+            throw DetoursOfficeArchiveError.corrupt
+        }
+        cursor += 8
+        return value
+    }
+
+    private static func contains(offset: Int, length: Int, within end: Int) -> Bool {
+        offset >= 0 && offset <= end && length >= 0 && length <= end - offset
     }
 
     private static func findEndRecord(in data: Data) -> Int? {
@@ -235,7 +268,7 @@ final class DetoursOfficeArchive {
         for index in stride(from: data.count - 22, through: lowest, by: -1)
         where uint32(data, at: index) == 0x0605_4B50 {
             let commentLength = Int(uint16(data, at: index + 20))
-            if index + 22 + commentLength == data.count {
+            if commentLength == data.count - index - 22 {
                 return index
             }
         }
@@ -243,18 +276,18 @@ final class DetoursOfficeArchive {
     }
 
     private static func uint16(_ data: Data, at index: Int) -> UInt16 {
-        guard index >= 0, index + 2 <= data.count else { return 0 }
+        guard contains(offset: index, length: 2, within: data.count) else { return 0 }
         let base = data.startIndex + index
         return UInt16(data[base]) | UInt16(data[base + 1]) << 8
     }
 
     private static func uint32(_ data: Data, at index: Int) -> UInt32 {
-        guard index >= 0, index + 4 <= data.count else { return 0 }
+        guard contains(offset: index, length: 4, within: data.count) else { return 0 }
         return UInt32(uint16(data, at: index)) | UInt32(uint16(data, at: index + 2)) << 16
     }
 
     private static func uint64(_ data: Data, at index: Int) -> UInt64 {
-        guard index >= 0, index + 8 <= data.count else { return 0 }
+        guard contains(offset: index, length: 8, within: data.count) else { return 0 }
         return UInt64(uint32(data, at: index)) | UInt64(uint32(data, at: index + 4)) << 32
     }
 }
