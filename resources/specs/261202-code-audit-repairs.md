@@ -1,0 +1,104 @@
+# December code audit repairs
+
+## Meta
+
+- Status: Ready
+- Branch: fix/code-audit-repairs
+- Review base: 663e4665
+- Source report: resources/docs/261202-audit-code.html
+
+## Business
+
+### The idea
+
+Detours handles the thirteen audited failure cases safely, and its verification tools report failures reliably.
+
+### What it's for
+
+Marco can restore and move files, move remote tabs, view Git badges and preview documents without the audited wrong destinations, missing content or crashes.
+
+### How it works
+
+- Marco undoes and redoes a deletion after a naming conflict and the competing file stays untouched.
+- Marco restores a symbolic link from Trash and gets the original link back.
+- Marco moves a remote tab between panes and its connection returns after restarting.
+- Marco drops a file onto a remote tab and the file reaches that remote folder.
+- Marco opens a large text file and sees the beginning and end without loading the complete file.
+- Marco previews a damaged Office document and Detours falls back safely.
+- Marco extracts a supplied remote archive and its files have ordinary access permissions.
+- A verification run ends once and fails if its consent detector stops.
+
+### Acceptance Criteria
+
+- [ ] **A1** Conflict restoration and Redo preserve the competing file, and symbolic-link restoration succeeds.
+- [ ] **A2** Remote tab transfers retain their connection state and remote header drops reach the intended remote folder.
+- [ ] **A3** Large Git results finish and subsequent badge requests remain responsive.
+- [ ] **A4** Large text previews use bounded excerpts and all excerpt pages remain accessible.
+- [ ] **A5** Malformed Office offsets, spreadsheet coordinates and date values are rejected without terminating Detours.
+- [ ] **A6** Extracted untrusted archives cannot grant another account the extracting account's identity.
+- [ ] **A7** One-time verification jobs run once and cancel if consent monitoring becomes unavailable.
+- [ ] **A8** The repaired app opens successfully on Foundry and the verified signed copy is installed on Enigma.
+- [ ] **A9** The audit report records the repair and verification of all thirteen findings.
+
+### Out of scope
+
+New features, visual redesign, releases and unrelated refactors.
+
+## Technical
+
+### Approach
+
+Repair CODE-01 through CODE-13 from the source report. Preserve existing public behaviours and graceful preview fallback.
+
+For CODE-12 and CODE-13, replace launchctl submit with explicit one-shot jobs using RunAtLoad true and KeepAlive false. Reuse shared plist creation and the existing independent prompt lifecycle for qualification and GUI unit tests. Start detection before work, supervise both channels and inspect final evidence. Cancellation targets the exact job. Keep command arguments structured and logs intact.
+
+For CODE-01 and CODE-04, return actual restored URLs from restoreFromTrashSync, use them for Redo and result announcements, and inspect Trash entries without following symlinks. Cover fast and queued local deletion.
+
+For CODE-02, move pane-owned host and pending reconnect records with the PaneTab before destination selection. For CODE-03, use Location destinations and the existing provider-aware drop resolver so remote tab headers never use their retained local URL. For CODE-05, drain Git output while its process runs and bound process completion using existing process utilities.
+
+For CODE-08, strip setuid and setgid from archive-derived modes at the extraction boundary while retaining trusted copy metadata behaviour. Exercise accepted extraction through its existing service.
+
+For CODE-06, use bounded FileHandle reads for rich input and first/final excerpts, with encoding-aware UTF-16 boundaries and cooperative cancellation. For CODE-07, publish fallback chunks through the normal document-writing path. For CODE-09, use exact integer conversions and subtraction-based bounds checks throughout ZIP64 parsing. For CODE-10, validate full cell references and apply coordinate and total-cell budgets before dense allocation or header construction. For CODE-11, bound finite date serials before exact conversion and preserve invalid values or reject cleanly.
+
+All source edits and commits occur on Enigma. Push the repair branch to origin and synchronize Foundry through a clean ff-only pull before executing checks. Every build uses resources/scripts/build.sh on Foundry. Install the intact verified signed bundle on Enigma once at completion.
+
+### Approach Validation
+
+The source audit traced every candidate through callers and existing tests and independently scored each. Repairs follow those established contracts. Apple's [launchd guide](https://developer.apple.com/library/archive/documentation/MacOSX/Conceptual/BPSystemStartup/Chapters/CreatingLaunchdJobs.html) confirms explicit job configuration. Apple's [bounded file read](https://developer.apple.com/documentation/foundation/filehandle/read(uptocount:)) and [exact numeric conversion](https://developer.apple.com/documentation/swift/int/init(exactly:)-77kq8) provide the required failure boundaries. Existing Linux permission documentation in the audit establishes the archive metadata effect. User-feedback research does not add useful evidence to these specific reproducible defects.
+
+The UI brief follows the existing native drag feedback and preview presentation. Reuse existing destination resolution, modifier rules, fallback messages and colours. No new control, layout or preference is introduced.
+
+Security review follows the code-quality-reviewer brief. Validate untrusted values before allocation, arithmetic or permission application. Keep containment, host trust and account identity contracts intact. Test strategy follows the test-engineer brief with small failing regressions and real temporary files only where the filesystem contract requires them.
+
+### Risks
+
+Changing restoration and remote-drop routing can affect the selected Undo manager and refresh destinations. Focused regressions check the actual destination and competing contents. Parser limits must not reject ordinary sparse sheets or supported dates. Boundary and existing valid-document cases cover those behaviours.
+
+### Implementation Plan
+
+- [ ] **C1** Repair one-shot GUI launch and consent lifecycle in qualification and gui-test scripts.
+- [ ] **C2** Repair restore identity, symlink checks, remote tab adoption, header transfer routing, Git pipe draining and archive permission handling.
+- [ ] **C3** Repair bounded preview reads, fallback chunks, ZIP64 bounds and spreadsheet coordinates and dates.
+- [ ] **C4** Reconcile the audit report and maintained behaviour docs, review the complete change and deliver the verified signed app.
+
+## Testing
+
+All executable checks run on Foundry. Add regressions next to existing tests and run the smallest named method during diagnosis. Record every run in Tests/TEST_LOG.md immediately. A pre-repair probe must not launch unsafe GUI work or deliberately strand a subprocess. Use bounded child isolation where a malformed input would terminate a test process.
+
+- [ ] **T1** (C1) GUIJobLauncherTests proves one-shot configuration, preserved arguments and failure logs, detector readiness, detector-loss cancellation and final evidence rejection.
+- [ ] **T2** (C1) Run the repaired gui-test entry point with ClipboardManagerTests and DroppablePathControlTests only.
+- [ ] **T3** (C2) FileOperationQueueTests covers conflict Undo then Redo in both local paths and relative-link Undo without following its target.
+- [ ] **T4** (C2) PaneViewControllerTests covers connected and pending remote-tab transfer and a local file dropped on a remote header through its real delegate.
+- [ ] **T5** (C2) GitStatusTests covers output larger than a pipe and completion of a following request with bounded cleanup.
+- [ ] **T6** (C2) ServerOperationExtractionTests covers published archive permission sanitization and ordinary permission preservation.
+- [ ] **T7** (C3) DetoursPreviewGeneratorTests covers bounded large UTF-8 and UTF-16 excerpts and all long-fallback chunks including the final marker.
+- [ ] **T8** (C3) DetoursOfficeArchiveTests covers oversized ZIP64 locator, directory and member metadata with clean rejection.
+- [ ] **T9** (C3) DetoursExcelWorkbookTests covers invalid and oversized coordinates, total-cell budget and excessive or nonfinite date serials alongside normal sparse sheets and dates.
+- [ ] **T10** (C1, C2, C3) Run the named affected classes after their focused regressions pass, SwiftLint and the signed Foundry build.
+- [ ] **T11** (C1, C2, C3) Run PreviewWindowUITests/testMarkdownPreviewAlsoOpensInTheDetoursWindow through guarded installed-smoke opening with one repetition and inspect its captured result.
+- [ ] **T12** (C4) Run code-review against the review base, verify every report resolution, inspect the updated HTML and confirm the single Enigma installation opens successfully.
+
+A full suite requires Marco's explicit approval after these targeted checks are green. No broad run is implied by this specification.
+
+## Build Log
+
