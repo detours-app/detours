@@ -2,6 +2,8 @@
 
 | Check | Commit | Result |
 | --- | --- | --- |
+| Audit retained preview capture, 2026-12-02 | `bdf5db31` | PASS on Foundry. The selected preview case passed one test with zero failures, skips or runtime warnings. Inspected its retained window capture and confirmed the Notes heading, list content and preview controls render correctly. Both prompt channels, healthy shutdown and guarded cleanup passed with zero prompt events. The complete journey took 34.408 seconds. Evidence is audit-code-preview-capture-261202. |
+| Audit resolved report inspection, 2026-12-02 | `bdf5db31` | PASS. Foundry browser captures show posture A and 13 of 13 resolved on desktop and mobile. All thirteen rows show Fixed, status filtering and finding details work, and there are no browser errors, external resource requests or horizontal overflow. The temporary browser, profile and tunnel were removed. |
 | Audit installed preview verification, 2026-12-02 | `fbc3c14c` | PASS on Foundry. Guarded PreviewWindowUITests/testMarkdownPreviewAlsoOpensInTheDetoursWindow passed one test with zero failures, skips or runtime warnings. The signed release app rendered the Notes heading in its own preview window. Both prompt channels, shutdown acknowledgement, final zero-prompt audit and guarded cleanup passed. The complete build and verification journey took 103.017 seconds. Evidence is audit-code-preview-261202. |
 | Audit related ServerOperationExtractionTests, 2026-12-02 | `599b4730` | PASS on Foundry. All 5 methods passed with zero failures in 2.688 seconds. |
 | Audit related DetoursExcelWorkbookTests, 2026-12-02 | `599b4730` | PASS on Foundry. All 23 methods passed with zero failures in 0.021 seconds. |

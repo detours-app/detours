@@ -78,7 +78,7 @@ Changing restoration and remote-drop routing can affect the selected Undo manage
 
 ### Implementation Plan
 
-- [ ] **C1** Repair all thirteen findings across the GUI launchers, file operations, remote tabs, Git, extraction and previews, with independent code areas implemented together.
+- [x] **C1** Repair all thirteen findings across the GUI launchers, file operations, remote tabs, Git, extraction and previews, with independent code areas implemented together.
 - [ ] **C2** Reconcile the audit report and maintained behaviour docs, review the complete change and deliver the verified signed app.
 
 ## Testing
@@ -95,7 +95,7 @@ All executable checks run on Foundry. Add regressions next to existing tests and
 - [x] **T8** (C1) DetoursOfficeArchiveTests covers oversized ZIP64 locator, directory and member metadata with clean rejection.
 - [x] **T9** (C1) DetoursExcelWorkbookTests covers invalid and oversized coordinates, total-cell budget and excessive or nonfinite date serials alongside normal sparse sheets and dates.
 - [x] **T10** (C1) Run the named affected classes after their focused regressions pass, SwiftLint and the signed Foundry build.
-- [ ] **T11** (C1) Run PreviewWindowUITests/testMarkdownPreviewAlsoOpensInTheDetoursWindow through guarded installed-smoke opening with one repetition and inspect its captured result.
+- [x] **T11** (C1) Run PreviewWindowUITests/testMarkdownPreviewAlsoOpensInTheDetoursWindow through guarded installed-smoke opening with one repetition and inspect its captured result.
 - [ ] **T12** (C2) Run code-review against the review base, verify every report resolution, inspect the updated HTML and confirm the single Enigma installation opens successfully.
 
 A full suite requires Marco's explicit approval after these targeted checks are green. No broad run is implied by this specification.
@@ -113,4 +113,4 @@ A full suite requires Marco's explicit approval after these targeted checks are 
 - **T8** All sixteen Office archive cases passed on Foundry at 767ea958, including oversized and valid ZIP64 metadata.
 - **T9** All twenty-three workbook methods passed at 599b4730, covering malformed inputs and ordinary sparse cells, strings and date systems.
 - **T10** The related classes passed 250 checks, including two adjacent remote Git cases. Full SwiftLint was clean and the signed Foundry debug build passed. No passed class was repeated without a new change or failure.
-- **T11** The guarded release-app preview case passed at fbc3c14c with zero prompts and successful cleanup. It retained no attachment, so the same case now keeps a preview-window capture for the required visual inspection.
+- **T11** The guarded release-app preview case passed at bdf5db31 with a retained window capture. The inspected image shows the rendered heading and document, with zero runtime warnings or prompts and successful cleanup.
