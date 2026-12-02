@@ -63,6 +63,48 @@ final class GitStatusTests: XCTestCase {
         }
     }
 
+    func testOlderOverlappingRequestKeepsItsResultWhenItFinishesFirst() async {
+        let requests = await startTwoSuspendedGitRequests()
+
+        await requests.commands.releaseRootLookup(1)
+        let older = await requests.older.value
+        await requests.commands.releaseRootLookup(2)
+        let newer = await requests.newer.value
+
+        let expected = [requests.root.appendingPathComponent("visible.txt"): GitStatus.untracked]
+        XCTAssertEqual(older, expected)
+        XCTAssertEqual(newer, expected)
+    }
+
+    func testCancelledNewerRequestDoesNotEraseOlderValidResult() async {
+        let requests = await startTwoSuspendedGitRequests()
+
+        requests.newer.cancel()
+        await requests.commands.releaseRootLookup(2)
+        let cancelled = await requests.newer.value
+        await requests.commands.releaseRootLookup(1)
+        let older = await requests.older.value
+
+        XCTAssertTrue(cancelled.isEmpty)
+        XCTAssertEqual(older, [requests.root.appendingPathComponent("visible.txt"): .untracked])
+    }
+
+    private func startTwoSuspendedGitRequests() async -> (
+        root: URL,
+        commands: OverlappingGitCommands,
+        older: Task<[URL: GitStatus], Never>,
+        newer: Task<[URL: GitStatus], Never>
+    ) {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let commands = OverlappingGitCommands(root: root)
+        let provider = GitStatusProvider(commandRunner: { await commands.run($0, in: $1) })
+        let older = Task { await provider.status(for: root) }
+        await commands.waitForRootLookup(1)
+        let newer = Task { await provider.status(for: root) }
+        await commands.waitForRootLookup(2)
+        return (root, commands, older, newer)
+    }
+
     private func assertSuspendedOlderStatusCannotReplaceFreshCache(
         pauseRepositoryProbe: Bool = false,
         invalidate: @Sendable (GitStatusProvider, URL) async -> Void
@@ -352,5 +394,43 @@ private actor SuspendedGitCommands {
     func releaseRootLookup() {
         suspendedRootLookup?.resume()
         suspendedRootLookup = nil
+    }
+}
+
+private actor OverlappingGitCommands {
+    let root: URL
+    private var rootLookupCount = 0
+    private var suspendedLookups: [Int: CheckedContinuation<Void, Never>] = [:]
+    private var suspensionWaiters: [Int: CheckedContinuation<Void, Never>] = [:]
+
+    init(root: URL) { self.root = root }
+
+    func run(_ arguments: [String], in directory: URL) async -> Data? {
+        guard directory == root else { return nil }
+        switch arguments {
+        case ["rev-parse", "--is-inside-work-tree"]:
+            return Data("true\n".utf8)
+        case ["status", "--porcelain", "-uall"]:
+            return Data("?? visible.txt\n".utf8)
+        case ["rev-parse", "--show-toplevel"]:
+            rootLookupCount += 1
+            let index = rootLookupCount
+            await withCheckedContinuation { continuation in
+                suspendedLookups[index] = continuation
+                suspensionWaiters.removeValue(forKey: index)?.resume()
+            }
+            return Data((root.path + "\n").utf8)
+        default:
+            return nil
+        }
+    }
+
+    func waitForRootLookup(_ index: Int) async {
+        guard suspendedLookups[index] == nil else { return }
+        await withCheckedContinuation { suspensionWaiters[index] = $0 }
+    }
+
+    func releaseRootLookup(_ index: Int) {
+        suspendedLookups.removeValue(forKey: index)?.resume()
     }
 }
