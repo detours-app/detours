@@ -306,8 +306,7 @@ final class PaneTabBar: NSView {
         }
         // File drag
         if sender.draggingPasteboard.canReadItem(withDataConformingToTypes: [NSPasteboard.PasteboardType.fileURL.rawValue]) {
-            let isCopy = NSEvent.modifierFlags.contains(.option)
-            return isCopy ? .copy : .move
+            return draggingUpdated(sender)
         }
         return []
     }
@@ -328,7 +327,8 @@ final class PaneTabBar: NSView {
         // File drag - highlight target tab
         if sender.draggingPasteboard.canReadItem(withDataConformingToTypes: [NSPasteboard.PasteboardType.fileURL.rawValue]) {
             dropIndicatorIndex = nil
-            let tabIndex = tabIndexAt(x: location.x)
+            let target = fileDropTarget(sender, index: tabIndexAt(x: location.x))
+            let tabIndex = target?.index
             if tabIndex != fileDropTargetTabIndex {
                 // Update highlight
                 if let old = fileDropTargetTabIndex, old < tabButtons.count {
@@ -339,11 +339,25 @@ final class PaneTabBar: NSView {
                 }
                 fileDropTargetTabIndex = tabIndex
             }
-            let isCopy = NSEvent.modifierFlags.contains(.option)
-            return isCopy ? .copy : .move
+            return target?.operation.appKitOperation ?? []
         }
 
         return []
+    }
+
+    private func fileDropTarget(
+        _ sender: NSDraggingInfo,
+        index: Int?
+    ) -> (index: Int, urls: [URL], destination: Location, operation: FileDropOperation)? {
+        guard let index,
+              let destination = delegate?.tabBarCurrentLocation(forTabAt: index),
+              let urls = sender.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: nil) as? [URL],
+              !urls.isEmpty else { return nil }
+        let operation = FileDropOperationResolver.resolve(
+            sources: urls.map(Location.local), destination: destination, modifiers: NSEvent.modifierFlags
+        )
+        guard sender.draggingSourceOperationMask.contains(operation.appKitOperation) else { return nil }
+        return (index, urls, destination, operation)
     }
 
     override func draggingExited(_ sender: NSDraggingInfo?) {
@@ -367,16 +381,12 @@ final class PaneTabBar: NSView {
         }
 
         // File drop onto tab
-        if let urls = sender.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: nil) as? [URL],
-           !urls.isEmpty,
-           let tabIndex = fileDropTargetTabIndex,
-           let destination = delegate?.tabBarCurrentDirectory(forTabAt: tabIndex) {
-            let isCopy = NSEvent.modifierFlags.contains(.option)
+        if let target = fileDropTarget(sender, index: fileDropTargetTabIndex) {
             delegate?.tabBarDidReceiveFileDrop(
-                urls: urls,
-                to: destination,
-                at: tabIndex,
-                isCopy: isCopy
+                urls: target.urls,
+                to: target.destination,
+                at: target.index,
+                operation: target.operation
             )
             return true
         }

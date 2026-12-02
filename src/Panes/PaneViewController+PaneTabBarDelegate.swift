@@ -64,21 +64,23 @@ extension PaneViewController: PaneTabBarDelegate {
 
     func tabBarDidReceiveFileDrop(
         urls: [URL],
-        to destination: URL,
+        to destination: Location,
         at tabIndex: Int,
-        isCopy: Bool
+        operation: FileDropOperation
     ) {
-        guard tabs.indices.contains(tabIndex) else { return }
+        guard tabs.indices.contains(tabIndex), tabBarCurrentLocation(forTabAt: tabIndex) == destination else { return }
         performDroppedFileTransfer(
             urls: urls,
             to: destination,
-            isCopy: isCopy,
+            isCopy: operation == .copy,
             undoManager: tabs[tabIndex].fileListViewController.undoManager
         )
     }
 
-    func tabBarCurrentDirectory(forTabAt index: Int) -> URL? {
-        guard index >= 0 && index < tabs.count else { return nil }
-        return tabs[index].currentDirectory
+    func tabBarCurrentLocation(forTabAt index: Int) -> Location? {
+        guard tabs.indices.contains(index) else { return nil }
+        let controller = tabs[index].fileListViewController
+        if controller.currentRemoteLocation != nil, controller.currentRemoteProvider == nil { return nil }
+        return controller.currentDirectoryLocation
     }
 }

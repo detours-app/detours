@@ -86,7 +86,11 @@ extension PaneViewControllerTests {
         pane.loadRemoteHost(host, provider: PaneRemoteProvider(), path: remote.path)
         waitUntil(tab.fileListViewController.currentRemoteLocation == .remote(hostID: host.id, path: remote.path))
 
-        pane.tabBarDidReceiveFileDrop(urls: [source], to: oldLocal, at: pane.selectedTabIndex, isCopy: true)
+        let destination = Location.remote(hostID: host.id, path: remote.path)
+        XCTAssertEqual(pane.tabBarCurrentLocation(forTabAt: pane.selectedTabIndex), destination)
+        let operation = FileDropOperationResolver.resolve(sources: [.local(source)], destination: destination, modifiers: [])
+        XCTAssertEqual(operation, .copy)
+        pane.tabBarDidReceiveFileDrop(urls: [source], to: destination, at: pane.selectedTabIndex, operation: operation)
 
         let published = remote.appendingPathComponent(source.lastPathComponent)
         waitUntil(FileManager.default.fileExists(atPath: published.path))

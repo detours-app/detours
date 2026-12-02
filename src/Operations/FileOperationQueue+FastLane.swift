@@ -294,14 +294,13 @@ extension FileOperationQueue {
 
         if failures.isEmpty, !successes.isEmpty, let undoManager {
             let itemsToRestore = successes
-            let originalURLs = successes.map { $0.original }
             undoManager.registerUndo(withTarget: self) { target in
                 do {
-                    try target.restoreFromTrashSync(items: itemsToRestore)
-                    target.announceRestored(originalURLs)
+                    let restoredURLs = try target.restoreFromTrashSync(items: itemsToRestore)
+                    target.announceRestored(restoredURLs)
                     undoManager.registerUndo(withTarget: target) { target2 in
                         do {
-                            try target2.recycleSync(items: originalURLs)
+                            try target2.recycleSync(items: restoredURLs)
                         } catch {
                             target2.presentError(error)
                         }

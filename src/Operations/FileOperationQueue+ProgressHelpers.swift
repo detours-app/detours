@@ -1,4 +1,5 @@
 import AppKit
+import DetoursProcess
 import Foundation
 
 extension FileOperationQueue {
@@ -179,17 +180,19 @@ extension FileOperationQueue {
     }
 
     private func restoreFromTrash(items: [(original: URL, trash: URL)]) async throws {
-        try restoreFromTrashSync(items: items)
+        _ = try restoreFromTrashSync(items: items)
     }
 
-    func restoreFromTrashSync(items: [(original: URL, trash: URL)]) throws {
+    @discardableResult
+    func restoreFromTrashSync(items: [(original: URL, trash: URL)]) throws -> [URL] {
         let fileManager = FileManager.default
         var failures: [(URL, Error)] = []
+        var restored: [URL] = []
 
         for item in items {
             do {
                 // Check if trash file still exists
-                guard fileManager.fileExists(atPath: item.trash.path) else {
+                guard PathProbe.existsWithoutFollowing(item.trash.path) else {
                     throw FileOperationError.unknown(NSError(
                         domain: "Detours",
                         code: 1,
@@ -199,7 +202,7 @@ extension FileOperationQueue {
 
                 // Handle conflict if something now exists at original location
                 var destination = item.original
-                if fileManager.fileExists(atPath: destination.path) || isReserved(destination) {
+                if PathProbe.existsWithoutFollowing(destination.path) || isReserved(destination) {
                     destination = uniqueRestoreDestination(for: item.original)
                 }
 
@@ -208,6 +211,7 @@ extension FileOperationQueue {
                 do {
                     try fileManager.moveItem(at: item.trash, to: destination)
                     releaseDestination(destination)
+                    restored.append(destination)
                 } catch {
                     releaseDestination(destination)
                     throw error
@@ -221,12 +225,12 @@ extension FileOperationQueue {
             if failures.count == items.count, let first = failures.first {
                 throw first.1
             }
-            throw FileOperationError.partialFailure(succeeded: [], failed: failures)
+            throw FileOperationError.partialFailure(succeeded: restored, failed: failures)
         }
+        return restored
     }
 
     private func uniqueRestoreDestination(for original: URL) -> URL {
-        let fileManager = FileManager.default
         let directory = original.deletingLastPathComponent()
         let baseName = original.deletingPathExtension().lastPathComponent
         let ext = original.pathExtension
@@ -238,7 +242,7 @@ extension FileOperationQueue {
                 name += ".\(ext)"
             }
             let candidate = directory.appendingPathComponent(name)
-            if !fileManager.fileExists(atPath: candidate.path), !isReserved(candidate) {
+            if !PathProbe.existsWithoutFollowing(candidate.path), !isReserved(candidate) {
                 return candidate
             }
             attempt += 1

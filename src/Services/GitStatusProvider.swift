@@ -1,3 +1,5 @@
+import Darwin
+import DetoursProcess
 import Foundation
 
 /// Actor for thread-safe git status operations with caching
@@ -61,63 +63,67 @@ actor GitStatusProvider {
     // MARK: - Private
 
     private func isGitRepository(_ directory: URL) async -> Bool {
-        await withCheckedContinuation { continuation in
-            let process = Process()
-            process.executableURL = URL(fileURLWithPath: "/usr/bin/git")
-            process.arguments = ["-c", "core.fsmonitor=false", "rev-parse", "--is-inside-work-tree"]
-            process.environment = ["GIT_CONFIG_NOSYSTEM": "1"]
-            process.currentDirectoryURL = directory
-            process.standardOutput = FileHandle.nullDevice
-            process.standardError = FileHandle.nullDevice
-
-            do {
-                try process.run()
-                process.waitUntilExit()
-                continuation.resume(returning: process.terminationStatus == 0)
-            } catch {
-                continuation.resume(returning: false)
-            }
-        }
+        guard let data = await runGit(arguments: ["rev-parse", "--is-inside-work-tree"], in: directory) else { return false }
+        return String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) == "true"
     }
 
     private func runGitStatus(in directory: URL) async -> [URL: GitStatus] {
-        await withCheckedContinuation { continuation in
-            let process = Process()
-            process.executableURL = URL(fileURLWithPath: "/usr/bin/git")
-            process.arguments = ["-c", "core.fsmonitor=false", "status", "--porcelain", "-uall"]
-            process.environment = ["GIT_CONFIG_NOSYSTEM": "1"]
-            process.currentDirectoryURL = directory
+        guard let data = await runGit(arguments: ["status", "--porcelain", "-uall"], in: directory),
+              let output = String(data: data, encoding: .utf8) else { return [:] }
+        let root = await getGitRoot(for: directory) ?? directory
+        return parseGitStatus(output, gitRoot: root)
+    }
 
-            let pipe = Pipe()
-            process.standardOutput = pipe
-            process.standardError = FileHandle.nullDevice
+    private func runGit(arguments: [String], in directory: URL) async -> Data? {
+        let task = Task.detached(priority: .utility) {
+            Self.readGitOutput(arguments: arguments, in: directory)
+        }
+        return await withTaskCancellationHandler {
+            await task.value
+        } onCancel: {
+            task.cancel()
+        }
+    }
 
-            do {
-                try process.run()
-                process.waitUntilExit()
-
-                let data = pipe.fileHandleForReading.readDataToEndOfFile()
-                guard let output = String(data: data, encoding: .utf8) else {
-                    continuation.resume(returning: [:])
-                    return
-                }
-
-                let statuses = parseGitStatus(output, directory: directory)
-                continuation.resume(returning: statuses)
-            } catch {
-                continuation.resume(returning: [:])
+    private nonisolated static func readGitOutput(arguments: [String], in directory: URL) -> Data? {
+        guard !Task.isCancelled else { return nil }
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/git")
+        process.arguments = ["-c", "core.fsmonitor=false"] + arguments
+        process.environment = ["GIT_CONFIG_NOSYSTEM": "1"]
+        process.currentDirectoryURL = directory
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        process.standardError = FileHandle.nullDevice
+        do {
+            try process.run()
+            let drain = PipeDrain.start(reading: pipe.fileHandleForReading)
+            let deadline = Date().addingTimeInterval(5)
+            while process.isRunning, Date() < deadline, !Task.isCancelled {
+                Thread.sleep(forTimeInterval: 0.01)
             }
+            let interrupted = process.isRunning || Task.isCancelled
+            if process.isRunning {
+                process.terminate()
+                let terminationDeadline = Date().addingTimeInterval(1)
+                while process.isRunning, Date() < terminationDeadline {
+                    Thread.sleep(forTimeInterval: 0.01)
+                }
+                if process.isRunning { kill(process.processIdentifier, SIGKILL) }
+            }
+            process.waitUntilExit()
+            let output = drain.wait()
+            return !interrupted && process.terminationStatus == 0 ? output : nil
+        } catch {
+            return nil
         }
     }
 
     /// Parse git status --porcelain output
     /// Format: XY filename
     /// X = index status, Y = working tree status
-    private func parseGitStatus(_ output: String, directory: URL) -> [URL: GitStatus] {
+    private func parseGitStatus(_ output: String, gitRoot: URL) -> [URL: GitStatus] {
         var statuses: [URL: GitStatus] = [:]
-
-        // Get git root to resolve paths correctly
-        let gitRoot = getGitRoot(for: directory) ?? directory
 
         for line in output.components(separatedBy: "\n") {
             guard line.count >= 3 else { continue }
@@ -199,30 +205,11 @@ actor GitStatusProvider {
         return String(decoding: bytes, as: UTF8.self)
     }
 
-    private func getGitRoot(for directory: URL) -> URL? {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/git")
-        process.arguments = ["-c", "core.fsmonitor=false", "rev-parse", "--show-toplevel"]
-        process.environment = ["GIT_CONFIG_NOSYSTEM": "1"]
-        process.currentDirectoryURL = directory
-
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        process.standardError = FileHandle.nullDevice
-
-        do {
-            try process.run()
-            process.waitUntilExit()
-
-            let data = pipe.fileHandleForReading.readDataToEndOfFile()
-            guard let output = String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines),
-                  !output.isEmpty else {
-                return nil
-            }
-            return URL(fileURLWithPath: output)
-        } catch {
-            return nil
-        }
+    private func getGitRoot(for directory: URL) async -> URL? {
+        guard let data = await runGit(arguments: ["rev-parse", "--show-toplevel"], in: directory),
+              let output = String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !output.isEmpty else { return nil }
+        return URL(fileURLWithPath: output)
     }
 
     /// Determine git status from porcelain format codes

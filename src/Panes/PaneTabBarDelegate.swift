@@ -7,6 +7,6 @@ protocol PaneTabBarDelegate: AnyObject {
     func tabBarDidRequestNewTab()
     func tabBarDidReorderTab(from sourceIndex: Int, to destinationIndex: Int)
     func tabBarDidReceiveDroppedTab(_ tab: PaneTab, at index: Int)
-    func tabBarDidReceiveFileDrop(urls: [URL], to destination: URL, at tabIndex: Int, isCopy: Bool)
-    func tabBarCurrentDirectory(forTabAt index: Int) -> URL?
+    func tabBarDidReceiveFileDrop(urls: [URL], to destination: Location, at tabIndex: Int, operation: FileDropOperation)
+    func tabBarCurrentLocation(forTabAt index: Int) -> Location?
 }
