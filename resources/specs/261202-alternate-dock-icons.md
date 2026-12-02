@@ -2,8 +2,9 @@
 
 ## Meta
 
-- Status: Draft
+- Status: In progress
 - Branch: feature/alternate-dock-icons
+- Review base: e72d781d
 
 ## Business
 
@@ -24,7 +25,7 @@ Marco can use either winning teal design while Detours runs.
 
 - [ ] **A1** Appearance settings offer Switchback and Detour D alongside the existing choices.
 - [ ] **A2** Each new choice changes the running app icon and survives reopening Detours.
-- [ ] **A3** The two icons match selected artwork 13 and 18, with transparent surroundings and the normal Mac icon size and outline.
+- [x] **A3** The two icons match selected artwork 13 and 18, with transparent surroundings and the normal Mac icon size and outline.
 - [ ] **A4** The verified app is installed on Enigma and opens successfully.
 
 ### Out of scope
@@ -51,7 +52,7 @@ The concept images include a presentation backdrop and baked material shading. A
 
 ### Implementation Plan
 
-- [ ] **C1** Prepare the two approved source artworks and native modern and pre-26 Dock renditions on Foundry.
+- [x] **C1** Prepare the two approved source artworks and native modern and pre-26 Dock renditions on Foundry.
 - [ ] **C2** Add both choices, bundled resources, image diagnostics and focused persistence and installed-app checks.
 - [ ] **C3** Install the intact verified signed app on Enigma once and update the design system and implementation evidence.
 
@@ -61,3 +62,5 @@ The concept images include a presentation backdrop and baked material shading. A
 - [ ] **T2** (C2) Run guarded installed-smoke activation LOCAL_ROOT with QuietProUITests/testDockIconPreference on Foundry for immediate switching, image identity, relaunch persistence and restoration of Default, including Dock captures.
 
 ## Build Log
+
+- **C1** Extracted approved images 13 and 18 without redrawing. Cropped their presentation margins at 96 and 84 pixels respectively, then rendered single opaque layers on Foundry with extra glass, highlights and internal shadows disabled. Inspected both modern and pre-26 PNGs with transparent surroundings and native tile geometry. Updated the stale Icon Composer tool location to the SDK-resolved executable.
