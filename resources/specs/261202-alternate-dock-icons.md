@@ -58,10 +58,11 @@ The concept images include a presentation backdrop and baked material shading. A
 
 ## Testing
 
-- [ ] **T1** (C2) Run PreferencesTests/testBandingAndDockIconDefaults on Foundry for existing defaults, both new saved values and invalid-value recovery.
+- [x] **T1** (C2) Run PreferencesTests/testBandingAndDockIconDefaults on Foundry for existing defaults, both new saved values and invalid-value recovery.
 - [ ] **T2** (C2) Run guarded installed-smoke activation LOCAL_ROOT with QuietProUITests/testDockIconPreference on Foundry for immediate switching, image identity, relaunch persistence and restoration of Default, including Dock captures.
 
 ## Build Log
 
 - **C1** Extracted approved images 13 and 18 without redrawing. Cropped their presentation margins at 96 and 84 pixels respectively, then rendered single opaque layers on Foundry with extra glass, highlights and internal shadows disabled. Inspected both modern and pre-26 PNGs with transparent surroundings and native tile geometry. Updated the stale Icon Composer tool location to the SDK-resolved executable.
 - **C2 preparation** Added Switchback and Detour D to the existing picker, saved values and runtime image selection. Extended thumbnail identification to all four choices and the existing unit and installed-app tests to cover both additions. Source readback and SwiftLint passed before the required Foundry build.
+- **T1** PreferencesTests/testBandingAndDockIconDefaults passed on Foundry at 2492eaa8 with one test and zero failures. Both new raw values persisted and decoded, and existing defaults and invalid-value recovery passed.

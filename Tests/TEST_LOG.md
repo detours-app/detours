@@ -2,6 +2,7 @@
 
 | Check | Commit | Result |
 | --- | --- | --- |
+| Alternate Dock icon persistence, 2026-12-02 | `2492eaa8` | PASS on Foundry. PreferencesTests/testBandingAndDockIconDefaults passed with one test and zero failures. Both Switchback and Detour D saved and decoded correctly, and existing defaults and invalid-value recovery passed. |
 | Local Git badge fix delivery, 2026-11-28 | `96834055` | PASS. The signed release build launched on Foundry. Enigma received the same signed bundle after strict signature and transfer checks, replaced the old app atomically and launched once. The installed executable hash matched Foundry and the app stayed running through the delivery check. |
 | Local Git badge refresh, 2026-11-28 | `96834055` | PASS on Foundry. The focused regression refreshed a real repository containing a staged file and an untracked symbolic link to it. Both rows received their own badges while displayed through a linked parent directory. One test passed with zero failures. |
 | Recent PDF cache delivery, 2026-11-07 | `985091f0` | PASS. Installed the intact Foundry-verified signed app on Spectre with one quit and one relaunch. Transfer SHA-256, strict signature verification and complete bundle comparison passed. Foundry and Spectre executable UUIDs match 2112C0A7-7186-3EC5-9456-38656413B988. No build, runtime test or fixture ran on Spectre. |
