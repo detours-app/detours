@@ -24,6 +24,23 @@ final class GitStatusTests: XCTestCase {
         XCTAssertEqual(normalizedStatusByPath(next)[gitStatusPath(following)], .untracked)
     }
 
+    func testCancelledRequestDoesNotCacheAnEmptyRepositoryResult() async throws {
+        let projectDir = try makeGitRepository()
+        defer { cleanupTempDirectory(projectDir) }
+        let file = try createTestFile(in: projectDir, name: "visible.txt")
+        let provider = GitStatusProvider()
+        let cancelled = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return await provider.status(for: projectDir)
+        }
+
+        let ignored = await cancelled.value
+        let statuses = await provider.status(for: projectDir)
+
+        XCTAssertTrue(ignored.isEmpty)
+        XCTAssertEqual(normalizedStatusByPath(statuses)[gitStatusPath(file)], .untracked)
+    }
+
     func testGitStatusNonRepo() async throws {
         // Create a temp directory that is NOT a git repo
         let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

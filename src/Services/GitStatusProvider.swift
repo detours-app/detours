@@ -17,6 +17,7 @@ actor GitStatusProvider {
     /// Get git statuses for all files in a directory
     /// Returns empty dictionary if not a git repo or git is not available
     func status(for directory: URL) async -> [URL: GitStatus] {
+        guard !Task.isCancelled else { return [:] }
         // Check cache first
         if let cached = cache[directory],
            Date().timeIntervalSince(cached.timestamp) < cacheTTL {
@@ -24,13 +25,16 @@ actor GitStatusProvider {
         }
 
         // Check if this is a git repo
-        guard await isGitRepository(directory) else {
+        let isRepository = await isGitRepository(directory)
+        guard !Task.isCancelled else { return [:] }
+        guard isRepository else {
             cache[directory] = CachedStatus(statuses: [:], timestamp: Date())
             return [:]
         }
 
         // Run git status
         let statuses = await runGitStatus(in: directory)
+        guard !Task.isCancelled else { return [:] }
         cache[directory] = CachedStatus(statuses: statuses, timestamp: Date())
         return statuses
     }
