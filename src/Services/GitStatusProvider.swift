@@ -6,8 +6,15 @@ import Foundation
 actor GitStatusProvider {
     static let shared = GitStatusProvider()
 
+    typealias CommandRunner = @Sendable ([String], URL) async -> Data?
+
     private var cache: [URL: CachedStatus] = [:]
     private let cacheTTL: TimeInterval = 5.0
+    private let commandRunner: CommandRunner?
+
+    init(commandRunner: CommandRunner? = nil) {
+        self.commandRunner = commandRunner
+    }
 
     private struct CachedStatus {
         let statuses: [URL: GitStatus]
@@ -79,6 +86,7 @@ actor GitStatusProvider {
     }
 
     private func runGit(arguments: [String], in directory: URL) async -> Data? {
+        if let commandRunner { return await commandRunner(arguments, directory) }
         let task = Task.detached(priority: .utility) {
             Self.readGitOutput(arguments: arguments, in: directory)
         }
