@@ -2,7 +2,7 @@
 
 ## Meta
 
-- Status: Ready
+- Status: In progress
 - Branch: fix/code-audit-repairs
 - Review base: 663e4665
 - Source report: resources/docs/261202-audit-code.html
@@ -76,10 +76,8 @@ Changing restoration and remote-drop routing can affect the selected Undo manage
 
 ### Implementation Plan
 
-- [ ] **C1** Repair one-shot GUI launch and consent lifecycle in qualification and gui-test scripts.
-- [ ] **C2** Repair restore identity, symlink checks, remote tab adoption, header transfer routing, Git pipe draining and archive permission handling.
-- [ ] **C3** Repair bounded preview reads, fallback chunks, ZIP64 bounds and spreadsheet coordinates and dates.
-- [ ] **C4** Reconcile the audit report and maintained behaviour docs, review the complete change and deliver the verified signed app.
+- [ ] **C1** Repair all thirteen findings across the GUI launchers, file operations, remote tabs, Git, extraction and previews, with independent code areas implemented together.
+- [ ] **C2** Reconcile the audit report and maintained behaviour docs, review the complete change and deliver the verified signed app.
 
 ## Testing
 
@@ -87,18 +85,17 @@ All executable checks run on Foundry. Add regressions next to existing tests and
 
 - [ ] **T1** (C1) GUIJobLauncherTests proves one-shot configuration, preserved arguments and failure logs, detector readiness, detector-loss cancellation and final evidence rejection.
 - [ ] **T2** (C1) Run the repaired gui-test entry point with ClipboardManagerTests and DroppablePathControlTests only.
-- [ ] **T3** (C2) FileOperationQueueTests covers conflict Undo then Redo in both local paths and relative-link Undo without following its target.
-- [ ] **T4** (C2) PaneViewControllerTests covers connected and pending remote-tab transfer and a local file dropped on a remote header through its real delegate.
-- [ ] **T5** (C2) GitStatusTests covers output larger than a pipe and completion of a following request with bounded cleanup.
-- [ ] **T6** (C2) ServerOperationExtractionTests covers published archive permission sanitization and ordinary permission preservation.
-- [ ] **T7** (C3) DetoursPreviewGeneratorTests covers bounded large UTF-8 and UTF-16 excerpts and all long-fallback chunks including the final marker.
-- [ ] **T8** (C3) DetoursOfficeArchiveTests covers oversized ZIP64 locator, directory and member metadata with clean rejection.
-- [ ] **T9** (C3) DetoursExcelWorkbookTests covers invalid and oversized coordinates, total-cell budget and excessive or nonfinite date serials alongside normal sparse sheets and dates.
-- [ ] **T10** (C1, C2, C3) Run the named affected classes after their focused regressions pass, SwiftLint and the signed Foundry build.
-- [ ] **T11** (C1, C2, C3) Run PreviewWindowUITests/testMarkdownPreviewAlsoOpensInTheDetoursWindow through guarded installed-smoke opening with one repetition and inspect its captured result.
-- [ ] **T12** (C4) Run code-review against the review base, verify every report resolution, inspect the updated HTML and confirm the single Enigma installation opens successfully.
+- [ ] **T3** (C1) FileOperationQueueTests covers conflict Undo then Redo in both local paths and relative-link Undo without following its target.
+- [ ] **T4** (C1) PaneViewControllerTests covers connected and pending remote-tab transfer and a local file dropped on a remote header through its real delegate.
+- [ ] **T5** (C1) GitStatusTests covers output larger than a pipe and completion of a following request with bounded cleanup.
+- [ ] **T6** (C1) ServerOperationExtractionTests covers published archive permission sanitization and ordinary permission preservation.
+- [ ] **T7** (C1) DetoursPreviewGeneratorTests covers bounded large UTF-8 and UTF-16 excerpts and all long-fallback chunks including the final marker.
+- [ ] **T8** (C1) DetoursOfficeArchiveTests covers oversized ZIP64 locator, directory and member metadata with clean rejection.
+- [ ] **T9** (C1) DetoursExcelWorkbookTests covers invalid and oversized coordinates, total-cell budget and excessive or nonfinite date serials alongside normal sparse sheets and dates.
+- [ ] **T10** (C1) Run the named affected classes after their focused regressions pass, SwiftLint and the signed Foundry build.
+- [ ] **T11** (C1) Run PreviewWindowUITests/testMarkdownPreviewAlsoOpensInTheDetoursWindow through guarded installed-smoke opening with one repetition and inspect its captured result.
+- [ ] **T12** (C2) Run code-review against the review base, verify every report resolution, inspect the updated HTML and confirm the single Enigma installation opens successfully.
 
 A full suite requires Marco's explicit approval after these targeted checks are green. No broad run is implied by this specification.
 
 ## Build Log
-
