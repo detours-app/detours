@@ -85,6 +85,7 @@ finish_prompt_guard() {
     evidence_dir="$(run_dir)/prompt-guard"
     assert_prompt_guard_healthy
     stop_prompt_guard
+    [[ ! -f "$evidence_dir/visible-incident.log" ]] || fail "prompt sentry recorded a visible incident"
     # log show accepts whole seconds. Round its upper bound beyond shutdown so
     # the final fractional second of the monitored job is included.
     audit_end="$(date -v+1S '+%Y-%m-%d %H:%M:%S')"
