@@ -31,4 +31,24 @@ final class ServerOperationHomeTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: journal.path), "No journal under \(journal.path)")
         XCTAssertEqual(service.trashStore.homeDirectory.standardizedFileURL, home.standardizedFileURL)
     }
+
+    func testDifferentAccountJournalReturnsTypedRefusalWithoutChangingEpoch() async throws {
+        let home = try createTempDirectory()
+        defer { cleanupTempDirectory(home) }
+        let root = home.appendingPathComponent(".detours-server/operations")
+        let originalAccount = OperationAccount(hostIdentity: "previous-machine", accountIdentity: "fixture-account")
+        let original = try await OperationJournal(root: root, account: originalAccount)
+        let epochFile = root.appendingPathComponent("epoch.json")
+        let savedEpoch = try Data(contentsOf: epochFile)
+        let handler = RPCHandler(operationHomeDirectory: home)
+
+        let payload = try handler.handle(message: .operation(.handshake))
+        let reply = try OperationReply.decode(payload)
+
+        XCTAssertEqual(reply, .incompatible(.accountMismatch))
+        XCTAssertEqual(try Data(contentsOf: epochFile), savedEpoch)
+        let reopened = try await OperationJournal(root: root, account: originalAccount)
+        XCTAssertEqual(reopened.epoch, original.epoch)
+        XCTAssertEqual(reopened.account, originalAccount)
+    }
 }
