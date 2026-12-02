@@ -2,6 +2,7 @@
 
 | Check | Commit | Result |
 | --- | --- | --- |
+| Audit second full-suite recovery ordering, 2026-12-02 | `c84a9a37` | FAIL on Foundry. RemoteHostSessionTests/testRecoveryPublishesInjectedDelaysInOrderAndClampsAtTheLast threw timedOut instead of the expected processExited(255) after 0.208 seconds. Investigating whether the injected 10-millisecond attempt deadline makes the final-reason assertion depend on scheduling. The suite continues to collect remaining results. |
 | Audit interrupted dangling-link case after journal repair, 2026-12-02 | `0bbc8a31` | PASS on Foundry against devtest. RemoteIntegrationTests/testDanglingLinkFailsItemOnly passed with zero failures in 2.512 seconds. This was the active case when the broad run was cancelled. |
 | Audit live cross-host link move after journal repair, 2026-12-02 | `0bbc8a31` | PASS on Foundry against devtest and wraith. RemoteIntegrationTests/testCrossHostMoveOfLinkTrashesLinkOnly passed with zero failures in 2.539 seconds. |
 | Audit live download after journal repair, 2026-12-02 | `0bbc8a31` | PASS on Foundry against devtest. RemoteIntegrationTests/testCopyRemoteToLocal passed with zero failures in 1.840 seconds. |
