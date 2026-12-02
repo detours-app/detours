@@ -216,6 +216,8 @@ The shared batch excludes only the five cases that need state seeded before laun
 
 The full unit suite includes live Windows tests that need `detours-windows` (VM 707 on atticus) running, and its 7-Zip test needs `DETOURS_7ZIP_FIXTURE` set to a folder holding the Windows `7z.exe` and `7z.dll`, which `7zz e` extracts from the official 7-Zip x64 installer.
 
+The independent RAR fixture check also needs `DETOURS_RAR_REFERENCE_7ZZ` set to the full `7zz` executable from the [official macOS archive](https://www.7-zip.org/download.html). Homebrew's executable lacks the RAR decompression codecs and cannot qualify this reference.
+
 Run the unit suite and installed UI qualification sequentially. Installed cleanup rejects a remaining `xctest` process, including one from a concurrent unit run. The prompt guard explicitly stops its detectors before returning from live monitoring and clears its exit trap during cleanup.
 
 This exists because for two weeks only the eight workflow tests ever ran under the guarded runner. The rest of the target kept passing under assumptions the runner does not hold, and nobody could see it: tests wrote fixtures directly, wrote control files into the fixture root, and reached the fixture root by opening one row in the home directory. A harness that covers a subset while reading as the qualification hides that rot. After changing the runner, roots or control seam, fix and prove affected cases individually, then request approval for whole-target qualification.

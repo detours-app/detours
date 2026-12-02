@@ -97,8 +97,9 @@ All executable checks run on Foundry. Add regressions next to existing tests and
 - [x] **T10** (C1) Run the named affected classes after their focused regressions pass, SwiftLint and the signed Foundry build.
 - [x] **T11** (C1) Run PreviewWindowUITests/testMarkdownPreviewAlsoOpensInTheDetoursWindow through guarded installed-smoke opening with one repetition and inspect its captured result.
 - [ ] **T12** (C2) Run code-review against the review base, verify every report resolution, inspect the updated HTML and confirm the single Enigma installation opens successfully.
+- [ ] **T13** (C2) Run the approved full unit suite over SSH on Foundry with the live Windows target available and its 7-Zip fixture supplied. Exclude only ClipboardManagerTests and DroppablePathControlTests, already proven through their required GUI launcher under T2.
 
-A full suite requires Marco's explicit approval after these targeted checks are green. No broad run is implied by this specification.
+Marco explicitly approved the full suite on 2 December after the targeted checks passed. He started the Windows VM before the run, and Foundry confirmed SSH access to Windows, Linux and the Intel Mac target. The official 7-Zip 23.01 fixture installer matched the previously recorded hash.
 
 ## Build Log
 
