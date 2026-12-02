@@ -516,7 +516,7 @@ footer{color:var(--muted);font-size:12.5px;padding-bottom:40px}
    ],
    "limits": "Read-only source assessment. No build, test, subprocess reproduction, fixture or Foundry action was run. The exact output threshold depends on the operating system pipe capacity and was not measured. The evidence establishes a blocked Git status subsystem. It does not establish a frozen main UI or a file-operation failure, and no such wider effect is claimed.",
    "change": "Start consuming stdout concurrently before waiting for git to exit, for example through the existing PipeDrain contract. Keep subprocess cancellation and bounded completion owned by the local status operation.",
-   "resolution": "Implemented in 978b2c48 and a95ba35e. Concurrent draining, bounded termination and cancellation are in place. Independent repair review found that an older in-flight request could publish after invalidation or a newer result. That new cache-publication race is being corrected before verification. The baseline pipe deadlock remains established from source without deliberately stranding a process."
+   "resolution": "Concurrent Git draining and bounded termination are implemented in 978b2c48 and a95ba35e. The additional cache-publication repair is now implemented. Each cache-miss request owns per-directory and global invalidation identities. Positive and negative writes reject obsolete requests and return the current cache. Four deterministic race regressions failed on Foundry before this correction. Foundry verification of the completed repair is pending."
   },
   {
    "id": "CODE-06",
