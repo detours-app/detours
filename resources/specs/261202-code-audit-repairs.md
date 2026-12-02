@@ -40,6 +40,7 @@ Marco can restore and move files, move remote tabs, view Git badges and preview 
 - [ ] **A8** The repaired app opens successfully on Foundry and the verified signed copy is installed on Enigma.
 - [x] **A9** The audit report records the repair and verification of all thirteen findings.
 - [x] **A10** A journal tied to a different account refuses the connection immediately without repeated attempts.
+- [ ] **A11** ZIP files retain source modification times when files from winter and summer are extracted.
 
 ### Out of scope
 
@@ -61,6 +62,8 @@ For CODE-02, move pane-owned host and pending reconnect records with the PaneTab
 
 For CODE-08, strip setuid and setgid from archive-derived modes at the extraction boundary while retaining trusted copy metadata behaviour. Exercise accepted extraction through its existing service.
 
+For C4, convert each UTC file timestamp to its historical local time when producing Unix ZIP DOS metadata. Keep the existing DOS rounding and range handling and retain precise UTC extra fields.
+
 For CODE-06, use bounded FileHandle reads for rich input and first/final excerpts, with encoding-aware UTF-16 boundaries and cooperative cancellation. For CODE-07, publish fallback chunks through the normal document-writing path. For CODE-09, use exact integer conversions and subtraction-based bounds checks throughout ZIP64 parsing. For CODE-10, validate full cell references and apply coordinate and total-cell budgets before dense allocation or header construction. For CODE-11, bound finite date serials before exact conversion and preserve invalid values or reject cleanly.
 
 All source edits and commits occur on Enigma. Push the repair branch to origin and synchronize Foundry through a clean ff-only pull before executing checks. Every build uses resources/scripts/build.sh on Foundry. Install the intact verified signed bundle on Enigma once at completion.
@@ -70,6 +73,8 @@ All source edits and commits occur on Enigma. Push the repair branch to origin a
 The source audit traced every candidate through callers and existing tests and independently scored each. Repairs follow those established contracts. Apple's [launchd guide](https://developer.apple.com/library/archive/documentation/MacOSX/Conceptual/BPSystemStartup/Chapters/CreatingLaunchdJobs.html) confirms explicit job configuration. Apple's [bounded file read](https://developer.apple.com/documentation/foundation/filehandle/read(uptocount:)) and [exact numeric conversion](https://developer.apple.com/documentation/swift/int/init(exactly:)-77kq8) provide the required failure boundaries. Existing Linux permission documentation in the audit establishes the archive metadata effect. User-feedback research does not add useful evidence to these specific reproducible defects.
 
 The UI brief follows the existing native drag feedback and preview presentation. Reuse existing destination resolution, modifier rules, fallback messages and colours. No new control, layout or preference is introduced.
+
+Microsoft's [file-time documentation](https://learn.microsoft.com/en-us/windows/win32/sysinfo/file-times) states that FileTimeToLocalFileTime uses current daylight-saving settings. Apple's [localtime documentation](https://developer.apple.com/library/archive/documentation/System/Conceptual/ManPages_iPhoneOS/man3/localtime.3.html) describes conversion for a specified instant and the reentrant localtime_r variant. The Unix ZIP conversion must use the file's own instant rather than the current offset.
 
 Security review follows the code-quality-reviewer brief. Validate untrusted values before allocation, arithmetic or permission application. Keep containment, host trust and account identity contracts intact. Test strategy follows the test-engineer brief with small failing regressions and real temporary files only where the filesystem contract requires them.
 
@@ -82,6 +87,7 @@ Changing restoration and remote-drop routing can affect the selected Undo manage
 - [x] **C1** Repair all thirteen findings across the GUI launchers, file operations, remote tabs, Git, extraction and previews, with independent code areas implemented together.
 - [ ] **C2** Reconcile the audit report and maintained behaviour docs, review the complete change and deliver the verified signed app.
 - [x] **C3** Return the existing typed incompatible-account reply when journal construction rejects its saved identity, preserving every identity check.
+- [ ] **C4** Preserve historical daylight-saving offsets when creating ZIP DOS timestamps on Unix.
 
 ## Testing
 
@@ -101,6 +107,7 @@ All executable checks run on Foundry. Add regressions next to existing tests and
 - [ ] **T12** (C2) Run code-review against the review base, verify every report resolution, inspect the updated HTML and confirm the single Enigma installation opens successfully.
 - [ ] **T13** (C2) Run the approved full unit suite over SSH on Foundry with the live Windows target available and both Windows 7-Zip and full macOS RAR-reference fixtures supplied. Exclude only ClipboardManagerTests and DroppablePathControlTests, already proven through their required GUI launcher under T2.
 - [x] **T14** (C3) ServerOperationHomeTests rejects an owned temporary journal with a different saved account through the typed incompatible-account reply. Reproduce the raw error first, then pass the regression and the failed live Unix reconnect check.
+- [ ] **T15** (C4) Reproduce ServerOperationArchiveTests/testAcceptedArchivePreparesPrivatelyAndCommitsOnceWithoutPersistingPassword with format context and testZIPTimestampRoundTripsAcrossWinterAndSummerDates. Pass both checks after the historical-time correction, preserving exact extracted timestamps, UTC extra fields and existing archive behaviour.
 
 Marco explicitly approved the full suite on 2 December after the targeted checks passed. He started the Windows VM before the run, and Foundry confirmed SSH access to Windows, Linux and the Intel Mac target. The official 7-Zip 23.01 fixture installer matched the previously recorded hash.
 
