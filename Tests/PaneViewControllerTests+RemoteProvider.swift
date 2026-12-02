@@ -1,7 +1,102 @@
 import XCTest
+import RemoteOperationSupport
 @testable import Detours
+@testable import detours_server
 
 extension PaneViewControllerTests {
+    func testTransferredRemoteTabKeepsItsSavedTargetAndBreadcrumbHost() throws {
+        let split = MainSplitViewController()
+        split.loadViewIfNeeded()
+        let local = try createTempDirectory()
+        defer { cleanupTempDirectory(local) }
+        let host = RemoteHost(displayName: "Transferred host", sshTarget: "unused")
+        let moved = split.leftPane.createTab(at: local, select: true)
+        split.leftPane.loadRemoteHost(host, provider: PaneRemoteProvider(), path: "/remote/projects")
+        waitUntil(moved.fileListViewController.currentRemoteLocation == .remote(hostID: host.id, path: "/remote/projects"))
+        defer { moved.fileListViewController.shutdown() }
+
+        split.moveTab(moved, fromPane: split.leftPane, toPane: split.rightPane, atIndex: 0)
+
+        let index = try XCTUnwrap(split.rightPane.tabs.firstIndex { $0 === moved })
+        XCTAssertEqual(split.rightPane.tabRemoteTargets[index], RemoteTabSessionTarget(hostID: host.id, path: "/remote/projects"))
+        XCTAssertTrue(breadcrumbTitles(in: split.rightPane.view).contains("Transferred host"))
+        XCTAssertNil(split.leftPane.remoteBreadcrumbHostsByTabID[moved.id])
+    }
+
+    func testTransferredPendingRemoteTabResumesInReceivingPane() throws {
+        let originalHosts = RemoteHostStore.shared.hosts
+        defer { RemoteHostStore.shared.replaceAll(originalHosts) }
+        let host = RemoteHost(displayName: "Pending host", sshTarget: "unused")
+        RemoteHostStore.shared.replaceAll([host])
+        let local = try createTempDirectory()
+        defer { cleanupTempDirectory(local) }
+        let split = MainSplitViewController()
+        split.loadViewIfNeeded()
+        split.leftPane.restoreTabs(from: [local, local], selectedIndex: 0,
+            remoteTargets: [RemoteTabSessionTarget(hostID: host.id, path: "/remote/projects"), nil])
+        let moved = try XCTUnwrap(split.leftPane.selectedTab)
+        defer { moved.fileListViewController.shutdown() }
+
+        split.moveTab(moved, fromPane: split.leftPane, toPane: split.rightPane, atIndex: 0)
+
+        XCTAssertTrue(split.rightPane.selectedTabHasPendingRemoteTarget(hostID: host.id))
+        XCTAssertFalse(split.leftPane.pendingRemoteHostIDs.contains(host.id))
+        let provider = PaneRemoteProvider(listings: ["/remote/projects": [
+            .remoteFile(hostID: host.id, path: "/remote/projects/ready.txt", name: "ready.txt"),
+        ]])
+        split.rightPane.resumePendingRemoteTabs(for: host, provider: provider)
+        waitUntil(moved.fileListViewController.dataSource.items.contains { $0.name == "ready.txt" })
+        XCTAssertFalse(split.rightPane.selectedTabHasPendingRemoteTarget(hostID: host.id))
+    }
+
+    func testRemoteTabHeaderDropCopiesIntoRemoteLocation() async throws {
+        let fixture = try await CoordinatorFixture()
+        defer { fixture.cleanup() }
+        let queue = FileOperationQueue.shared
+        queue.resetRemoteQueueStateForTesting()
+        defer { queue.resetRemoteQueueStateForTesting() }
+        let local = try createTestFolder(in: fixture.root, name: "local-source")
+        let oldLocal = try createTestFolder(in: fixture.root, name: "old-local")
+        let remote = try createTestFolder(in: fixture.root, name: "remote-output")
+        let source = try createTestFile(in: local, name: "header-drop.txt", content: "remote payload")
+        let localAccount = OperationAccount(hostIdentity: "local-fixture", accountIdentity: "local-fixture")
+        let service = LocalTransferService(journal: try await OperationJournal(
+            root: fixture.root.appendingPathComponent("local-journal"), account: localAccount))
+        queue.registerLocalTransferService(service)
+        let localEndpoint = try XCTUnwrap(queue.remoteOperationEndpoints[FileOperationQueue.localTransferHostID])
+        let remoteService = fixture.boundary.service
+        let endpoint = RemoteOperationCoordinator.Endpoint(session: fixture.session,
+            request: { try await remoteService.reply(to: $0) }, upload: { url, identity in
+                try await remoteService.prepareUpload(identity, contents: Data(contentsOf: url))
+            })
+        let provider = RemoteFileProvider(hostID: fixture.hostID, rpcClient: AcceptedProviderRPC(service: remoteService),
+            transferChannel: RemoteTransferChannel(sshTarget: "unused"))
+        queue.registerRemoteFileProvider(provider, for: fixture.hostID, operationEndpoint: endpoint)
+        queue.acceptedCoordinator = RemoteOperationCoordinator(store: fixture.store) { id in
+            if id == fixture.hostID { return endpoint }
+            if id == FileOperationQueue.localTransferHostID { return localEndpoint }
+            throw OperationContractError.identityMismatch
+        }
+        let pane = PaneViewController()
+        pane.loadViewIfNeeded()
+        pane.navigate(to: oldLocal)
+        let tab = try XCTUnwrap(pane.selectedTab)
+        defer { tab.fileListViewController.shutdown() }
+        let host = RemoteHost(id: fixture.hostID, displayName: "Remote target", sshTarget: "unused")
+        pane.loadRemoteHost(host, provider: PaneRemoteProvider(), path: remote.path)
+        waitUntil(tab.fileListViewController.currentRemoteLocation == .remote(hostID: host.id, path: remote.path))
+
+        pane.tabBarDidReceiveFileDrop(urls: [source], to: oldLocal, at: pane.selectedTabIndex, isCopy: true)
+
+        let published = remote.appendingPathComponent(source.lastPathComponent)
+        waitUntil(FileManager.default.fileExists(atPath: published.path))
+        XCTAssertEqual(try String(contentsOf: published, encoding: .utf8), "remote payload")
+        XCTAssertEqual(try String(contentsOf: source, encoding: .utf8), "remote payload")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: oldLocal.appendingPathComponent(source.lastPathComponent).path))
+        await fixture.session.disconnect()
+        await localEndpoint.session.disconnect()
+    }
+
     func testBackReturnsFromRemoteToLocalAndForwardRestoresRemoteInSameTab() throws {
         let pane = PaneViewController()
         pane.loadViewIfNeeded()
