@@ -531,9 +531,9 @@ final class PaneViewControllerTests: XCTestCase {
 
         pane.tabBarDidReceiveFileDrop(
             urls: [source],
-            to: destinationDirectory,
+            to: .local(destinationDirectory),
             at: destinationIndex,
-            isCopy: false
+            operation: .move
         )
 
         waitUntil(

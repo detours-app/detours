@@ -190,6 +190,9 @@ extension MainSplitViewController {
 
     func moveTab(_ tab: PaneTab, fromPane: PaneViewController, toPane: PaneViewController, atIndex: Int) {
         guard let removed = fromPane.removeTab(tab) else { return }
+        toPane.remoteBreadcrumbHostsByTabID[removed.id] = fromPane.remoteBreadcrumbHostsByTabID.removeValue(forKey: removed.id)
+        toPane.pendingRemoteTabTargetsByTabID[removed.id] = fromPane.pendingRemoteTabTargetsByTabID.removeValue(forKey: removed.id)
+        fromPane.selectTab(at: fromPane.selectedTabIndex)
         toPane.insertTab(removed, at: atIndex)
     }
 

@@ -74,7 +74,7 @@ extension ServerOperationService {
         }
         for member in plan.members.reversed() {
             guard let name = plan.paths[member.index] else { continue }
-            let mode = member.mode == 0 ? UInt32(member.directory ? 0o755 : 0o644) : member.mode
+            let mode = member.mode == 0 ? UInt32(member.directory ? 0o755 : 0o644) : member.mode & 0o777
             try await mutateExtraction(preparation, identity: identity, ownership: ownership) {
                 try preparation.workspace.applyMetadata(named: name, mode: mode, modified: member.modified)
             }

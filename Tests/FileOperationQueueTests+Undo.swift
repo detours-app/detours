@@ -57,6 +57,54 @@ extension FileOperationQueueTests {
         XCTAssertEqual(try String(contentsOf: target, encoding: .utf8), "target stays")
     }
 
+    func testTrashRestoreKeepsDanglingDestinationLinksAndFindsUnusedName() throws {
+        let temp = try createTempDirectory()
+        defer { cleanupTempDirectory(temp) }
+        let file = try createTestFile(in: temp, name: "restored.txt", content: "deleted item")
+        var trashed: NSURL?
+        try FileManager.default.trashItem(at: file, resultingItemURL: &trashed)
+        let trashURL = try XCTUnwrap(trashed as URL?)
+        defer {
+            if FileManager.default.fileExists(atPath: trashURL.path) {
+                XCTAssertNoThrow(try FileManager.default.removeItem(at: trashURL))
+            }
+        }
+        let numbered = temp.appendingPathComponent("restored 2.txt")
+        try FileManager.default.createSymbolicLink(atPath: file.path, withDestinationPath: "missing-original")
+        try FileManager.default.createSymbolicLink(atPath: numbered.path, withDestinationPath: "missing-numbered")
+
+        let restored = try FileOperationQueue.shared.restoreFromTrashSync(items: [(file, trashURL)])
+
+        XCTAssertEqual(restored, [temp.appendingPathComponent("restored 3.txt")])
+        XCTAssertEqual(try FileManager.default.destinationOfSymbolicLink(atPath: file.path), "missing-original")
+        XCTAssertEqual(try FileManager.default.destinationOfSymbolicLink(atPath: numbered.path), "missing-numbered")
+        XCTAssertEqual(try String(contentsOf: restored[0], encoding: .utf8), "deleted item")
+    }
+
+    func testPartialTrashRestoreReportsActualRestoredDestination() throws {
+        let temp = try createTempDirectory()
+        defer { cleanupTempDirectory(temp) }
+        let file = try createTestFile(in: temp, name: "restored.txt", content: "deleted item")
+        var trashed: NSURL?
+        try FileManager.default.trashItem(at: file, resultingItemURL: &trashed)
+        let trashURL = try XCTUnwrap(trashed as URL?)
+        defer {
+            if FileManager.default.fileExists(atPath: trashURL.path) {
+                XCTAssertNoThrow(try FileManager.default.removeItem(at: trashURL))
+            }
+        }
+        try Data("competing item".utf8).write(to: file)
+        let missing = temp.appendingPathComponent("missing")
+
+        XCTAssertThrowsError(try FileOperationQueue.shared.restoreFromTrashSync(items: [(file, trashURL), (missing, missing)])) { error in
+            guard case FileOperationError.partialFailure(let restored, _) = error else {
+                return XCTFail("Expected a partial restoration result, got \(error)")
+            }
+            XCTAssertEqual(restored, [temp.appendingPathComponent("restored 2.txt")])
+        }
+        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), "competing item")
+    }
+
     private func cleanUpOwnedTrashEntries(prefix: String) {
         let trash = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".Trash")
         do {

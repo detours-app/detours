@@ -324,7 +324,7 @@ extension PaneViewController: DroppablePathControlDelegate {
     func pathControlDidReceiveFileDrop(urls: [URL], to destination: URL, isCopy: Bool) {
         performDroppedFileTransfer(
             urls: urls,
-            to: destination,
+            to: .local(destination),
             isCopy: isCopy,
             undoManager: selectedTab?.fileListViewController.undoManager
         )
@@ -335,37 +335,37 @@ extension PaneViewController: DroppablePathControlDelegate {
     /// directory.
     func performDroppedFileTransfer(
         urls: [URL],
-        to destination: URL,
+        to destination: Location,
         isCopy: Bool,
         undoManager: UndoManager?
     ) {
-        var directoriesToRefresh = Set<URL>()
+        var directoriesToRefresh: Set<Location> = [destination]
+        let sources = urls.map(Location.local)
         for url in urls {
-            directoriesToRefresh.insert(url.deletingLastPathComponent().standardizedFileURL)
+            directoriesToRefresh.insert(.local(url.deletingLastPathComponent().standardizedFileURL))
         }
-        directoriesToRefresh.insert(destination.standardizedFileURL)
         Task { @MainActor in
             do {
                 let results = try await PaneFileOperationCoordinator.shared.perform(
-                    affecting: Set(directoriesToRefresh.map(Location.local))
+                    affecting: directoriesToRefresh
                 ) {
                     if isCopy {
                         return try await FileOperationQueue.shared.copy(
-                            items: urls,
+                            items: sources,
                             to: destination,
                             undoManager: undoManager
                         )
                     }
                     return try await FileOperationQueue.shared.move(
-                        items: urls,
+                        items: sources,
                         to: destination,
                         undoManager: undoManager
                     )
                 }
                 splitCoordinator?.revealOperationResults(
-                    results.map(Location.local),
-                    destination: .local(destination.standardizedFileURL),
-                    affecting: Set(directoriesToRefresh.map(Location.local))
+                    results,
+                    destination: destination,
+                    affecting: directoriesToRefresh
                 )
             } catch {
                 FileOperationQueue.shared.presentError(error)
