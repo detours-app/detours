@@ -97,7 +97,7 @@ All executable checks run on Foundry. Add regressions next to existing tests and
 - [x] **T10** (C1) Run the named affected classes after their focused regressions pass, SwiftLint and the signed Foundry build.
 - [x] **T11** (C1) Run PreviewWindowUITests/testMarkdownPreviewAlsoOpensInTheDetoursWindow through guarded installed-smoke opening with one repetition and inspect its captured result.
 - [ ] **T12** (C2) Run code-review against the review base, verify every report resolution, inspect the updated HTML and confirm the single Enigma installation opens successfully.
-- [ ] **T13** (C2) Run the approved full unit suite over SSH on Foundry with the live Windows target available and its 7-Zip fixture supplied. Exclude only ClipboardManagerTests and DroppablePathControlTests, already proven through their required GUI launcher under T2.
+- [ ] **T13** (C2) Run the approved full unit suite over SSH on Foundry with the live Windows target available and both Windows 7-Zip and full macOS RAR-reference fixtures supplied. Exclude only ClipboardManagerTests and DroppablePathControlTests, already proven through their required GUI launcher under T2.
 
 Marco explicitly approved the full suite on 2 December after the targeted checks passed. He started the Windows VM before the run, and Foundry confirmed SSH access to Windows, Linux and the Intel Mac target. The official 7-Zip 23.01 fixture installer matched the previously recorded hash.
 
@@ -115,3 +115,4 @@ Marco explicitly approved the full suite on 2 December after the targeted checks
 - **T9** All twenty-three workbook methods passed at 599b4730, covering malformed inputs and ordinary sparse cells, strings and date systems.
 - **T10** The related classes passed 250 checks, including two adjacent remote Git cases. Full SwiftLint was clean and the signed Foundry debug build passed. No passed class was repeated without a new change or failure.
 - **T11** The guarded release-app preview case passed at bdf5db31 with a retained window capture. The inspected image shows the rendered heading and document, with zero runtime warnings or prompts and successful cleanup.
+- **T13** The first approved suite attempt recorded 1,036 passing cases before cancellation after repeated Unix identity refusals. The corrected backing-state source scan and configured full RAR reference each passed their focused check at 1ec6a202. Devtest's existing operation journal belongs to a previous machine identity and remains intact. Archiving it and creating a fresh epoch resets saved history and awaits Marco's approval. The verified signed release app remains staged on Enigma, with installation pending completion of this check.
