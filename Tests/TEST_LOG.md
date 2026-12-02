@@ -2,6 +2,9 @@
 
 | Check | Commit | Result |
 | --- | --- | --- |
+| Audit CODE-03 corrected async regression, 2026-12-02 | `25512830` | PASS on Foundry. The same public delegate copied through the accepted service into the remote folder, preserved source contents and left the retained local folder untouched. Awaiting the shared async file helper instead of blocking the main actor resolved the failed check. One method passed with zero failures in 0.161 seconds. |
+| Audit Git older-first pre-repair regression, 2026-12-02 | `25512830` | FAIL as expected on Foundry. Older-first completion and newer-request cancellation each returned an empty dictionary instead of the older caller's valid snapshot. Two deterministic methods failed two assertions in 0.572 seconds. Separate invalidation identity from cache-publication ownership before rerunning. |
+| Audit test-update signed debug build, 2026-12-02 | `25512830` | PASS on Foundry in 7.425 seconds through build.sh --debug --no-install before the two focused Git ordering regressions. |
 | Audit CODE-13 focused check, 2026-12-02 | `767ea958` | PASS on Foundry. The GUI unit entry point rejects missing readiness, detector loss, failed shutdown, late visible incident evidence and a failing final visible scan. Boundary substitutes prevent launching actual nested tests or real prompts. 5 checks passed with zero failures in 3.772 seconds. |
 | Audit CODE-12 focused check, 2026-12-02 | `767ea958` | PASS on Foundry. The real qualification command path writes explicit RunAtLoad true and KeepAlive false configuration, preserves quoted arguments and retains command failure output. 1 checks passed with zero failures in 0.198 seconds. |
 | Audit CODE-11 focused check, 2026-12-02 | `767ea958` | PASS on Foundry. Out-of-calendar, excessive and nonfinite date serials remain verbatim without trapping. The last supported date remains readable under both workbook date systems. 4 checks passed with zero failures in 0.003 seconds. |
