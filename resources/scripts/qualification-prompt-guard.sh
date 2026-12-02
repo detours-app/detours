@@ -102,7 +102,21 @@ run_live() {
             wait "$visible_pid" 2>/dev/null || true
         fi
     }
-    trap 'cleanup; exit 0' HUP INT TERM
+    finish_shutdown() {
+        if [[ ! -f "$evidence_dir/stop-requested.env" ]] \
+            || [[ -f "$evidence_dir/incident.env" || -f "$visible_incident" ]] \
+            || [[ -z "$stream_pid" || -z "$visible_pid" ]] \
+            || ! kill -0 "$stream_pid" 2>/dev/null \
+            || ! kill -0 "$visible_pid" 2>/dev/null; then
+            cleanup
+            exit 91
+        fi
+        cleanup
+        printf 'status=passed\n' > "$evidence_dir/stopped.env.tmp.$$"
+        mv "$evidence_dir/stopped.env.tmp.$$" "$evidence_dir/stopped.env"
+        exit 0
+    }
+    trap finish_shutdown HUP INT TERM
     trap cleanup EXIT
 
     cancel_run() {
@@ -160,7 +174,8 @@ run_live() {
         printf 'visible_pid=%s\n' "$visible_pid"
         printf 'parent_pid=%s\n' "$parent_pid"
         printf 'started_at=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-    } > "$evidence_dir/ready.env"
+    } > "$evidence_dir/ready.env.tmp.$$"
+    mv "$evidence_dir/ready.env.tmp.$$" "$evidence_dir/ready.env"
 
     while kill -0 "$parent_pid" 2>/dev/null; do
         line="$(grep -F -m1 'display_prompt: called' "$tccd_log" 2>/dev/null || true)"
