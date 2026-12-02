@@ -162,6 +162,15 @@ final class DetoursExcelWorkbookTests: XCTestCase {
         XCTAssertThrowsError(try read(sheets: [("Sheet1", rows, false)]))
     }
 
+    func testEmptyFormattedFarColumnDoesNotExpandThePreview() throws {
+        let rows = "<row r=\"1\"><c r=\"A1\"><v>1</v></c><c r=\"XFD1\" s=\"0\"></c></row>"
+
+        let workbook = try read(sheets: [("Sheet1", rows, false)])
+
+        XCTAssertEqual(workbook.columnCount, 1)
+        XCTAssertEqual(workbook.rows.first?.values, ["1"])
+    }
+
     func testOverflowingCellReferenceIsRejected() {
         let rows = "<row r=\"1\"><c r=\"ZZZZZZZZZZZZZZ1\"><v>1</v></c></row>"
 
@@ -202,6 +211,22 @@ final class DetoursExcelWorkbookTests: XCTestCase {
         )
 
         XCTAssertEqual(workbook.rows.first?.values.first, "inf")
+    }
+
+    func testLastSupportedDateRemainsReadableInBothDateSystems() throws {
+        let styles = "<cellXfs><xf numFmtId=\"14\"/></cellXfs>"
+        let standard = try read(
+            sheets: [("Sheet1", "<row r=\"1\"><c r=\"A1\" s=\"0\"><v>2958465</v></c></row>", false)],
+            styles: styles
+        )
+        let mac = try read(
+            sheets: [("Sheet1", "<row r=\"1\"><c r=\"A1\" s=\"0\"><v>2957003</v></c></row>", false)],
+            styles: styles,
+            uses1904: true
+        )
+
+        XCTAssertEqual(standard.rows.first?.values.first, "9999-12-31")
+        XCTAssertEqual(mac.rows.first?.values.first, "9999-12-31")
     }
 
     // MARK: - Helpers

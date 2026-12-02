@@ -51,7 +51,7 @@ final class DetoursPreviewGenerator: DetoursPreviewGenerating, @unchecked Sendab
     /// and the theme: without it, changing how previews are built leaves every file already
     /// previewed showing the old document forever, because nothing else about it has changed. Raise
     /// this whenever the generated document changes.
-    static let currentDocumentFormatVersion = "13"
+    static let currentDocumentFormatVersion = "14"
 
     /// How many lines of a file are built up front. Beyond this the rest is added as it is scrolled
     /// towards, which is almost never on a file of tens of thousands of lines.
@@ -140,8 +140,8 @@ final class DetoursPreviewGenerator: DetoursPreviewGenerating, @unchecked Sendab
             return request.sourceURL
         }
 
-        let data = try Data(contentsOf: request.sourceURL)
-        guard data.count <= limits.richRenderInputBytes else {
+        try Task.checkCancellation()
+        guard let data = try richInput(from: request.sourceURL) else {
             guard kind.hasPlainTextFallback else {
                 return request.sourceURL
             }
@@ -152,7 +152,7 @@ final class DetoursPreviewGenerator: DetoursPreviewGenerating, @unchecked Sendab
             )
         }
 
-        let decoded = kind.readsAsText ? decode(data) : (text: "", lossy: false)
+        let decoded = kind.readsAsText ? DetoursPreviewSource.decode(data) : (text: "", lossy: false)
 
         let document: GeneratedDocument
         switch kind {
@@ -225,17 +225,21 @@ final class DetoursPreviewGenerator: DetoursPreviewGenerating, @unchecked Sendab
             try write(contents, to: entry.supportDirectory.appendingPathComponent(name))
         }
 
-        // The rest of a long file lives beside the document rather than inside it, so the page reads
-        // only what it shows and asks for the remainder if it is scrolled towards.
+        try publish(document, at: entry.htmlURL)
+        return entry.htmlURL
+    }
+
+    private func publish(_ document: GeneratedDocument, at htmlURL: URL) throws {
         for (index, chunk) in document.chunks.enumerated() {
+            try Task.checkCancellation()
             try write(
                 chunk,
-                to: entry.htmlURL.deletingLastPathComponent()
+                to: htmlURL.deletingLastPathComponent()
                     .appendingPathComponent(DetoursPreviewChunkHandler.chunkName(index + 1))
             )
         }
-        try write(document.html, to: entry.htmlURL)
-        return entry.htmlURL
+        try Task.checkCancellation()
+        try write(document.html, to: htmlURL)
     }
 
     private func generateFallbackPreview(
@@ -246,8 +250,9 @@ final class DetoursPreviewGenerator: DetoursPreviewGenerating, @unchecked Sendab
         let key = try cacheKey(for: request, kind: kind) + "-fallback-" + Self.sha256(reason)
         let entry = try prepareCacheEntry(for: key)
         try write(themeVariablesCSS(for: request.theme, fontSize: request.fontSize), to: entry.supportDirectory.appendingPathComponent("theme.css"))
-        let excerpt = try fallbackExcerpt(from: request.sourceURL)
-        let decoded = decode(excerpt)
+        let decoded = try DetoursPreviewSource.excerpt(
+            from: request.sourceURL, edgeByteLimit: limits.fallbackEdgeBytes
+        )
         let document = sourceHTML(
             request: request,
             kind: .plainText(language: "plaintext"),
@@ -255,7 +260,7 @@ final class DetoursPreviewGenerator: DetoursPreviewGenerating, @unchecked Sendab
             lossyDecode: decoded.lossy,
             fallbackReason: reason
         )
-        try write(document.html, to: entry.htmlURL)
+        try publish(document, at: entry.htmlURL)
         return entry.htmlURL
     }
 
@@ -295,43 +300,11 @@ final class DetoursPreviewGenerator: DetoursPreviewGenerating, @unchecked Sendab
         }
     }
 
-    private func fallbackExcerpt(from sourceURL: URL) throws -> Data {
-        let data = try Data(contentsOf: sourceURL)
-        guard data.count > limits.fallbackEdgeBytes * 2 else {
-            return data
-        }
-
-        // A UTF-16 file has to be cut as text, not as bytes: slicing it at a byte offset and
-        // splicing a plain notice into the middle would leave neither half decodable.
-        if DetoursPreviewKind.hasUTF16ByteOrderMark(data), let text = String(data: data, encoding: .utf16) {
-            let edge = limits.fallbackEdgeBytes / 2
-            let head = String(text.prefix(edge))
-            let tail = String(text.suffix(edge))
-            return Data("\(head)\n\n\(Self.excerptNotice)\n\n\(tail)".utf8)
-        }
-
-        var excerpt = Data()
-        excerpt.append(data.prefix(limits.fallbackEdgeBytes))
-        excerpt.append(Data("\n\n\(Self.excerptNotice)\n\n".utf8))
-        excerpt.append(data.suffix(limits.fallbackEdgeBytes))
-        return excerpt
-    }
-
-    private static let excerptNotice = "[... middle omitted by Detours preview guard ...]"
-
-    private func decode(_ data: Data) -> (text: String, lossy: Bool) {
-        // A byte order mark names the encoding outright, and reading a UTF-16 file as UTF-8 would
-        // fill the preview with replacement marks over perfectly readable text.
-        if DetoursPreviewKind.hasUTF16ByteOrderMark(data),
-           let text = String(data: data, encoding: .utf16) {
-            return (text, false)
-        }
-        if let text = String(data: data, encoding: .utf8) {
-            return (text, false)
-        }
-        // Intentional lossy decode so previews can show replacements with a warning.
-        // swiftlint:disable:next optional_data_string_conversion
-        return (String(decoding: data, as: UTF8.self), true)
+    private func richInput(from sourceURL: URL) throws -> Data? {
+        guard try sourceMetadata(for: sourceURL).size <= limits.richRenderInputBytes else { return nil }
+        let handle = try FileHandle(forReadingFrom: sourceURL)
+        defer { try? handle.close() }
+        return try DetoursPreviewSource.richInput(from: handle, byteLimit: limits.richRenderInputBytes)
     }
 
     private func readSample(from url: URL) throws -> Data {
