@@ -8,6 +8,8 @@ Use native system typography, with tabular digits for numeric columns. Keep file
 
 Appearance supports System, Light and Dark. The accent follows macOS, using Detours teal under Multicolor. Font size, row density and alternating row stripes are user preferences. Stripes continue through the pane height when enabled. Folder icons use the accent, with a lighter treatment on selected rows.
 
+The Dock icon setting offers Default, Deep sea, Switchback and Detour D. Switchback and Detour D use approved concepts 13 and 18 from the [December icon comparison](261202-icon-explorations.html). Alternate artwork is flattened through Icon Composer on Foundry into native modern and pre-26 renditions, then applied through the existing runtime icon mechanism. The chosen design returns when the app reopens.
+
 Open With application icons show the contours of the original artwork as accent-coloured lines. Interiors and tile backgrounds are transparent. Highlighted rows use a lighter shade of the same accent. Icons remain visible in native menus, including on macOS 27 where automatic image visibility can hide them.
 
 The [October design brief](261002-design-brief.md) records the choice and its alternatives. It is historical context, not authority for reverting later implemented changes to folder tint or stripe coverage.

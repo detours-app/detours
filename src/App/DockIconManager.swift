@@ -10,8 +10,22 @@ final class DockIconManager {
     static let shared = DockIconManager()
 
     private(set) var appliedChoice: DockIcon?
-    private lazy var deepSeaImage = Bundle.main.image(forResource: Self.deepSeaImageName)
-    private lazy var deepSeaPixels = deepSeaImage.flatMap { Self.thumbnailPixels($0) }
+    private lazy var alternateImages: [DockIcon: NSImage] = {
+        var images: [DockIcon: NSImage] = [:]
+        for choice in DockIcon.allCases {
+            if let name = choice.bundledImageName, let image = Bundle.main.image(forResource: name) {
+                images[choice] = image
+            }
+        }
+        return images
+    }()
+    private lazy var alternatePixels: [DockIcon: [UInt8]] = {
+        var pixels: [DockIcon: [UInt8]] = [:]
+        for (choice, image) in alternateImages {
+            pixels[choice] = Self.thumbnailPixels(image)
+        }
+        return pixels
+    }()
     private let standardPixels: [UInt8]?
 
     private init() {
@@ -35,29 +49,35 @@ final class DockIconManager {
         switch choice {
         case .standard:
             NSApplication.shared.applicationIconImage = nil
-        case .deepSea:
-            guard let deepSeaImage else {
-                logger.error("Bundled Dock icon \(Self.deepSeaImageName, privacy: .public) is missing")
+        case .deepSea, .switchback, .detourD:
+            guard let image = alternateImages[choice] else {
+                logger.error("Bundled Dock icon for \(choice.rawValue, privacy: .public) is missing")
                 return
             }
-            NSApplication.shared.applicationIconImage = deepSeaImage
+            NSApplication.shared.applicationIconImage = image
         }
         appliedChoice = choice
         logger.info("Dock icon set to \(choice.rawValue, privacy: .public)")
     }
 
-    /// Whether the app icon AppKit reports is nearer the deep-sea image than the default icon.
-    /// AppKit does not hand back the image it was given, so small renderings are compared.
     var showsDeepSeaImage: Bool {
-        guard let differences = shownImageDifferences else { return false }
-        return differences.deepSea < differences.standard
+        shownIconChoice == .deepSea
+    }
+
+    /// AppKit returns its own image, so identify it by the nearest rendered thumbnail.
+    var shownIconChoice: DockIcon? {
+        guard let image = NSApplication.shared.applicationIconImage,
+              let shown = Self.thumbnailPixels(image) else { return nil }
+        var candidates = alternatePixels
+        candidates[.standard] = standardPixels
+        return candidates.min { Self.difference(shown, $0.value) < Self.difference(shown, $1.value) }?.key
     }
 
     /// Mean per-channel difference, 0 to 1, between the app icon AppKit reports and each icon it can show
     var shownImageDifferences: (deepSea: Double, standard: Double)? {
         guard let shownImage = NSApplication.shared.applicationIconImage,
               let shown = Self.thumbnailPixels(shownImage),
-              let deepSeaPixels,
+              let deepSeaPixels = alternatePixels[.deepSea],
               let standardPixels else { return nil }
         return (Self.difference(shown, deepSeaPixels), Self.difference(shown, standardPixels))
     }
@@ -78,14 +98,5 @@ final class DockIconManager {
         image.draw(in: NSRect(x: 0, y: 0, width: side, height: side))
         NSGraphicsContext.restoreGraphicsState()
         return Array(UnsafeBufferPointer(start: data, count: side * side * 4))
-    }
-
-    /// Each image is drawn with the tile shape, margin and shadow the system gives the
-    /// default icon, which changed in macOS 26.
-    private static var deepSeaImageName: String {
-        if #available(macOS 26, *) {
-            return "DeepSeaDock"
-        }
-        return "DeepSeaDockPre26"
     }
 }

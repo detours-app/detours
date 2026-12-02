@@ -222,6 +222,7 @@ enum UITestEnvironment {
         let usesDetoursAccent: Bool
         let selectionFill: String
         let dockIcon: String?
+        let dockImageChoice: String?
         let dockImageIsDeepSea: Bool
         let dockImageDeepSeaDifference: Double?
         let dockImageStandardDifference: Double?
@@ -243,6 +244,7 @@ enum UITestEnvironment {
                 usesDetoursAccent: theme.usesDetoursAccent,
                 selectionFill: theme.selectionFill.hexString,
                 dockIcon: DockIconManager.shared.appliedChoice?.rawValue,
+                dockImageChoice: DockIconManager.shared.shownIconChoice?.rawValue,
                 dockImageIsDeepSea: DockIconManager.shared.showsDeepSeaImage,
                 dockImageDeepSeaDifference: dockImageDifferences?.deepSea,
                 dockImageStandardDifference: dockImageDifferences?.standard,
