@@ -112,6 +112,7 @@ run_live() {
             exit 91
         fi
         cleanup
+        [[ ! -f "$visible_incident" && ! -f "$evidence_dir/incident.env" ]] || exit 91
         printf 'status=passed\n' > "$evidence_dir/stopped.env.tmp.$$"
         mv "$evidence_dir/stopped.env.tmp.$$" "$evidence_dir/stopped.env"
         exit 0

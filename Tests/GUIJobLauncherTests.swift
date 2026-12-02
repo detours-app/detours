@@ -34,6 +34,13 @@ final class GUIJobLauncherTests: XCTestCase {
         XCTAssertTrue(result.output.contains("prompt sentry did not stop cleanly"), result.output)
     }
 
+    func testGUIUnitJobRejectsVisibleEvidenceRecordedDuringShutdown() throws {
+        let result = try runGUIUnitScenario("shutdown-evidence")
+
+        XCTAssertNotEqual(result.status, 0)
+        XCTAssertTrue(result.output.contains("prompt sentry recorded a visible incident"), result.output)
+    }
+
     func testOneShotCommandPreservesFailureAndArguments() throws {
         let fixture = try makeFixture()
         defer { try? FileManager.default.removeItem(at: fixture) }
@@ -137,6 +144,9 @@ final class GUIJobLauncherTests: XCTestCase {
         kill -0 "$STREAM" 2>/dev/null || { cleanup; exit 91; }
         kill -0 "$VISIBLE" 2>/dev/null || { cleanup; exit 91; }
         cleanup
+        if [[ "$(cat "$ROOT/scenario")" == shutdown-evidence ]]; then
+            printf 'visible_prompt: owner=UserNotificationCenter window=fixture\n' > "$EVIDENCE/visible-incident.log"
+        fi
         printf 'status=passed\n' > "$EVIDENCE/stopped.env"
         exit 0
     }
