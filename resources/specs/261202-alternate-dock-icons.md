@@ -64,3 +64,4 @@ The concept images include a presentation backdrop and baked material shading. A
 ## Build Log
 
 - **C1** Extracted approved images 13 and 18 without redrawing. Cropped their presentation margins at 96 and 84 pixels respectively, then rendered single opaque layers on Foundry with extra glass, highlights and internal shadows disabled. Inspected both modern and pre-26 PNGs with transparent surroundings and native tile geometry. Updated the stale Icon Composer tool location to the SDK-resolved executable.
+- **C2 preparation** Added Switchback and Detour D to the existing picker, saved values and runtime image selection. Extended thumbnail identification to all four choices and the existing unit and installed-app tests to cover both additions. Source readback and SwiftLint passed before the required Foundry build.

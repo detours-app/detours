@@ -135,6 +135,7 @@ extension BaseUITest {
         let usesDetoursAccent: Bool
         let selectionFill: String
         let dockIcon: String?
+        let dockImageChoice: String?
         let dockImageIsDeepSea: Bool
         let dockImageDeepSeaDifference: Double?
         let dockImageStandardDifference: Double?

@@ -53,17 +53,24 @@ final class QuietProUITests: BaseUITest {
             "The app should start with the default icon; the app reported \(dockIconReport())"
         )
 
-        choosePreference(inPicker: "dockIconPicker", option: "Deep sea")
-        XCTAssertTrue(
-            waitForCondition(timeout: 3) { self.dockIconIs("deepSea", deepSeaImage: true) },
-            "Choosing Deep sea should change the application icon; the app reported \(self.dockIconReport())"
-        )
+        for (name, choice, deepSea) in [
+            ("Deep sea", "deepSea", true),
+            ("Switchback", "switchback", false),
+            ("Detour D", "detourD", false)
+        ] {
+            choosePreference(inPicker: "dockIconPicker", option: name)
+            XCTAssertTrue(
+                waitForCondition(timeout: 3) { self.dockIconIs(choice, deepSeaImage: deepSea) },
+                "Choosing \(name) should change the application icon; the app reported \(self.dockIconReport())"
+            )
+            attachScreenshot("dock-\(choice)", of: nil)
 
-        try relaunchApp()
-        XCTAssertTrue(
-            waitForCondition(timeout: 5) { self.dockIconIs("deepSea", deepSeaImage: true) },
-            "Deep sea should come back after relaunch; the app reported \(self.dockIconReport())"
-        )
+            try relaunchApp()
+            XCTAssertTrue(
+                waitForCondition(timeout: 5) { self.dockIconIs(choice, deepSeaImage: deepSea) },
+                "\(name) should come back after relaunch; the app reported \(self.dockIconReport())"
+            )
+        }
 
         choosePreference(inPicker: "dockIconPicker", option: "Default")
         XCTAssertTrue(
@@ -308,13 +315,13 @@ final class QuietProUITests: BaseUITest {
     private func dockIconReport() -> String {
         guard let state = try? appAppearanceState() else { return "nothing" }
         let format = { (difference: Double?) in difference.map { String(format: "%.3f", $0) } ?? "none" }
-        return "dockIcon=\(state.dockIcon ?? "nil") deepSeaImage=\(state.dockImageIsDeepSea)"
+        return "dockIcon=\(state.dockIcon ?? "nil") displayed=\(state.dockImageChoice ?? "nil")"
             + " differenceFromDeepSea=\(format(state.dockImageDeepSeaDifference))"
             + " differenceFromDefault=\(format(state.dockImageStandardDifference))"
     }
 
     private func dockIconIs(_ choice: String, deepSeaImage: Bool) -> Bool {
         guard let state = try? appAppearanceState() else { return false }
-        return state.dockIcon == choice && state.dockImageIsDeepSea == deepSeaImage
+        return state.dockIcon == choice && state.dockImageChoice == choice && state.dockImageIsDeepSea == deepSeaImage
     }
 }
