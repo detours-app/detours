@@ -124,7 +124,15 @@ final class ServerOperationReplyBridge: @unchecked Sendable {
                       homeDirectory: URL? = nil) throws -> OperationReply {
         try perform {
             let active: ServerOperationService
-            if let service { active = service } else { active = try await ServerOperationService.live(homeDirectory: homeDirectory) }
+            if let service {
+                active = service
+            } else {
+                do {
+                    active = try await ServerOperationService.live(homeDirectory: homeDirectory)
+                } catch OperationContractError.identityMismatch {
+                    return .incompatible(.accountMismatch)
+                }
+            }
             return try await active.reply(to: request)
         }
     }
