@@ -139,6 +139,26 @@ bool UtcFileTime_To_LocalDosTime(const FILETIME &utc, UInt32 &dosTime) throw()
 {
   FILETIME loc = { 0, 0 };
   const UInt64 u1 = FILETIME_To_UInt64(utc);
+  #ifndef _WIN32
+  // FileTimeToLocalFileTime uses today's DST bias, not the source date's offset.
+  const Int64 unixSeconds = FileTime_To_UnixTime64(utc);
+  const time_t instant = (time_t)unixSeconds;
+  struct tm local;
+  UInt64 localSeconds;
+  if ((Int64)instant == unixSeconds
+      && localtime_r(&instant, &local)
+      && GetSecondsSince1601((unsigned)(local.tm_year + 1900),
+          (unsigned)(local.tm_mon + 1), (unsigned)local.tm_mday,
+          (unsigned)local.tm_hour, (unsigned)local.tm_min, (unsigned)local.tm_sec,
+          localSeconds))
+  {
+    const UInt64 ticks = localSeconds * kNumTimeQuantumsInSecond
+        + u1 % kNumTimeQuantumsInSecond;
+    loc.dwLowDateTime = (UInt32)ticks;
+    loc.dwHighDateTime = (UInt32)(ticks >> 32);
+    return FileTime_To_DosTime(loc, dosTime);
+  }
+  #endif
   const UInt64 kDelta = ((UInt64)1 << 41); // it's larger than quantums in 1 sec.
   if (u1 >= kDelta)
   {
