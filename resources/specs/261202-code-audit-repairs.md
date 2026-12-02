@@ -40,7 +40,7 @@ Marco can restore and move files, move remote tabs, view Git badges and preview 
 - [ ] **A8** The repaired app opens successfully on Foundry and the verified signed copy is installed on Enigma.
 - [x] **A9** The audit report records the repair and verification of all thirteen findings.
 - [x] **A10** A journal tied to a different account refuses the connection immediately without repeated attempts.
-- [ ] **A11** ZIP files retain source modification times when files from winter and summer are extracted.
+- [x] **A11** ZIP files retain source modification times when files from winter and summer are extracted.
 
 ### Out of scope
 
@@ -87,7 +87,7 @@ Changing restoration and remote-drop routing can affect the selected Undo manage
 - [x] **C1** Repair all thirteen findings across the GUI launchers, file operations, remote tabs, Git, extraction and previews, with independent code areas implemented together.
 - [ ] **C2** Reconcile the audit report and maintained behaviour docs, review the complete change and deliver the verified signed app.
 - [x] **C3** Return the existing typed incompatible-account reply when journal construction rejects its saved identity, preserving every identity check.
-- [ ] **C4** Preserve historical daylight-saving offsets when creating ZIP DOS timestamps on Unix.
+- [x] **C4** Preserve historical daylight-saving offsets when creating ZIP DOS timestamps on Unix.
 
 ## Testing
 
@@ -107,7 +107,7 @@ All executable checks run on Foundry. Add regressions next to existing tests and
 - [ ] **T12** (C2) Run code-review against the review base, verify every report resolution, inspect the updated HTML and confirm the single Enigma installation opens successfully.
 - [ ] **T13** (C2) Run the approved full unit suite over SSH on Foundry with the live Windows target available and both Windows 7-Zip and full macOS RAR-reference fixtures supplied. Exclude only ClipboardManagerTests and DroppablePathControlTests, already proven through their required GUI launcher under T2.
 - [x] **T14** (C3) ServerOperationHomeTests rejects an owned temporary journal with a different saved account through the typed incompatible-account reply. Reproduce the raw error first, then pass the regression and the failed live Unix reconnect check.
-- [ ] **T15** (C4) Reproduce ServerOperationArchiveTests/testAcceptedArchivePreparesPrivatelyAndCommitsOnceWithoutPersistingPassword with format context and testZIPTimestampRoundTripsAcrossWinterAndSummerDates. Pass both checks after the historical-time correction, preserving exact extracted timestamps, UTC extra fields and existing archive behaviour.
+- [x] **T15** (C4) Reproduce ServerOperationArchiveTests/testAcceptedArchivePreparesPrivatelyAndCommitsOnceWithoutPersistingPassword with format context and testZIPTimestampRoundTripsAcrossWinterAndSummerDates. Pass both checks after the historical-time correction, preserving exact extracted timestamps, UTC extra fields and existing archive behaviour.
 
 Marco explicitly approved the full suite on 2 December after the targeted checks passed. He started the Windows VM before the run, and Foundry confirmed SSH access to Windows, Linux and the Intel Mac target. The official 7-Zip 23.01 fixture installer matched the previously recorded hash.
 
@@ -130,3 +130,5 @@ Marco explicitly approved the full suite on 2 December after the targeted checks
 The refusal also exposes a separate error-classification defect. Journal construction can throw an identity mismatch before the bridge returns a typed incompatible-account reply. The client then retries it as a transport failure for about 49 seconds. C3 returns the existing incompatible-account reply from that constructor boundary and proves it with an owned temporary journal. It preserves every identity check. An account owner who changes their own journal can still deny their own connection until reconciliation, with no added access. Marco explicitly approved both the preserved-journal reset and this correction on 2 December.
 
 - **C3 and T14** The typed constructor refusal in 16c3e5ed passed its unchanged pre-repair regression at 0bbc8a31 in 0.004 seconds, preserving the old epoch bytes and account. Independent review confirmed the existing client stops retrying this compatibility refusal. The real Unix reconnect case passed in 3.044 seconds against devtest's fresh journal. The signed build passed, including 128 mandatory Linux helper checks with zero failures.
+
+- **C4 and T15** Both pre-repair date regressions failed on Foundry, identifying unencrypted ZIP and its summer date. The historical conversion in 5f312cfd passed both cases at 330c0b16 in 0.096 and 1.500 seconds, including native UTC metadata and external unzip. The signed build and 129 Linux helper checks passed. Independent review confirmed fractional ticks, existing DOS rounding and clamping, and unchanged Windows and UTC metadata.
