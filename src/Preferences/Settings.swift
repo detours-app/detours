@@ -348,12 +348,30 @@ extension ThemeChoice: Codable {
 enum DockIcon: String, Codable, CaseIterable {
     case standard
     case deepSea
+    case switchback
+    case detourD
 
     var displayName: String {
         switch self {
         case .standard: return "Default"
         case .deepSea: return "Deep sea"
+        case .switchback: return "Switchback"
+        case .detourD: return "Detour D"
         }
+    }
+
+    var bundledImageName: String? {
+        let name: String
+        switch self {
+        case .standard: return nil
+        case .deepSea: name = "DeepSeaDock"
+        case .switchback: name = "SwitchbackDock"
+        case .detourD: name = "DetourDDock"
+        }
+        if #available(macOS 26, *) {
+            return name
+        }
+        return name + "Pre26"
     }
 }
 
