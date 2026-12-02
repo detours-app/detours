@@ -159,6 +159,8 @@ Run exactly those classes through `resources/scripts/gui-test.sh --filter '<clas
 
 Never widen that filter to the whole suite. The suite falls back to the real home directory when no session is saved, and enumerating it reaches TCC protected folders, so a full run in the session asks macOS for Desktop access under Xcode's identity. `gui-test.sh` carries the same sentry contract as the qualification runner: a consent prompt cancels that exact run and fails closed, and is never answered, dismissed, or waited out. Granting that access to silence the prompt is prohibited.
 
+Both GUI launchers use explicit one-shot jobs with automatic restart disabled. The unit helper starts both independent detector channels before submitting work, supervises their health and requires a healthy shutdown acknowledgement and final zero-prompt audit before accepting success. Its evidence remains under `.build/qualification/gui-unit-<UUID>/`. `GUIJobLauncherTests` covers readiness, detector loss, completion failures and late visible evidence through the real shell entry points.
+
 ### Layer 2: provider contract tests
 
 Purpose: prove that each real provider translates its boundary into the same production contract.

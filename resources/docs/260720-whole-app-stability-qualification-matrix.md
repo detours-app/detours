@@ -194,6 +194,7 @@ The census is mechanically audited by `qualification.sh audit-matrix`: main-menu
 | `261016-prompt-application-quit` | APP-004, REMOTE-005 |
 | `261022-copy-destinations` | EDIT-005, DRAG-001, XFER-001..002 |
 | `261105-pdf-annotation-preview` | VIEW-009..010 |
+| `261202-alternate-dock-icons` | PREF-006 |
 
 ## Final Run Records
 

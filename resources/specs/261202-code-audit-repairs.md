@@ -93,8 +93,8 @@ All executable checks run on Foundry. Add regressions next to existing tests and
 - [x] **T6** (C1) ServerOperationExtractionTests covers published archive permission sanitization and ordinary permission preservation.
 - [x] **T7** (C1) DetoursPreviewGeneratorTests covers bounded large UTF-8 and UTF-16 excerpts and all long-fallback chunks including the final marker.
 - [x] **T8** (C1) DetoursOfficeArchiveTests covers oversized ZIP64 locator, directory and member metadata with clean rejection.
-- [ ] **T9** (C1) DetoursExcelWorkbookTests covers invalid and oversized coordinates, total-cell budget and excessive or nonfinite date serials alongside normal sparse sheets and dates.
-- [ ] **T10** (C1) Run the named affected classes after their focused regressions pass, SwiftLint and the signed Foundry build.
+- [x] **T9** (C1) DetoursExcelWorkbookTests covers invalid and oversized coordinates, total-cell budget and excessive or nonfinite date serials alongside normal sparse sheets and dates.
+- [x] **T10** (C1) Run the named affected classes after their focused regressions pass, SwiftLint and the signed Foundry build.
 - [ ] **T11** (C1) Run PreviewWindowUITests/testMarkdownPreviewAlsoOpensInTheDetoursWindow through guarded installed-smoke opening with one repetition and inspect its captured result.
 - [ ] **T12** (C2) Run code-review against the review base, verify every report resolution, inspect the updated HTML and confirm the single Enigma installation opens successfully.
 
@@ -111,3 +111,5 @@ A full suite requires Marco's explicit approval after these targeted checks are 
 - **T6** Accepted extraction removed privilege bits and retained ordinary permissions on Foundry at 767ea958. The signed helper rebuild also passed its 128 mandatory Linux checks.
 - **T7** Six bounded-input and encoding cases and the complete fallback-chunk case passed on Foundry at 767ea958. A sparse gigabyte input required only its bounded excerpts.
 - **T8** All sixteen Office archive cases passed on Foundry at 767ea958, including oversized and valid ZIP64 metadata.
+- **T9** All twenty-three workbook methods passed at 599b4730, covering malformed inputs and ordinary sparse cells, strings and date systems.
+- **T10** The related classes passed 250 checks, including two adjacent remote Git cases. Full SwiftLint was clean and the signed Foundry debug build passed. No passed class was repeated without a new change or failure.

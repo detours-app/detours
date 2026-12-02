@@ -2,6 +2,12 @@
 
 | Check | Commit | Result |
 | --- | --- | --- |
+| Audit related ServerOperationExtractionTests, 2026-12-02 | `599b4730` | PASS on Foundry. All 5 methods passed with zero failures in 2.688 seconds. |
+| Audit related DetoursExcelWorkbookTests, 2026-12-02 | `599b4730` | PASS on Foundry. All 23 methods passed with zero failures in 0.021 seconds. |
+| Audit related DetoursPreviewGeneratorTests, 2026-12-02 | `599b4730` | PASS on Foundry. All 61 methods passed with zero failures in 0.325 seconds. |
+| Audit related GitStatusTests, 2026-12-02 | `599b4730` | PASS on Foundry. All 16 methods passed with zero failures in 4.487 seconds. |
+| Audit related PaneViewControllerTests, 2026-12-02 | `599b4730` | PASS on Foundry. All 42 methods passed with zero failures in 1.233 seconds, including connected and pending tab adoption and the accepted remote header transfer alongside existing pane behaviour. |
+| Audit related FileOperationQueueTests, 2026-12-02 | `599b4730` | PASS on Foundry. All 79 methods passed with zero failures in 0.646 seconds, covering the restored-identity and link-entry repairs alongside existing file operations. The permanent-delete diagnostic is from the existing explicit-action temporary-file case. |
 | Audit native GUI launcher verification, 2026-12-02 | `599b4730` | PASS on Foundry. The real one-shot GUI launcher ran ClipboardManagerTests and DroppablePathControlTests only. Nineteen tests passed with zero failures in 0.073 seconds. Both independent detector channels, healthy shutdown acknowledgement and final log and visible-window audits passed with zero prompt events. Evidence is gui-unit-F5AED051-3BAB-4725-A687-DC8FD8EAB828. |
 | Audit CODE-05 completed Git regressions, 2026-12-02 | `599b4730` | PASS on Foundry. Large output and the following request, pre-cancellation, all four cache-publication races, older-first completion and newer cancellation passed. Eight focused methods passed with zero failures in 1.405 seconds. The real large-output case completed in 1.085 seconds. |
 | Audit completed Git signed debug build, 2026-12-02 | `599b4730` | PASS on Foundry in 11.056 seconds through build.sh --debug --no-install. This includes the completed invalidation and caller-result correction. |
