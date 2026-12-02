@@ -2,6 +2,8 @@
 
 | Check | Commit | Result |
 | --- | --- | --- |
+| Audit identity-refusal pre-repair regression, 2026-12-02 | `a0935ce1` | FAIL as expected on Foundry. ServerOperationHomeTests/testDifferentAccountJournalReturnsTypedRefusalWithoutChangingEpoch threw raw identityMismatch instead of returning the incompatible-account reply. One test failed once in 0.837 seconds. The case uses only an owned temporary journal. |
+| Audit identity-refusal regression build, 2026-12-02 | `a0935ce1` | PASS on Foundry in 7.658 seconds through build.sh --debug --no-install before the new constructor-boundary regression. |
 | Audit full RAR reference check, 2026-12-02 | `1ec6a202` | PASS on Foundry. RarFixtureTests/testPinnedInputsMatchIndependentReferences passed with zero failures in 0.104 seconds using the official full 7-Zip 26.06 macOS executable. All pinned bytes and independent encrypted multipart references matched. |
 | Audit corrected architecture scan, 2026-12-02 | `1ec6a202` | PASS on Foundry. RefreshArchitectureTests/testOnlyTheApplierWritesDisplayedTreeState passed with zero failures in 0.175 seconds. The scan checks actual backing-state writes while the compiler keeps the public items view read-only. |
 | Audit architecture-check signed build, 2026-12-02 | `1ec6a202` | PASS on Foundry in 24.467 seconds through build.sh --debug --no-install. The test-only scanner correction did not change app source. |
