@@ -1,0 +1,1203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Detours code audit - 2 December 2026</title>
+<!-- lint-ignore: max-lines -- canonical audit report template: one self-contained HTML file holding its styles, script and finding data, so a report opens offline and stays the single source of truth for finding status. -->
+<style>
+:root{
+  color-scheme:light;
+  --page:#f5f6f8;--surface:#fff;--hover:#f8f9fb;--selected:#eef1fb;
+  --ink:#1d2129;--body:#3a404b;--muted:#646b78;--faint:#9aa1ad;
+  --line:#e2e5ea;--line-inner:#eef0f3;--line-strong:#cfd4dc;
+  --accent:#3451b2;--accent-tint:#eef1fb;
+  --crit:#a3123a;--crit-tint:#fbe7ec;--high:#c2410c;--high-tint:#fdeee6;--med:#a16207;--med-tint:#fbf3dc;--low:#5b6b86;--low-tint:#edf0f5;
+  --ok:#15803d;--ok-tint:#e7f5ec;--prog:#3451b2;--prog-tint:#eef1fb;--wont:#6b7280;--wont-tint:#f0f1f3;
+  --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",system-ui,sans-serif;
+  --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
+  --r:10px;--r-in:7px;
+  --shadow:0 1px 2px rgb(20 25 35 / 5%);--shadow-menu:0 12px 32px rgb(20 25 35 / 16%);
+  --gutter:32px;--bar-h:60px;
+}
+*{box-sizing:border-box}
+html{scroll-padding-top:calc(var(--bar-h) + 16px)}
+body{margin:0;background:var(--page);color:var(--body);font:15px/1.55 var(--sans);-webkit-font-smoothing:antialiased}
+a{color:var(--accent)}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+code,.mono{font-family:var(--mono);font-size:.85em}
+[hidden]{display:none!important}
+.frame{max-width:1480px;margin:0 auto;padding-inline:var(--gutter)}
+.kbd{display:inline-block;font:600 11px/1 var(--mono);border:1px solid var(--line);background:var(--page);color:var(--muted);border-radius:5px;padding:3px 5px}
+.dot{width:8px;height:8px;border-radius:50%;flex:none;display:inline-block}
+.dot.all{background:transparent;border:1.5px solid var(--faint)}
+.d-crit{background:var(--crit)}.d-high{background:var(--high)}.d-med{background:var(--med)}.d-low{background:var(--low)}
+.d-open{background:var(--high)}.d-progress{background:var(--prog)}.d-fixed{background:var(--ok)}.d-wontfix{background:var(--wont)}
+.d-cat,.d-ch{background:var(--faint)}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:6px;padding:1px 8px;font-size:12px;font-weight:550;color:var(--muted);background:var(--surface);white-space:nowrap}
+.chip.s-crit{background:var(--crit-tint);border-color:transparent;color:var(--crit)}
+.chip.s-high{background:var(--high-tint);border-color:transparent;color:var(--high)}
+.chip.s-med{background:var(--med-tint);border-color:transparent;color:var(--med)}
+.chip.s-low{background:var(--low-tint);border-color:transparent;color:var(--low)}
+.chip.st-open{border-color:var(--high);color:var(--high)}
+.chip.st-progress{background:var(--prog-tint);border-color:transparent;color:var(--prog)}
+.chip.st-fixed{background:var(--ok-tint);border-color:transparent;color:var(--ok)}
+.chip.st-wontfix{background:var(--wont-tint);border-color:transparent;color:var(--wont)}
+
+/* Masthead */
+.mast{padding-block:36px 24px}
+.meta{display:flex;flex-wrap:wrap;gap:4px 20px;font-size:12px;color:var(--muted)}
+.meta b{color:var(--ink);font-weight:600}
+.mast-grid{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:32px;align-items:end;margin-top:14px}
+h1{font-size:34px;line-height:1.15;font-weight:680;letter-spacing:-.02em;color:var(--ink);margin:0 0 8px}
+.lede{font-size:17px;color:var(--muted);margin:0;max-width:68ch}
+.verdict{display:flex;gap:18px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:14px 18px}
+.grade{width:52px;height:52px;display:grid;place-items:center;border-radius:8px;font-size:28px;font-weight:700;color:var(--high);background:var(--high-tint)}
+.tally{display:grid;grid-template-columns:auto auto;gap:2px 14px;font-size:13px;font-variant-numeric:tabular-nums}
+.tally span:nth-child(odd){display:flex;align-items:center;gap:7px;color:var(--muted)}
+.tally b{color:var(--ink);font-weight:600;text-align:right}
+.track{grid-column:1/-1;display:flex;height:5px;border-radius:5px;overflow:hidden;background:var(--line-inner);margin-top:6px}
+.track span{height:100%}
+
+/* Toolbar */
+.toolbar{position:sticky;top:0;z-index:30;background:color-mix(in srgb,var(--page) 94%,transparent);backdrop-filter:blur(6px);border-block:1px solid var(--line)}
+.toolbar .frame{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;min-height:var(--bar-h);padding-block:10px}
+.toolbar h2{font-size:17px;font-weight:650;color:var(--ink);margin:0 6px 0 0}
+#filters{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.menuwrap{position:relative}
+.ctl{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 10px 0 12px;border:1px solid var(--line-strong);border-radius:var(--r-in);background:var(--surface);cursor:pointer;font-size:13.5px;white-space:nowrap}
+.ctl:hover{border-color:var(--faint)}
+.ctl[aria-expanded=true]{border-color:var(--accent)}
+.ctl .v{color:var(--ink);font-weight:550}
+.ctl .k,.ctl .n{color:var(--faint);font-weight:550;font-variant-numeric:tabular-nums}
+.chev{width:7px;height:7px;border-right:1.5px solid var(--faint);border-bottom:1.5px solid var(--faint);transform:translateY(-2px) rotate(45deg);margin-left:2px}
+.menu{position:absolute;left:0;top:calc(100% + 4px);min-width:15rem;background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--r-in);box-shadow:var(--shadow-menu);padding:5px;z-index:40;display:flex;flex-direction:column}
+.mlabel{font-size:10.5px;font-weight:650;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);padding:8px 10px 4px}
+.mrule{border-top:1px solid var(--line-inner);margin:5px 4px}
+.mi{display:flex;align-items:center;gap:9px;border:0;background:none;border-radius:6px;padding:8px 10px;text-align:left;cursor:pointer;font-size:13.5px;color:var(--body)}
+.mi:hover,.mi:focus-visible{background:var(--page);outline:none}
+.mi[aria-checked=true]{color:var(--ink);font-weight:600}
+.mi .chk{width:12px;color:var(--accent);font-size:12px}
+.mi .lbl{flex:1}
+.mi .n{color:var(--faint);font-variant-numeric:tabular-nums;font-weight:500}
+.mi[aria-disabled=true]{opacity:.45;cursor:default}
+.search{display:flex;align-items:center;gap:10px;height:36px;margin-left:auto;flex:1 1 0;min-width:5.5rem;max-width:16rem;padding:0 8px 0 12px;border:1px solid var(--line-strong);border-radius:var(--r-in);background:var(--surface);color:var(--faint);cursor:pointer;font-size:13.5px}
+.search:hover{border-color:var(--faint)}
+.search .t{flex:1;min-width:0;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.search .keys{flex:none;white-space:nowrap}
+.sicon{width:14px;height:14px;border:1.6px solid var(--faint);border-radius:50%;position:relative;flex:none}
+.sicon::after{content:"";position:absolute;right:-4px;bottom:-1px;width:6px;height:1.6px;background:var(--faint);transform:rotate(45deg)}
+.reset{border:0;background:none;color:var(--accent);cursor:pointer;font-size:13px;padding:0 4px}
+
+/* Board */
+.board{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:24px;align-items:start;padding-block:20px 40px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
+.lhead,.row{display:grid;grid-template-columns:5.6rem minmax(0,1fr) var(--cols-tpl,);align-items:center;column-gap:10px}
+.lhead{position:sticky;top:var(--bar-h);z-index:5;background:var(--surface);border-bottom:1px solid var(--line);padding:8px 14px 8px 18px;border-radius:var(--r) var(--r) 0 0}
+.lhead .h{font-size:10.5px;font-weight:650;letter-spacing:.08em;text-transform:uppercase;color:var(--faint)}
+.lhead button.h{border:0;background:none;cursor:pointer;padding:2px 0;text-align:center;line-height:1.2;border-radius:4px}
+.lhead button.h[aria-pressed=true]{color:var(--accent);background:var(--accent-tint)}
+.lhead button.h:hover{color:var(--ink)}
+.ghead{position:sticky;top:calc(var(--bar-h) + var(--lhead-h,33px));z-index:4;display:flex;align-items:center;gap:8px;padding:9px 18px;background:var(--surface);border-bottom:1px solid var(--line-inner);font-size:12px;color:var(--faint);font-variant-numeric:tabular-nums}
+.row{align-items:start;width:100%;border:0;border-bottom:1px solid var(--line-inner);background:none;text-align:left;cursor:pointer;padding:12px 14px 12px 18px;color:inherit}
+.list>.row:last-child{border-bottom:0;border-radius:0 0 var(--r) var(--r)}
+.row:hover{background:var(--hover)}
+.row[aria-current=true]{background:var(--selected)}
+.row .id{font:600 12.5px var(--mono);color:var(--ink);padding-top:2px}
+.row .t{color:var(--ink);font-weight:550;line-height:1.35}
+.row .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.row .tags .xch{display:none}
+.row .m{display:grid;place-items:center;height:1.35em;margin-top:1px}
+.mark{width:11px;height:11px;border-radius:3px}
+.m-crit{background:var(--crit)}.m-high{background:var(--high)}.m-med{background:var(--med)}.m-low{background:var(--low)}
+.row.resolved .t,.row.resolved .id{color:var(--muted)}
+.row.resolved .mark{opacity:.35}
+.empty{padding:36px 18px;text-align:center;color:var(--muted);margin:0}
+
+/* Pane */
+.pane{position:sticky;top:calc(var(--bar-h) + 20px);max-height:calc(100vh - var(--bar-h) - 40px);overflow:auto;padding:22px 26px 26px}
+.pane .phead{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:12.5px;color:var(--muted)}
+.pane .phead .id{font:600 13px var(--mono);color:var(--ink);margin-right:2px}
+.pback{margin:-6px 0 12px}
+.pane .close{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:1px solid var(--line-strong);border-radius:var(--r-in);background:var(--surface);cursor:pointer;color:var(--body);font-size:12.5px}
+.pane .close:hover{border-color:var(--faint);color:var(--ink)}
+.pane h2{font-size:21px;line-height:1.3;font-weight:650;letter-spacing:-.01em;color:var(--ink);margin:12px 0 10px}
+.pane p{margin:0 0 12px}
+.sec{font-size:10.5px;font-weight:650;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);margin:20px 0 6px}
+.locs{display:flex;flex-direction:column;gap:5px;align-items:flex-start}
+.locs code{background:var(--page);border:1px solid var(--line);border-radius:5px;padding:2px 7px;overflow-wrap:anywhere}
+.ptags{display:flex;flex-wrap:wrap;gap:6px}
+.pane ul{margin:0;padding-left:18px}
+.pane li{margin:0 0 6px}
+.lim{color:var(--muted);font-size:14px}
+.fix{background:var(--accent-tint);border-radius:var(--r-in);padding:12px 14px;color:var(--ink)}
+.nav{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:22px;padding-top:14px;border-top:1px solid var(--line-inner);font-size:13px}
+.nav button{border:0;background:none;color:var(--accent);cursor:pointer;padding:0;font-family:var(--mono);font-size:12.5px}
+.nav button:disabled{color:var(--faint);cursor:default}
+.nav .pos{color:var(--faint)}
+.ov h2{margin-top:2px}
+.ov .hint{font-size:13px;color:var(--muted);border-top:1px solid var(--line-inner);padding-top:12px;margin:16px 0 0}
+
+/* Appendix */
+.appendix{padding-block:8px 40px;display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:24px;align-items:start}
+.appendix h2{font-size:17px;font-weight:650;color:var(--ink);margin:0 0 10px}
+.appendix .card{padding:18px 22px}
+.appendix p{margin:0 0 12px;max-width:80ch}
+.appendix p:last-child{margin-bottom:0}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+td{border-top:1px solid var(--line-inner);padding:10px 4px;vertical-align:top}
+tr:first-child td{border-top:0;padding-top:0}
+td code{color:var(--ink);font-weight:600}
+td.sc{font-variant-numeric:tabular-nums;color:var(--muted);text-align:right;width:3rem}
+footer{color:var(--muted);font-size:12.5px;padding-bottom:40px}
+
+/* Palette */
+.overlay{position:fixed;inset:0;z-index:60;background:rgb(20 25 35 / 32%);display:flex;justify-content:center;align-items:flex-start;padding-top:12vh}
+.palette{width:min(640px,calc(100vw - 32px));background:var(--surface);border-radius:12px;box-shadow:0 30px 80px rgb(0 0 0 / 28%);overflow:hidden}
+.palette input{width:100%;border:0;border-bottom:1px solid var(--line);padding:16px 18px;font-size:16px;outline:none;background:transparent}
+.plist{max-height:min(420px,55vh);overflow:auto;padding:5px}
+.pi{display:grid;grid-template-columns:5.6rem minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 12px;border-radius:7px;cursor:pointer}
+.pi[aria-selected=true]{background:var(--selected)}
+.pi .id{font:600 12.5px var(--mono);color:var(--ink)}
+.pi .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}
+.pnone{padding:16px 12px;color:var(--muted)}
+.phint{font-size:11.5px;color:var(--faint);padding:8px 16px;border-top:1px solid var(--line-inner)}
+
+.print-all{display:none}
+
+@media (max-width:1180px){
+  :root{--gutter:20px}
+  .search{flex:0 0 36px;min-width:36px;padding:0;justify-content:center}
+  .search .t,.search .keys{display:none}
+  .board,.appendix{grid-template-columns:1fr}
+  .pane{position:static;max-height:none}
+  .mast-grid{grid-template-columns:1fr}
+  .verdict{justify-self:start}
+}
+@media (max-width:990px){
+  #filters{order:1;flex-basis:100%}
+}
+@media (max-width:720px){
+  .toolbar{position:static}
+  .lhead{display:none}
+  .row{grid-template-columns:4.8rem minmax(0,1fr)}
+  .row .m{display:none}
+  .row .tags .xch{display:inline-flex}
+  .ghead{top:0}
+  h1{font-size:28px}
+}
+@media print{
+  body{background:#fff;font-size:10.5pt}
+  .toolbar,.board,.overlay{display:none!important}
+  .print-all{display:block}
+  .print-all .card{break-inside:avoid;margin:0 0 12px;padding:14px 18px;box-shadow:none}
+  .print-all .pane{position:static;max-height:none;overflow:visible}
+  .print-all .pback{display:none}
+  .appendix{grid-template-columns:1fr}
+  a{color:inherit}
+}
+</style>
+</head>
+<body>
+<header class="frame mast">
+  <div class="meta" id="meta"></div>
+  <div class="mast-grid">
+    <div><h1 id="headline"></h1><p class="lede" id="lede"></p></div>
+    <div class="verdict" aria-label="Security posture">
+      <div class="grade" id="grade"></div>
+      <div class="tally" id="tally"></div>
+    </div>
+  </div>
+</header>
+
+<div class="toolbar" id="toolbar">
+  <div class="frame">
+    <h2>Findings</h2>
+    <div id="filters" role="group" aria-label="Filter and sort the findings"></div>
+    <button class="reset" id="reset" type="button" hidden>Clear filters</button>
+    <button class="search" id="searchBtn" type="button" aria-label="Search or jump to a finding" title="Search findings (⌘K)">
+      <span class="sicon" aria-hidden="true"></span><span class="t">Search findings</span><span class="keys"><span class="kbd" id="k1">⌘</span> <span class="kbd">K</span></span>
+    </button>
+  </div>
+</div>
+
+<main class="frame">
+  <div class="board">
+    <div class="card list" id="list" aria-label="Findings"></div>
+    <section class="card pane" id="pane" aria-live="polite" aria-label="Selected finding"></section>
+  </div>
+  <div class="print-all" id="printAll"></div>
+  <div class="appendix">
+    <section id="method"><h2>Method and limits</h2><div class="card" id="methodBody"></div></section>
+    <section id="below"><h2>Below threshold</h2><div class="card"><table id="excluded"></table></div></section>
+  </div>
+  <footer id="foot"></footer>
+</main>
+
+<div class="overlay" id="palette" hidden>
+  <div class="palette" role="dialog" aria-modal="true" aria-label="Jump to a finding">
+    <input id="pInput" type="text" placeholder="Jump to a finding by ID, title, file or text" role="combobox" aria-controls="pList" aria-expanded="true" aria-autocomplete="list" autocomplete="off">
+    <div class="plist" id="pList" role="listbox" aria-label="Results"></div>
+    <div class="phint">↑↓ to move · Enter to open · Esc to close</div>
+  </div>
+</div>
+
+<script type="application/json" id="report-data">{
+ "title": "Detours code audit - 2 December 2026",
+ "meta": [
+  [
+   "Review",
+   "Code audit"
+  ],
+  [
+   "Date",
+   "2 December 2026"
+  ],
+  [
+   "Scope",
+   "First-party application, helper and automation"
+  ],
+  [
+   "Baseline",
+   "c581dc81"
+  ]
+ ],
+ "headline": "File-operation edge cases and preview parsing need correction",
+ "lede": "Independent source review found defects in local undo, remote tab handling, previews and verification automation. The report records reachable source behavior and its conditions without running the app or reproducing malformed inputs.",
+ "grade": "C",
+ "gradeWhy": "The reviewed first-party paths contain Important findings across file operations, previews and automation. Vendored internals and live runtime behavior were not comprehensively verified.",
+ "severities": [
+  {
+   "name": "Critical",
+   "tone": "crit"
+  },
+  {
+   "name": "Important",
+   "tone": "high"
+  },
+  {
+   "name": "Minor",
+   "tone": "med"
+  }
+ ],
+ "roots": [
+  [
+   "/Users/marco/dev/apps/detours/",
+   ""
+  ]
+ ],
+ "summaryHtml": "<p>Local file operations can act on the wrong item after a conflict restore or send a remote tab drop into an old local folder. Relative symbolic links have a separate restoration failure.<\/p><p>Remote tabs lose pane-owned connection records when moved. Large Git results can block local badge updates. Large-file previews and fallback pagination do not meet their intended limits.<\/p><p>Untrusted Office documents can trigger numeric traps or excessive allocation during preview. Remote archive permissions present a separate account-identity risk under the stated Linux sharing conditions.<\/p><p>Verification automation contains a restart-policy violation and a gap in consent-detector supervision. All retained findings remain open. This audit made no application or automation repairs.<\/p>",
+ "methodHtml": "<p>The inventory covered 1,353 tracked files, including 703 first-party source paths. Of those, 283 are tests and 420 are application, helper, support or automation paths. Five category reviews covered logic, runtime behavior, security, architecture and project conventions. Reviewers traced selected boundaries and callers across the inventory rather than claiming a line-by-line inspection of every file.<\/p><p>Sixteen raw candidates were consolidated into 13 distinct candidates. A fresh independent reviewer checked each against actual source, callers, guards, tests and documented intent. Only findings scoring at least 80 out of 100 were retained. Confidence measures support for the diagnosis rather than severity.<\/p><p>Existing tests were read as contract evidence. No tests, builds, app launches, runtime probes, malformed-document reproductions or remote-host checks were run. No credentials or mail were read. Vendored SevenZip codecs and preview JavaScript dependencies were not comprehensively audited.<\/p><p>The July code audit, current reliability and testing documents, and narrowly relevant prior sessions were checked for earlier answers. Previously repaired July findings were not reported again. Static verification does not establish present host accounts, mount policy, available memory or the frequency of conditional failures.<\/p><p>Detours is a native app without the web development and authentication route required to serve this report. The report is archived directly and no report route was added.<\/p>",
+ "footer": "<p>Read-only code audit against c581dc8181adaeca7c334784892d8caab85c7804. Source locations refer to that baseline. Report interactions change the view only. Finding status is stored in this file.<\/p><p>The conditional Linux permission finding also uses the primary <a href=\"https://man7.org/linux/man-pages/man2/chmod.2.html\">chmod documentation<\/a> and <a href=\"https://man7.org/linux/man-pages/man2/execve.2.html\">execve documentation<\/a>.<\/p>",
+ "findings": [
+  {
+   "id": "CODE-01",
+   "sev": "Important",
+   "cat": "Logic",
+   "conf": 98,
+   "status": "open",
+   "title": "Redo after a conflict restore sends the competing file to Trash",
+   "desc": "Undo can restore a deleted item under a numbered name when another item occupies its old name. Redo then sends that competing item to Trash and leaves the restored item in place.",
+   "conditions": "A local Trash-capable item is successfully deleted with the tab UndoManager and remains in Trash. A different item occupies the original path before Undo. Creating it outside the tab's undo history gives an unambiguous trigger. Undo succeeds at a numbered destination. The same tab's Redo action is then invoked without an intervening operation clearing its redo stack. The competing item remains at the original path and can be moved to Trash. No attacker or remote-host prerequisite exists.",
+   "fix": "Track the actual restored item so Redo removes that item and preserves the competing file. Use the restored location when revealing the result too.",
+   "locations": [
+    {
+     "file": "/Users/marco/dev/apps/detours/src/Operations/FileOperationQueue+FastLane.swift",
+     "line": 304
+    },
+    {
+     "file": "/Users/marco/dev/apps/detours/src/Operations/FileOperationQueue+Operations.swift",
+     "line": 370
+    },
+    {
+     "file": "/Users/marco/dev/apps/detours/src/Operations/FileOperationQueue+ProgressHelpers.swift",
+     "line": 185
+    },
+    {
+     "file": "/Users/marco/dev/apps/detours/src/Operations/FileOperationQueue+ProgressHelpers.swift",
+     "line": 202
+    },
+    {
+     "file": "/Users/marco/dev/apps/detours/src/Operations/FileOperationQueue+ProgressHelpers.swift",
+     "line": 172
+    }
+   ],
+   "evidence": [
+    "FileListViewController+FileActions.swift lines 107-113 passes the file list UndoManager to delete. FileListViewController.swift lines 171-174 owns a stable manager per tab. MainWindowController.swift lines 194-196 exposes the active tab manager through the window delegate.",
+    "FileOperationQueue.swift lines 278-300 dispatches local deletions to fast or queued heavy execution. FileOperationQueue+Coordination.swift lines 168-172 selects the fast path for at most 20 local roots without protected-path overlap. Both paths have the same captured-original-URL defect.",
+    "The fast handler at FileOperationQueue+FastLane.swift lines 295-304 and heavy handler at FileOperationQueue+Operations.swift lines 358-370 synchronously restore, announce original URLs and register recycleSync(originalURLs) inside the Undo callback. No asynchronous Task moves registration outside UndoManager's undoing state.",
+    "restoreFromTrashSync has no returned value. It chooses uniqueRestoreDestination when the original exists or is reserved, moves the Trash item there and discards that destination. uniqueRestoreDestination starts at suffix 2 and preserves the extension.",
+    "recycleSync directly invokes FileManager.trashItem for each supplied URL. It has no original-item identity guard or mapping to the numbered restore destination.",
+    "The installed SDK NSUndoManager.h documents undoNestedGroup as recording operations on the redo stack. The completed operation-undo spec explicitly documents that registerUndo during Undo becomes Redo and requires both Keep Both conflict restoration and Cmd-Shift-Z support.",
+    "announceRestored only groups supplied locations and calls observers. The production observer in MainSplitViewController.swift lines 195-203 requests result reveal and pane refresh. MainSplitViewController+Navigation.swift lines 428-444 and FileListViewController+ResultReveal.swift perform refresh, selection and activation without registering undo or repairing the captured URLs. No application UndoManager notification observer or removeAllActions call was found to suppress this Redo.",
+    "FileOperationQueueTests+Undo.swift testRestoreConflict explicitly exercises restoration as a 2.txt but stops before Redo. UndoUITests.swift lines 172-189 exercises Redo with the original path unoccupied. Neither covers the combined trigger."
+   ],
+   "limits": "Read-only source verification. No build, test, runtime reproduction or Foundry action was performed. Confidence concerns the reachable source behavior. Severity reflects deletion of the wrong item into Trash, not permanent deletion.",
+   "change": "Return the actual restored URLs from restoreFromTrashSync and use those URLs for Redo and restored-item announcements in both local deletion paths. Verify conflict Undo followed by Redo preserves the competing item and trashes the numbered restored item."
+  },
+  {
+   "id": "CODE-02",
+   "sev": "Important",
+   "cat": "Logic",
+   "conf": 98,
+   "status": "open",
+   "title": "Moving remote tabs between panes loses their saved connection state",
+   "desc": "A remote tab keeps its live listing when moved into the other pane, but its connection and pending reconnect records remain behind. A later session save can record only the old local folder, so restarting restores that folder instead of the remote destination. A moved tab awaiting reconnect can also remain disconnected.",
+   "conditions": "The source pane has at least two tabs, because removeTab refuses its last tab. A connected remote tab or restored remote tab awaiting reconnect is dragged into the other pane. The receiving pane has no existing entry for this tab UUID, as on its first transfer there. For loss on restart, session restoration is enabled and the session is saved before explicit remote navigation or history navigation repairs the destination mapping. For incorrect local breadcrumb navigation, a clicked remote path must also identify a local directory. A missing local directory does not become a successful local navigation.",
+   "fix": "Move the connection and pending reconnect records with their tab before selecting it in the receiving pane. Verify both connected tabs and tabs waiting to reconnect retain their saved destination.",
+   "locations": [
+    {
+     "file": "/Users/marco/dev/apps/detours/src/Panes/PaneViewController+Tabs.swift",
+     "line": 343
+    },
+    {
+     "file": "/Users/marco/dev/apps/detours/src/Panes/PaneViewController+Tabs.swift",
+     "line": 375
+    },
+    {
+     "file": "/Users/marco/dev/apps/detours/src/Windows/MainSplitViewController+Navigation.swift",
+     "line": 191
+    },
+    {
+     "file": "/Users/marco/dev/apps/detours/src/Panes/PaneViewController+Session.swift",
+     "line": 16
+    },
+    {
+     "file": "/Users/marco/dev/apps/detours/src/Panes/PaneViewController+PathControl.swift",
+     "line": 209
+    }
+   ],
+   "evidence": [
+    "PaneTabBar.beginDraggingTab at lines 277-297 accepts a tab without a remote exclusion. draggingEntered and draggingUpdated accept the tab type. performDragOperation at lines 403-422 resolves the UUID in the other pane and calls moveTab.",
+    "MainSplitViewController.moveTab at lines 191-193 passes only the removed PaneTab into insertTab. removeTab at lines 343-372 removes the tab and controller view without removing or returning either dictionary entry. insertTab at lines 375-395 reparents the controller and changes its navigation delegate without adopting those entries.",
+    "PaneViewController owns remoteBreadcrumbHostsByTabID and pendingRemoteTabTargetsByTabID at lines 72-74. setRemoteBreadcrumbHost, clearRemoteBreadcrumbHostForSelectedTab, restoreTabs and resumePendingRemoteTabs are the relevant dictionary mutation paths. No property observer, tab insertion or tab selection transfers or reconstructs their entries.",
+    "selectTab at lines 97-142 refreshes presentation and calls loadTabIfNeeded, but never syncRemoteBreadcrumbHostForSelectedTab. ensureLoaded at FileListViewController+Watching.swift lines 191-198 returns immediately for an already loaded listing. A pending restored controller has a remote host and location but no provider or local currentDirectory, so ensureLoaded does not resume it either.",
+    "tabRemoteTargets at PaneViewController+Session.swift lines 11-20 requires the pending entry or the host entry. The destination has neither. MainSplitViewController.saveSession writes this result at lines 18 and 25 alongside PaneTab.currentDirectory, which remote navigation intentionally retains as a local placeholder. restoreTabs only constructs pending remote state when a remote target exists at lines 113-124.",
+    "removeTab schedules a session save. MainSplitViewController.scheduleSaveSession at lines 29-42 debounces that save for two seconds. Moving does not depend on another user action to reach persistence.",
+    "updatePathControl at lines 15-17 still derives remote path components from the live controller, but the host segment and remote classification require the missing host map at lines 37-44. navigatePathItem at lines 209-220 then takes local navigation. PaneTab.navigate checks for an existing local directory before changing its location.",
+    "fileListDidLoadDirectory at lines 94-110 updates remote title, tooltip, path and status, but does not reconstruct host ownership. Remote file-list navigation and refresh preserve their controller-owned provider and location. A successful listing completion therefore does not repair session persistence.",
+    "goBack and goForward at PaneViewController+Navigation.swift lines 21-36 call syncRemoteBreadcrumbHostForSelectedTab after applying history and can repair the destination mapping. loadRemoteHost also sets it explicitly. These possible later repairs do not run during transfer.",
+    "handleSSHConnectionStateChange at PaneViewController+RemoteHost.swift lines 106-113 and selectedReconnectHost at lines 171-176 use the controller's host as a fallback. Connected moved tabs retain reconnect behavior. Restored pending tabs are different. resumePendingRemoteTabs iterates each pane's tabs and requires that same pane's pending entry at lines 35-43, while recoverRemoteListingAfterReconnect requires a provider at FileListViewController+RemoteRefreshRecovery.swift lines 33-35. Neither resumes the moved pending tab.",
+    "testTransferringTabDoesNotShutDownItsFileListResources at Tests/PaneViewControllerTests.swift lines 141-151 transfers a local tab and verifies only controller survival and tab identity. The remote breadcrumb, history and pending-reconnect tests exercise their contracts within one pane. They do not cover adoption across panes.",
+    "The archived stage-2 tab specification explicitly supports dragging tabs between panes and persisting their state. No inspected comment or specification documents remote transfer as an exclusion."
+   ],
+   "limits": "Read-only source review. No build, test, drag gesture, restart, app launch or remote connection was run. A return transfer to a pane that retains an old entry may find stale metadata rather than no metadata. The first-transfer case is sufficient for the finding. This finding does not establish loss of remote files, loss of a live provider or general failure of remote operations.",
+   "change": "Transfer and remove the tab's host and pending reconnect entries with the tab before selecting it in the receiving pane. Refresh destination host presentation after adoption. Cover connected and pending remote transfers, including the destination's saved target and pending resume."
+  },
+  {
+   "id": "CODE-03",
+   "sev": "Important",
+   "cat": "Logic",
+   "conf": 97,
+   "status": "open",
+   "title": "Files dropped on remote tab headers go to the old local folder",
+   "desc": "A remote tab header accepts a local file drop but uses the local folder retained from before remote navigation. A normal drop can move the file into that local folder instead of uploading it. Holding Option copies it there instead.",
+   "conditions": "A tab has navigated from a valid local directory to a remote directory and retains that local directory in PaneTab.currentDirectory. The drag contains readable file URLs and passes over the remote tab header so draggingUpdated records its fileDropTargetTabIndex. The drag source permits the operation advertised by the destination. The header chooses move unless Option is held. For a successful misplaced transfer, the retained local destination exists and permits the local operation. Use a source outside that destination and an unused destination name to avoid same-path skipping or conflict interaction.",
+   "fix": "Resolve the destination as a remote location and use the existing transfer rules. Reject the drop until that route is available so the old local folder cannot become the destination.",
+   "locations": [
+    {
+     "file": "/Users/marco/dev/apps/detours/src/Panes/PaneViewController+PaneTabBarDelegate.swift",
+     "line": 82
+    },
+    {
+     "file": "/Users/marco/dev/apps/detours/src/Panes/PaneTabBar.swift",
+     "line": 329
+    },
+    {
+     "file": "/Users/marco/dev/apps/detours/src/Panes/PaneTabBar.swift",
+     "line": 370
+    },
+    {
+     "file": "/Users/marco/dev/apps/detours/src/Panes/PaneViewController+PathControl.swift",
+     "line": 349
+    },
+    {
+     "file": "/Users/marco/dev/apps/detours/src/Operations/FileOperationQueue.swift",
+     "line": 250
+    }
+   ],
+   "evidence": [
+    "PaneTabBar.setupDragAndDrop registers the tab-specific type and fileURL at line 104. draggingEntered accepts any fileURL-conforming drag at lines 308-310. There is no source-app, target-provider or remote-tab restriction.",
+    "draggingUpdated handles tab-specific payloads first. For fileURL drags it clears dropIndicatorIndex, resolves the header index with tabIndexAt, highlights that header and stores fileDropTargetTabIndex at lines 329-343. The file-drop branch therefore does not require a tab-reorder dropIndex or cross-pane tab movement.",
+    "performDragOperation reads NSURL objects, requires a nonempty URL array and the recorded header index, asks tabBarCurrentDirectory for its destination, and forwards it at lines 370-381. Option alone determines copy versus move. The separate dropIndex guard is reached only after this branch.",
+    "PaneViewController installs itself as the tab-bar delegate at lines 150-151. Its destination callback checks only index bounds and returns tabs[index].currentDirectory at lines 80-82. Its transfer callback likewise checks only the index before passing that URL and the destination tab's undo manager to performDroppedFileTransfer at lines 65-77.",
+    "PaneTab documents currentDirectory as meaningless for remote tabs at lines 33-34. navigateRemote reaches applyRemoteDestination at lines 159-168 and 283-298. applyRemoteDestination changes the remote title/path and loads the remote controller at lines 318-336 without changing PaneTab.currentDirectory. FileListViewController separately clears its own currentDirectory when entering the remote listing at lines 484-486 of FileListViewController+DirectoryLoading.swift.",
+    "performDroppedFileTransfer wraps affected directories and results in Location.local and invokes the URL copy/move overloads at lines 349-368 of PaneViewController+PathControl.swift. The coordinator only holds and refreshes listing schedulers and executes the supplied operation unchanged at lines 98-117 of PaneFileOperationCoordinator.swift.",
+    "The queue's URL overloads explicitly convert sources and destination to Location.local at lines 218-220 and 249-251. Both the fast and queued branches keep those local URLs. performMove passes the supplied local destination to FileManager.moveItem at lines 206-207 and 263 of FileOperationQueue+Operations.swift. performFastMove does the equivalent at lines 135 and 179-180 of FileOperationQueue+FastLane.swift. No later provider-aware route replaces the destination.",
+    "The path-control destination callback explicitly rejects remote tabs at line 377 of PaneViewController+PathControl.swift. That guard is not called by the tab bar. The file-list drop route uses Location destinations and FileDropOperationResolver, but the header transfer never calls it.",
+    "testFileDropOntoInactiveTabRegistersUndoOnlyOnDestinationTab in PaneViewControllerTests.swift lines 517-549 verifies a local destination only. PaneViewControllerTests+RemoteProvider.swift covers local-to-remote navigation, history, fallback and remote title/icon behavior, without covering file drops on a remote tab header."
+   ],
+   "limits": "Verified by source and existing test contracts only. No drag, test, build, probe, app launch, remote-host action or file transfer was performed. The finding is limited to local file-URL drags. Remote-source promise/internal-location drags are not required to trigger it and are not claimed to be accepted by this header. Actual mutation still depends on filesystem permissions and drag-source operation support. A missing or unwritable stale directory can instead produce an error. A same-parent move is skipped by the local queue. Undo is registered on the destination tab when available. This is an incorrect destination and unexpected local move, not a claim of permanent deletion.",
+   "change": "Reject remote tab-header drops during validation and acceptance until they use Location destinations, or route them through the existing location-aware transfer and boundary/modifier resolver. Never use the retained local currentDirectory as a remote destination."
+  },
+  {
+   "id": "CODE-04",
+   "sev": "Important",
+   "cat": "Logic",
+   "conf": 96,
+   "status": "open",
+   "title": "Undo cannot restore a relative symbolic link that dangles in Trash",
+   "desc": "Moving a relative symbolic link to Trash can make its target unreachable from its new location. Undo checks the target rather than the link itself and reports the trashed item as missing. The link remains in Trash instead of returning to its original folder.",
+   "conditions": "A local item is a symbolic link and is successfully moved to Trash with Undo enabled. The link's target cannot resolve from the recorded Trash path when Undo runs. A relative link to a sibling file that remains in its original folder satisfies this when no matching target exists beside the trashed link. The user invokes Undo while the link still exists in Trash. No attacker, concurrent writer or unusual privilege is required. An absolute link whose referent still exists is outside this failure condition. A complete parent folder trashed with its relative link and target can preserve the link's resolution and is also outside it.",
+   "fix": "Check whether the trashed link itself exists before restoring it. Preserve the existing conflict handling for its destination.",
+   "locations": [
+    {
+     "file": "/Users/marco/dev/apps/detours/src/Operations/FileOperationQueue+ProgressHelpers.swift",
+     "line": 192
+    },
+    {
+     "file": "/Users/marco/dev/apps/detours/src/Operations/FileOperationQueue+FastLane.swift",
+     "line": 300
+    },
+    {
+     "file": "/Users/marco/dev/apps/detours/src/Operations/FileOperationQueue+Operations.swift",
+     "line": 365
+    },
+    {
+     "file": "/Users/marco/dev/apps/detours/Shared/PathProbe.swift",
+     "line": 12
+    },
+    {
+     "file": "/Users/marco/dev/apps/detours/Tests/FileOperationQueueTests.swift",
+     "line": 184
+    }
+   ],
+   "evidence": [
+    "FileListViewController+FileActions.swift lines 78-119 passes the selected local locations and the tab UndoManager to FileOperationQueue.delete. The permanent-delete warning branch does not apply to ordinary local storage with Trash support.",
+    "FileOperationQueue.swift lines 278-295 routes local selections to performFastDelete or performDelete. FileOperationQueue+Coordination.swift lines 168-173 limits fast deletion by selection count and active-operation conflicts, with no symlink exclusion.",
+    "FileOperationQueue+FastLane.swift lines 278-289 records the URL returned by FileManager.trashItem. Its Undo closure calls restoreFromTrashSync at line 300. The queued delete path records NSWorkspace.recycle's result and calls the same restore method at FileOperationQueue+Operations.swift line 365.",
+    "FileOperationQueue+ProgressHelpers.swift lines 192-197 rejects a false fileExists result before its moveItem at line 209. Reservations and conflict naming are reached only after this guard, so they cannot prevent the failure.",
+    "The installed Apple SDK NSFileManager.h lines 595 and 607 explicitly state that fileExistsAtPath traverses a symbolic link in the final path element and returns based on the existence of its destination. This directly resolves the potentially ambiguous Foundation final-component semantics.",
+    "Shared/PathProbe.swift lines 3-13 documents non-following checks and implements existsWithoutFollowing using lstat. It provides an existing operation that recognizes a dangling link as an entry.",
+    "testLocalTrashOfLinkKeepsTarget creates a link whose raw target is target.txt and trashes only that link, but supplies no UndoManager. The ordinary deletion Undo tests in FileOperationQueueTests+Undo.swift use regular files. Neither covers this intersection.",
+    "testTrashingRemoteLinkLeavesTarget in RemoteIntegrationTests+Symlinks.swift lines 88-115 does undo valid and dangling links, but uses remote operations rather than restoreFromTrashSync. The symlink spec explicitly requires non-following trash and restore checks in the remote helper. It does not intentionally exclude local link Undo from the operation-undo contract."
+   ],
+   "limits": "No tests, builds, runtime probes or app launches were run. The score reflects a source-backed failure with explicitly documented Foundation semantics rather than a newly executed reproduction. Trash retaining the relative target text is inferred from item-move semantics and the project's link-preservation contract. The existing local trash test verifies the original target remains safe but does not read back the trashed link text. The link remains in Trash and can be restored manually. This is a failed Undo operation, not evidence of permanent deletion or loss of the target file.",
+   "change": "Use PathProbe.existsWithoutFollowing for the recorded Trash entry, or attempt its move directly and report the resulting error. Add a focused local relative-link delete-and-Undo regression that checks the restored link's raw target text and the untouched referent."
+  },
+  {
+   "id": "CODE-05",
+   "sev": "Important",
+   "cat": "Bugs & Edge Cases",
+   "conf": 98,
+   "status": "open",
+   "title": "Large Git status results stall subsequent local Git badges",
+   "desc": "The local Git status reader waits for Git to exit before reading its output. Enough changed or untracked paths fill the output pipe, leaving both sides waiting. Later local Git status requests queue behind the blocked request.",
+   "conditions": "Git badges are enabled and a local working-tree directory is loaded or refreshed. The cache misses or is invalidated, /usr/bin/git runs successfully, and git status --porcelain -uall emits enough bytes to exceed the pipe capacity. No external actor terminates the blocked git process. No hostile repository configuration is required.",
+   "fix": "Read output while Git runs and finish draining it when the process exits. Use the existing shared pipe reader or an equivalent cancellable process reader.",
+   "locations": [
+    {
+     "file": "/Users/marco/dev/apps/detours/src/Services/GitStatusProvider.swift",
+     "line": 97
+    },
+    {
+     "file": "/Users/marco/dev/apps/detours/src/FileList/FileListDataSource+GitStatus.swift",
+     "line": 10
+    },
+    {
+     "file": "/Users/marco/dev/apps/detours/src/Services/FileProvider/LocalFileProvider.swift",
+     "line": 100
+    }
+   ],
+   "evidence": [
+    "GitStatusProvider is an actor with one shared instance at lines 4-5. Its actor-isolated runGitStatus creates a Pipe, assigns it as standardOutput, calls process.run(), calls waitUntilExit(), and only then reads the pipe at lines 83-110. There is no concurrent reader or output bound.",
+    "The withCheckedContinuation body executes the blocking work synchronously. It does not dispatch the process wait away from the actor or provide a cancellation handler. The actor cannot service another request while that closure remains blocked.",
+    "FileListDataSource+Loading.swift lines 76-78 starts status retrieval when Git badges are enabled. FileListViewController+RefreshScheduling.swift lines 275-277 also starts retrieval with cache invalidation after listing reconciliation. LocalFileProvider.gitStatus directly awaits the shared provider.",
+    "FileListDataSource+GitStatus.swift lines 5-16 cancels the old task but checks cancellation only after awaiting status. GitStatusProvider contains no Task cancellation check, process termination handle or timeout. Cancelling the UI task therefore cannot release this wait.",
+    "The five-second cache TTL is checked before spawning git at GitStatusProvider.swift lines 18-22. It is not an execution deadline and cannot bound the blocked operation.",
+    "Shared/PipeDrain.swift lines 3-7 documents this exact parent-child circular wait. Server/GitOperations.swift lines 79-88 uses its concurrent drain before waiting and adds a timeout. Those protections are absent from the local implementation.",
+    "GitStatusTests.swift exercises small repositories, cache behavior and badge refresh. Tests/DetoursProcessTests/PipeDrainTests.swift has a two-megabyte pipe payload test for the shared drain, but the local provider does not use that drain.",
+    "The original preferences spec requires a cached Git actor and the provider migration spec explicitly preserves a Process-based local implementation. Neither documents blocking on large output as intentional or excludes repositories with large status output."
+   ],
+   "limits": "Read-only source assessment. No build, test, subprocess reproduction, fixture or Foundry action was run. The exact output threshold depends on the operating system pipe capacity and was not measured. The evidence establishes a blocked Git status subsystem. It does not establish a frozen main UI or a file-operation failure, and no such wider effect is claimed.",
+   "change": "Start consuming stdout concurrently before waiting for git to exit, for example through the existing PipeDrain contract. Keep subprocess cancellation and bounded completion owned by the local status operation."
+  },
+  {
+   "id": "CODE-06",
+   "sev": "Important",
+   "cat": "Bugs & Edge Cases",
+   "conf": 98,
+   "status": "open",
+   "title": "Large text previews read the whole file before applying their limit",
+   "desc": "The preview size guard runs after loading the complete file. Its large-file fallback reads the whole file again before taking the beginning and end. A very large local log can therefore cause heavy memory use or fail before its promised excerpt appears.",
+   "conditions": "The user previews a readable local file whose initial 8192 bytes classify as supported text, such as a large UTF-8 log or a BOM-marked UTF-16 registry export. The file exceeds the 20 MiB rich input ceiling. Material memory pressure or delay depends on its size, filesystem performance and available memory. No attacker or remote server is required. Remote previews normally have an earlier 100,000,000-byte metadata gate, so the multi-gigabyte example is a local preview scenario.",
+   "fix": "Bound the initial read before allocation. Read the beginning and end directly for the fallback, including text encodings that currently decode the complete file.",
+   "locations": [
+    {
+     "file": "/Users/marco/dev/apps/detours/src/QuickLook/DetoursPreviewGenerator.swift",
+     "line": 143
+    },
+    {
+     "file": "/Users/marco/dev/apps/detours/src/QuickLook/DetoursPreviewGenerator.swift",
+     "line": 299
+    },
+    {
+     "file": "/Users/marco/dev/apps/detours/src/QuickLook/DetoursPreviewGenerator.swift",
+     "line": 306
+    },
+    {
+     "file": "/Users/marco/dev/apps/detours/src/QuickLook/DetoursPreviewGenerator.swift",
+     "line": 78
+    },
+    {
+     "file": "/Users/marco/dev/apps/detours/src/FileList/FileListViewController+QuickLook.swift",
+     "line": 46
+    }
+   ],
+   "evidence": [
+    "The Quick Look keyboard shortcut invokes toggleQuickLook in FileListViewController+Keyboard.swift. toggleQuickLook passes selectedURLs into startLocalQuickLookGeneration. selectedURLs takes the local URLs from selectedItems and imposes no size filter.",
+    "generatePreview excludes directories and unsupported types, samples only 8192 bytes, then executes Data(contentsOf:) at line 143 before testing data.count at line 144. No metadata-size guard precedes this read.",
+    "sourceMetadata already reads filesystem size, but it is used for cache keys and does not cap source reads. Request context affects the cache key rather than input limits.",
+    "The over-limit branch calls generateFallbackPreview. fallbackExcerpt reads the whole file at line 299, then takes prefix and suffix. BOM-marked UTF-16 additionally constructs a String from the entire Data before selecting text edges.",
+    "previewURL races generation against a five-second sleeper whose fallback uses the same whole-file excerpt implementation. Cancelling the task group does not interrupt these synchronous reads or decoding, which contain no cancellation checks. Structured task-group scope waits for its children before returning.",
+    "The remote caller checks stat size against RemoteFileCache.quickLookMaximumBytes before download. That constant is decimal 100 MB. This check is absent from the local caller.",
+    "The archived native-text-preview spec promises a large-file fallback without stalling in A9 and a guarded first/final two-megabyte excerpt in T12. It does not document whole-file reads as an intentional exception.",
+    "testRenderGuardProducesPlainTextFallback uses a six-byte file and four-byte limit and checks the banner and omission notice. The related CSV/Office guard tests likewise lower the limit on tiny fixtures. None establishes bounded source I/O. UTF-16 tests confirm the classifier accepts BOM-marked input and that decoding works on a small file."
+   ],
+   "limits": "Read-only source verification. No build, test, memory stress run, runtime probe or Foundry action was performed. The source proves uncapped whole-file read requests and UTF-16 decode work. It does not establish a specific peak resident-memory figure or guarantee a crash for a given file size. The first and second reads need not both remain allocated simultaneously. Timeout fallback can add overlapping work, but no exact multiplication of memory use is claimed.",
+   "change": "Check source size before reading rich input and impose an actual bounded read so concurrent growth cannot bypass the ceiling. Build fallback excerpts with bounded reads and a seek to the tail. Decode bounded UTF-16 edges with the original byte order and valid code-unit boundaries. Make cancellation cooperative and avoid a timeout fallback that repeats the same unbounded work."
+  },
+  {
+   "id": "CODE-07",
+   "sev": "Important",
+   "cat": "Bugs & Edge Cases",
+   "conf": 98,
+   "status": "open",
+   "title": "Long fallback previews stop before the remaining excerpt",
+   "desc": "Fallback previews split long excerpts into pages but publish only the first page. Scrolling requests files that were never written, leaving the later excerpt inaccessible.",
+   "conditions": "A supported text-like file takes the plain-text fallback path and its decoded excerpt has more than 900 newline-separated pieces. With standard limits, a file over 20 MiB containing many short lines in its first and final 2 MiB satisfies this condition. The same omission applies when the output-size or timeout path successfully returns a fallback with more than 900 excerpt lines. Office documents and spreadsheets are excluded by hasPlainTextFallback. Short fallback excerpts are unaffected. Remote previews have an earlier 100 MB download cap, which still permits files above the 20 MiB rich-input limit.",
+   "fix": "Publish every page of a fallback preview through the same path as normal previews. Verify a fallback long enough to need a second page.",
+   "locations": [
+    {
+     "file": "/Users/marco/dev/apps/detours/src/QuickLook/DetoursPreviewGenerator.swift",
+     "line": 258
+    },
+    {
+     "file": "/Users/marco/dev/apps/detours/src/QuickLook/DetoursPreviewGenerator.swift",
+     "line": 230
+    },
+    {
+     "file": "/Users/marco/dev/apps/detours/src/QuickLook/DetoursPreviewGenerator+HTML.swift",
+     "line": 30
+    },
+    {
+     "file": "/Users/marco/dev/apps/detours/src/QuickLook/DetoursPreviewGenerator+HTML.swift",
+     "line": 87
+    },
+    {
+     "file": "/Users/marco/dev/apps/detours/resources/PreviewAssets/detours/preview-lazy.js",
+     "line": 44
+    },
+    {
+     "file": "/Users/marco/dev/apps/detours/src/QuickLook/DetoursPreviewChunkHandler.swift",
+     "line": 38
+    }
+   ],
+   "evidence": [
+    "The local preview caller passes selected files to previewURL and displays generated URLs through the Detours preview window. It does not exclude large text files. The remote caller downloads accepted files and calls the same generator.",
+    "generatePreview checks data.count against the standard 20 MiB limit and enters generateFallbackPreview for supported text-like kinds. fallbackExcerpt selects the first and final 2 MiB with an omission notice, or returns the whole file when smaller than twice the configured edge limit.",
+    "generateFallbackPreview calls sourceHTML with fallbackReason. sourceHTML always splits source into lines, calls chunked, and returns GeneratedDocument with both html and chunks. fallbackReason only adds a banner and does not change chunking.",
+    "chunked places only the first 900 lines in the page, stores the remainder in 1200-line chunk strings, and adds preview-lazy.js. The HTML declares the nonzero chunk count and allows the custom chunk scheme through its content security policy.",
+    "The normal generation path writes document.chunks as chunk-1.html and subsequent numbered files before writing the page. The fallback path writes theme.css and document.html only. prepareCacheEntry copies fixed support assets and cannot create generated chunks. Its returned page filename is preview.html.",
+    "Fallback cache keys append a fallback marker and reason hash. A normal preview therefore cannot supply its chunk files to a fallback entry. The preview window binds its chunk handler directory to the generated page directory.",
+    "preview-lazy.js requests chunk-1.html near the scroll end. DetoursPreviewChunkHandler reads that filename from the current page directory and reports fileDoesNotExist when it is missing. The JavaScript catch only clears its fetching flag and cannot supply the omitted lines.",
+    "testRenderGuardProducesPlainTextFallback uses six bytes and checks the banner and omission notice. testOversizedDelimitedFileUsesThePlainTextFallback uses three short rows and checks the banner. PreviewLazyLoadingTests verifies chunk publication and scrolling only for normal generation. These tests do not contradict the missing fallback chunk writes.",
+    "The archived native text preview specification T12 requires a fallback containing the first and final source excerpts. No documented exclusion authorises truncating that excerpt at 900 lines."
+   ],
+   "limits": "Read-only source verification. No build, test, render, app launch, runtime probe, Foundry action or source change was performed. The score reflects a deterministic missing-write path rather than an observed rendered reproduction. No claim is made about how often users open affected files.",
+   "change": "Write the fallback GeneratedDocument chunks before publishing preview.html, using the same numbered chunk publication as normal previews. Verify a forced fallback whose excerpt exceeds 900 lines and includes a unique final line."
+  },
+  {
+   "id": "CODE-08",
+   "sev": "Important",
+   "cat": "Security",
+   "conf": 94,
+   "status": "open",
+   "title": "Remote archive extraction retains privilege-bearing permissions",
+   "desc": "A supplied archive can produce an executable owned by the extracting account that runs with that account's identity when another user launches it. This requires a shared remote Linux environment and a destination the other user can reach. It also requires a filesystem and process policy that permit these permissions to take effect.",
+   "conditions": "The victim extracts an attacker-supplied archive through the Unix remote helper. A compressed TAR containing an executable member with mode 04755 is supported by the traced path. The attacker can execute code as a different account on the same Linux host and can traverse the complete published destination path. Extraction into a private home directory does not satisfy this condition. The extracted content is a native executable compatible with the host. Linux does not provide the claimed privilege transition for an ordinary shell script. The filesystem preserves Unix mode bits and allows both executable and setuid execution. A nosuid or noexec mount prevents the described execution effect. The attacker's executing process is not ptraced and does not have no_new_privs set. The helper's own no_new_privs state would not sanitize a file for a later, independently launched attacking process. The granted identity is the helper account's file-owner UID. This is not an unconditional root escalation or unauthenticated helper compromise.",
+   "fix": "Remove privilege-bearing permission bits from untrusted archive members before applying their metadata. Keep any broader permission-preservation contract confined to trusted copy operations.",
+   "locations": [
+    {
+     "file": "/Users/marco/dev/apps/detours/Server/ServerOperationService+ExtractionMembers.swift",
+     "line": 77
+    },
+    {
+     "file": "/Users/marco/dev/apps/detours/RemoteOperationSupport/OperationWorkspace.swift",
+     "line": 176
+    },
+    {
+     "file": "/Users/marco/dev/apps/detours/ArchiveStreamBridge/SevenZipRead.cpp",
+     "line": 316
+    },
+    {
+     "file": "/Users/marco/dev/apps/detours/Server/ServerArchiveExtractionPlan.swift",
+     "line": 35
+    }
+   ],
+   "evidence": [
+    "src/Operations/FileOperationQueue+AcceptedArchives.swift lines 28-44 and 64-67 select a missing sibling destination and submit an archiveExtract mutation. No private-destination requirement is present.",
+    "SevenZip/CPP/7zip/Archive/Tar/TarIn.cpp line 246 reads the TAR header mode. TarHandler.cpp line 559 returns Get_Combined_Mode, and TarItem.h lines 169-171 replace only the type bits. The setuid bit survives.",
+    "ArchiveStreamBridge/SevenZipRead.cpp lines 316-321 copy POSIX attributes into member.mode. Shared/SevenZipArchiveReader.swift lines 156-160 forward native.mode unchanged.",
+    "ServerArchiveExtractionPlan.swift lines 35-38 validate only the member type. A regular member with mode 0104755 passes.",
+    "OperationWorkspace.swift lines 39 and 62-77 create a private 0700 workspace and new regular files using openat O_CREAT O_EXCL with mode 0600. Files are created under the helper identity. The extraction path does not restore archive ownership or change to an attacker identity.",
+    "ServerOperationService+Extraction.swift lines 61-69 allocate and write contents before finishExtractionMembers. ExtractionMembers.swift lines 75-79 pass nonzero member modes unchanged. OperationWorkspace.swift line 176 uses fchmod with 07777, retaining 04000 and 02000.",
+    "OperationPublication.swift lines 85-86 call moveExclusive. OperationFilesystem.swift lines 92-104 use detours_rename_exclusive and verify the inode identity. FilesystemPrimitives.c line 15 uses Linux renameat2, so publication does not rewrite contents or sanitize permissions.",
+    "Tests/ServerOperationExtractionTests.swift lines 38 and 134 verify an ordinary 0640 mode. These tests do not assert removal of setuid or setgid bits. Local RarExtractionStaging.swift line 101 already masks archive modes to 0777.",
+    "Linux chmod(2) documents that a file owner may set modes, that setuid affects execve, and that later writes can clear privilege bits. Here fchmod happens after content writes. https://man7.org/linux/man-pages/man2/chmod.2.html",
+    "Linux execve(2) documents the owner-effective-UID transition and the nosuid, no_new_privs and ptrace exclusions. https://man7.org/linux/man-pages/man2/execve.2.html"
+   ],
+   "limits": "Source review and Linux syscall documentation only. No build, tests, runtime reproduction, filesystem changes, remote-host inspection, process inspection or app launch. Actual hosts, account topology, mount flags, destination access and security modules were not inspected.",
+   "change": "Mask archive-derived modes to ordinary permission bits before calling applyMetadata, matching the local RAR staging path. Add a focused archive extraction test asserting that 04000 and 02000 are absent after publication. Keep trusted copy metadata behavior separate."
+  },
+  {
+   "id": "CODE-09",
+   "sev": "Important",
+   "cat": "Security",
+   "conf": 99,
+   "status": "open",
+   "title": "Malformed Office archive metadata can crash a preview",
+   "desc": "A small crafted Word or Excel document can supply an archive offset too large for the preview reader. The unchecked numeric conversion terminates Detours instead of rejecting the document.",
+   "conditions": "An attacker supplies a readable file with a .docx or .xlsx extension and induces the user to preview it in Detours. For the minimal source-derived path, the 42 bytes contain a ZIP64 locator signature at offset 0, UInt64.max at offset 8, an end-of-central-directory signature at offset 20, UInt32.max in its central-size field at offset 32 and a zero comment length at offset 40. Remaining bytes can be zero. No valid ZIP entries, Office XML, authentication, local code execution or large allocation are needed for that conversion to execute.",
+   "fix": "Validate every archive-controlled offset and length before converting or adding it. Return a corrupt-document result when the value cannot fit within the input.",
+   "locations": [
+    {
+     "file": "/Users/marco/dev/apps/detours/src/QuickLook/DetoursOfficeArchive.swift",
+     "line": 149
+    },
+    {
+     "file": "/Users/marco/dev/apps/detours/src/QuickLook/DetoursOfficeArchive.swift",
+     "line": 150
+    },
+    {
+     "file": "/Users/marco/dev/apps/detours/src/QuickLook/DetoursOfficeArchive.swift",
+     "line": 154
+    },
+    {
+     "file": "/Users/marco/dev/apps/detours/src/QuickLook/DetoursOfficeArchive.swift",
+     "line": 158
+    },
+    {
+     "file": "/Users/marco/dev/apps/detours/src/QuickLook/DetoursOfficeArchive.swift",
+     "line": 203
+    },
+    {
+     "file": "/Users/marco/dev/apps/detours/src/QuickLook/DetoursPreviewGenerator.swift",
+     "line": 191
+    },
+    {
+     "file": "/Users/marco/dev/apps/detours/src/FileList/FileListViewController+QuickLook.swift",
+     "line": 46
+    }
+   ],
+   "evidence": [
+    "FileListViewController.toggleQuickLook calls startLocalQuickLookGeneration, which invokes the configured generator in the app process. The default generator is DetoursPreviewGenerator.shared.",
+    "DetoursPreviewKind.classify returns .wordDocument or .spreadsheet before checking the sample for binary bytes at lines 90-91. Filename dispatch at lines 157-161 requires only the extension.",
+    "DetoursPreviewGenerator reads the file at line 143 and permits inputs up to 20 MiB. Its Word and spreadsheet branches instantiate DetoursOfficeArchive at lines 191 and 197 before any document parsing.",
+    "DetoursOfficeArchive.init immediately reads the central directory. findEndRecord accepts the end signature at offset 20 and zero comment length in a 42-byte buffer. The saturated central-size field enters ZIP64 handling. endIndex >= 20 and the locator signature both pass. uint64 reads offset 8 inside the input and returns UInt64.max. Int conversion at line 149 traps before the guard at line 150 can run.",
+    "Even a representable Int.max locator value traps when zip64Offset + 56 is evaluated at line 150. ZIP64 central size and offset conversions at lines 154-155, their sum at line 158 and member extra-field conversions at lines 203, 207 and 211 repeat the same unchecked-integer pattern.",
+    "The per-part and per-document ceilings are checked in data(forEntry) after initialization. They cannot protect central-directory parsing. try? and catch handle thrown errors rather than Swift integer traps. The generator timeout runs another task in the same process and supplies no crash isolation.",
+    "DetoursOfficeArchiveTests contains seven tests for stored and deflated entries, missing and encrypted entries, expansion ceilings and truncation. None supplies oversized ZIP64 integers. The archived Office-preview spec requires safe fallback and explicitly includes ZIP64 support rather than documenting malformed ZIP64 input as an exclusion.",
+    "Package.swift builds this reader into the Detours executable. Its Swift settings disable dynamic actor isolation only and do not select unchecked arithmetic. The build script uses swift build."
+   ],
+   "limits": "This is a source-derived failure path. No malformed file was created or executed and no build, test, app, probe or Foundry command was run. The supported effect is process termination during a user-requested preview. There is no evidence of code execution or data disclosure.",
+   "change": "Convert ZIP64 integers with Int(exactly:) and throw corrupt when conversion fails. Validate offsets against data.count before adding lengths. Require each length to be no greater than data.count minus the validated offset. Apply these checks to the locator, central directory, member extra fields and payload calculations. Add focused malformed ZIP64 cases that verify clean rejection."
+  },
+  {
+   "id": "CODE-10",
+   "sev": "Important",
+   "cat": "Security",
+   "conf": 99,
+   "status": "open",
+   "title": "An excessive spreadsheet column can exhaust memory or crash a preview",
+   "desc": "The spreadsheet reader accepts column references beyond the supported worksheet range and fills every preceding column. A small workbook can demand an enormous table. Longer references can crash during column calculation before the table is built.",
+   "conditions": "A user previews an attacker-supplied XLSX through Detours, or navigates to that file with a preview already open. A local file is sufficient. No remote host or authenticated attacker access is required. The ZIP container, workbook index and relationship resolve a selected worksheet. An ordinary stored or deflated ZIP is sufficient and the file can remain below every byte ceiling. For the allocation path, one populated cell in a row has a reference such as ZZZZZZZ1. Seven Z characters request billions of columns. For the overflow path, a reference beginning with fourteen Z characters overflows 64-bit Int during column conversion, even if the cell has no value. Such references exceed normal XLSX worksheet dimensions. Foundation XMLParser is used without schema validation, so XML well-formedness does not reject the reference attribute before the delegate handles it.",
+   "fix": "Reject unsupported coordinates before calculating or allocating columns. Bound the total rendered cells as well as the input document size.",
+   "locations": [
+    {
+     "file": "/Users/marco/dev/apps/detours/src/QuickLook/DetoursExcelWorkbook.swift",
+     "line": 139
+    },
+    {
+     "file": "/Users/marco/dev/apps/detours/src/QuickLook/DetoursExcelWorkbook.swift",
+     "line": 507
+    },
+    {
+     "file": "/Users/marco/dev/apps/detours/src/QuickLook/DetoursExcelWorkbook.swift",
+     "line": 103
+    },
+    {
+     "file": "/Users/marco/dev/apps/detours/src/QuickLook/DetoursExcelWorkbook.swift",
+     "line": 120
+    },
+    {
+     "file": "/Users/marco/dev/apps/detours/src/QuickLook/DetoursPreviewGenerator+Office.swift",
+     "line": 31
+    },
+    {
+     "file": "/Users/marco/dev/apps/detours/src/QuickLook/DetoursPreviewGenerator+Table.swift",
+     "line": 41
+    },
+    {
+     "file": "/Users/marco/dev/apps/detours/src/QuickLook/DetoursPreviewGenerator.swift",
+     "line": 198
+    }
+   ],
+   "evidence": [
+    "FileListViewController+QuickLook.swift lines 23-46 routes selected local files into previewURL. DetoursPreviewKind.swift lines 160-161 classifies the XLSX extension as spreadsheet. DetoursPreviewGenerator.swift lines 196-199 reads the workbook directly before calling workbookHTML.",
+    "WorksheetReader.parse at DetoursExcelWorkbook.swift lines 485-488 installs an XMLParser delegate and calls parse without schema or reference validation. The c element handler at lines 505-508 passes the r attribute directly to columnIndex and updates the fallback column.",
+    "columnIndex at lines 133-148 multiplies the accumulated Int by 26 for every leading alphabetic character. There is no letter-count bound, column maximum or checked arithmetic recovery. Nonletters terminate the loop and return any parsed prefix rather than validating a complete cell reference.",
+    "finishCell at lines 556-584 places a nonempty numeric, string or inline value under the selected column. assemble at lines 99-103 records that column in widest. Lines 117-120 create a dense String array from zero through widest for every populated row.",
+    "workbookHTML at DetoursPreviewGenerator+Office.swift line 31 additionally allocates all header strings before DetoursPreviewGrid.make applies maximumColumnCount 512 at DetoursPreviewGenerator+Table.swift lines 28 and 41. That real guard is too late to protect either allocation.",
+    "The compressed input ceiling is 20 MiB in DetoursPreviewGenerator.swift lines 25-29 and 143-153. DetoursOfficeArchive.swift lines 35-36 and 73-87 limits inflated XML byte counts to 64 MiB per part and 256 MiB per document. A short reference with a one-character value satisfies these limits while selecting an enormous dense width.",
+    "The five-second task race at DetoursPreviewGenerator.swift lines 78-91 cancels tasks cooperatively. Neither WorksheetReader parsing nor assemble checks task cancellation, and cancellation cannot catch a Swift arithmetic trap. generatedOutputBytes is checked only at line 209 after workbook and HTML generation.",
+    "DetoursExcelWorkbookTests covers sparse D-column placement, trailing-empty trimming, ordinary string and numeric values, sheet resolution and strict-format rejection. It contains no excessive-reference boundary. DetoursPreviewGeneratorTests.testFileBeyondTheColumnLimitFallsBackToTheSystemPreview uses CSV rather than XLSX.",
+    "The data and document preview spec requires retaining sparse cell positions and trimming trailing empty cells. It does not authorize unbounded coordinate expansion or document an exclusion of malformed cell references."
+   ],
+   "limits": "Source inspection only. No malformed workbook, large allocation, build, test, runtime probe, app launch or Foundry operation was attempted. The precise delay and memory failure mode of the dense-allocation case depend on the host. The separate unchecked-arithmetic trap follows directly from the source under normal checked Swift builds. Row number gaps are not themselves expanded into missing rows. The allocation multiplies the largest populated column by the number of populated parsed rows. No code execution, file modification or data theft is established by this finding. The supported consequence is application termination or resource exhaustion during preview.",
+   "change": "Validate full cell coordinates and supported dimensions with overflow-safe arithmetic while parsing. Apply the renderer column limit and a total row-times-column budget before dense rows or header arrays are created. Reject an unsupported workbook and use the existing system-preview fallback."
+  },
+  {
+   "id": "CODE-11",
+   "sev": "Important",
+   "cat": "Security",
+   "conf": 99,
+   "status": "open",
+   "title": "An out-of-range spreadsheet date can crash a preview",
+   "desc": "A date-formatted cell can contain a numeric value beyond the supported date range. The preview reader converts it without a range check and terminates Detours instead of displaying or rejecting the value.",
+   "conditions": "The victim previews an attacker-supplied XLSX, or any workbook carrying the malformed numeric date. An otherwise readable transitional workbook and relationship select a sheet with a populated ordinary numeric cell such as A1. The cell has s=0 and the first cellXfs entry has numFmtId=14. The same condition is reachable through other recognised date formats. The cell value is 1e30, with no shared-string, inline-string, cached-string, error or boolean type selecting an earlier branch. An absent type or t=n reaches the date conversion. The small workbook remains below the rich-preview and XML expansion limits. No authentication, local execution, oversized archive or unusual worksheet coordinate is required.",
+   "fix": "Require a finite date value within the supported range before conversion. Display the original text or reject the document when that check fails.",
+   "locations": [
+    {
+     "file": "/Users/marco/dev/apps/detours/src/QuickLook/DetoursExcelWorkbook.swift",
+     "line": 615
+    },
+    {
+     "file": "/Users/marco/dev/apps/detours/src/QuickLook/DetoursExcelWorkbook.swift",
+     "line": 574
+    },
+    {
+     "file": "/Users/marco/dev/apps/detours/src/QuickLook/DetoursExcelWorkbook.swift",
+     "line": 353
+    },
+    {
+     "file": "/Users/marco/dev/apps/detours/src/QuickLook/DetoursPreviewGenerator.swift",
+     "line": 198
+    },
+    {
+     "file": "/Users/marco/dev/apps/detours/src/FileList/FileListViewController+QuickLook.swift",
+     "line": 46
+    }
+   ],
+   "evidence": [
+    "The local preview action calls startLocalQuickLookGeneration, which calls the generator in an app Task. The default generator is DetoursPreviewGenerator.shared. The remote preview path also invokes it after downloading the selected file.",
+    "DetoursPreviewKind classifies xlsx as spreadsheet. The generator reads the file, checks the 20 MiB input limit, then directly constructs DetoursOfficeArchive and reads DetoursExcelWorkbook at lines 197-198.",
+    "Workbook read loads xl/styles.xml before parsing the selected worksheet. StylesReader records xf entries only inside cellXfs. WorkbookStyles resolves their zero-based indices and explicitly recognises format 14. The style gate is real, but entirely satisfied by the supplied stylesheet.",
+    "WorksheetReader records the cell's s attribute with Int.init. On closing c, finishCell selects the default numeric branch and passes Double(value) directly to dateText when the selected style is a date.",
+    "For 1e30, the 1900 adjustment does not apply, rounding down remains far above Int.max, the fractional part is zero, and seconds is zero. The actual trapping operation is Int(whole) at line 615. There is no integer multiplication of the serial or conversion of seconds in this function.",
+    "Nonfinite values also have no isFinite guard. If Double(value) produces NaN or infinity, rounded days remain nonfinite and the same Int conversion cannot represent them. The retained finding does not depend on the parser accepting a particular nonfinite spelling.",
+    "The UTC time zone and fixed 1899 or 1904 epoch guards address calendar setup, not untrusted serial range. The nil calendar-result fallback occurs only after the trapping argument is evaluated. try? handles thrown errors and cannot recover from Swift numeric traps. The five-second task fallback provides no process isolation.",
+    "The archive checks bound bytes per part and document, which do not constrain the numeric magnitude of a four-character value. Existing workbook tests cover normal built-in and custom dates, the 1904 epoch, the 1900 correction and verbatim non-date numbers, with no nonfinite or excessive date-serial cases.",
+    "The completed preview spec requires damaged Office documents to retain existing fallback behaviour. It documents date conversion and missing-style fallback but does not authorise terminating Detours for invalid date values."
+   ],
+   "limits": "Source inspection only. No malformed workbook, runtime probe, build, test, application launch or Foundry action was run. The exact crash message and UI after termination were not observed. The source and Swift checked-conversion semantics establish the reachable trap. This is a preview-triggered denial of service. The reviewed evidence establishes no code execution or data disclosure.",
+   "change": "Reject nonfinite serials and dates outside the supported date range before conversion. Use an exact checked conversion for whole days and return the stored cell value or a corrupt-workbook error on failure. Preserve the fallback for unsupported dates."
+  },
+  {
+   "id": "CODE-12",
+   "sev": "Important",
+   "cat": "Project Conventions",
+   "conf": 90,
+   "status": "open",
+   "title": "One-time qualification work uses a launcher that can restart it",
+   "desc": "The qualification runner submits one-time GUI work through a restart-capable launcher. If a failed command restarts before supervision removes the job, it can run again and overwrite its original log. This contradicts the project's explicit one-time execution rule.",
+   "conditions": "The qualification workflow reaches run_gui_command in Foundry's logged-in GUI session. For repeated invocation, the child must fail and launchd must restart it before the supervising parent removes the registration. Parent interruption or delay can extend this window. For actual repeated tests, xcodebuild must also accept the existing arguments and output paths. An existing result bundle may make a restarted xcodebuild fail before tests execute.",
+   "fix": "Use an explicit one-shot job with automatic restart disabled. Preserve the existing supervision and remove the job registration after completion.",
+   "locations": [
+    {
+     "file": "/Users/marco/dev/apps/detours/resources/scripts/qualification-workflows.sh",
+     "line": 40
+    },
+    {
+     "file": "/Users/marco/dev/apps/detours/resources/scripts/qualification-gui-command.sh",
+     "line": 25
+    },
+    {
+     "file": "/Users/marco/dev/apps/detours/resources/scripts/qualification-gui-command.sh",
+     "line": 33
+    },
+    {
+     "file": "/Users/marco/dev/apps/detours/AGENTS.md",
+     "line": 61
+    }
+   ],
+   "evidence": [
+    "qualification.sh sources qualification-workflows.sh at line 378 and dispatches installed workflows at lines 506-509. prepare_installed_test_bundle calls run_gui_command for build-for-testing at qualification-workflows.sh line 360. run_installed_once calls it for selected tests at line 690.",
+    "run_gui_command creates a unique label and rejects existing artifacts before submission at lines 22-44. These checks run only in the parent, outside the launched wrapper.",
+    "qualification-gui-command.sh lines 21-33 invoke the supplied command with truncating redirection, atomically publish its exit status and exit with that status. The complete wrapper has no lock, completed-status check, self-removal or wait for deregistration.",
+    "The installed /usr/share/man/man1/launchctl.1 lines 538-539 say submit tells launchd to keep the program alive in the event of failure.",
+    "The parent scans output and diagnostics before checking status at qualification-workflows.sh line 85. Normal registration removal occurs at line 134. Prompt monitoring, status publication and cleanup reduce the window but do not disable restart.",
+    "gui-test.sh lines 61-73 document the same log-truncation mechanism and add an atomic mkdir start-once claim. That protection is absent from the qualification child.",
+    "Tests/TEST_LOG.md records the historical gui-test runner defect on 31 July 2026 at lines 4154-4160. It says a restarted wrapper truncated the log and produced a false clean pass, fixed at e532efc. This is historical evidence for the mechanism, not proof of a current qualification restart."
+   ],
+   "limits": "Read-only source and local installed-manual review. No builds, tests, probes, app launches, Foundry commands or launchd reproductions. Current Foundry restart timing and frequency are unverified. The manual establishes failure restart, not successful-exit restart. Severity reflects a qualification evidence and execution-control defect, not demonstrated user-file loss.",
+   "change": "Use an explicit one-shot launchd job with RunAtLoad true and KeepAlive false, retain current supervision and remove its registration after completion.",
+   "cite": "One-time work must exit once. Never give a build, test, delivery or cleanup job an automatic restart policy on either machine. Do not use launchctl submit for one-time work. If launchd is required for GUI-session work, use an explicit one-shot job with RunAtLoad=true and KeepAlive=false and remove its registration after completion."
+  },
+  {
+   "id": "CODE-13",
+   "sev": "Important",
+   "cat": "Project Conventions",
+   "conf": 94,
+   "status": "open",
+   "title": "GUI unit tests can continue without a working consent detector",
+   "desc": "The GUI unit-test helper searches the consent detector's output but does not check whether the detector is still running. If it fails to start or exits, tests continue and can report success with no working detector. This breaks the documented requirement to cancel the run when monitoring fails.",
+   "conditions": "An authorized narrow GUI-session test runs directly through resources/scripts/gui-test.sh, as required by the runbook. Its log-stream child fails to start or exits before test completion without leaving a matching display_prompt line in its output. The test job can continue and return success independently. A later consent prompt would be unobserved, but no prompt is required to demonstrate acceptance without a functioning detector.",
+   "fix": "Establish detector readiness before starting tests and supervise its health throughout the run. Cancel that exact job if monitoring stops and verify the final detector result before accepting success.",
+   "locations": [
+    {
+     "file": "/Users/marco/dev/apps/detours/resources/scripts/gui-test.sh",
+     "line": 89
+    },
+    {
+     "file": "/Users/marco/dev/apps/detours/resources/scripts/gui-test.sh",
+     "line": 119
+    },
+    {
+     "file": "/Users/marco/dev/apps/detours/resources/scripts/gui-test.sh",
+     "line": 139
+    },
+    {
+     "file": "/Users/marco/dev/apps/detours/resources/docs/testing-runbook.md",
+     "line": 158
+    },
+    {
+     "file": "/Users/marco/dev/apps/detours/resources/docs/testing-runbook.md",
+     "line": 160
+    },
+    {
+     "file": "/Users/marco/dev/apps/detours/resources/docs/testing-runbook.md",
+     "line": 133
+    }
+   ],
+   "evidence": [
+    "gui-test.sh lines 76-93 submit the test job before launching log stream and record only the detector PID. There is no readiness handshake.",
+    "gui-test.sh lines 95-100 treat a missing file or absence of matching text as no prompt. Detector startup or exit errors need not contain that text.",
+    "gui-test.sh lines 119-137 supervise matching text and elapsed time only. Neither detector exit nor detector status is inspected. Background child failure does not itself trigger the parent's set -e.",
+    "gui-test.sh lines 102-104 discard wait status. Lines 139-150 stop the detector and return the test status without a final consent scan or detector-health verdict.",
+    "The generated launchd wrapper at gui-test.sh lines 64-73 contains the test command, start-once lock and status recording only. It has no consent monitoring of its own.",
+    "The runbook at line 158 names direct gui-test.sh invocations for ClipboardManagerTests and DroppablePathControlTests. Completed spec 261002-quiet-pro-redesign.md line 237 names that same route. Tests/TEST_LOG.md records successful narrow direct invocations, including lines 4520 and 4588.",
+    "Whole-repository reference searches found no executable in-repository caller wrapping gui-test.sh. qualification-prompts.sh is sourced for qualification.sh only. Its readiness checks at lines 22-32, health checks at lines 35-49, and final audits at lines 66-104 therefore do not close the direct helper's gap.",
+    "qualification-prompt-guard.sh lines 171-179 explicitly cancel the qualification run when a detector ends. This confirms the intended meaning of fail closed. The broad-test command hook controls test selection before execution and supplies no runtime detector."
+   ],
+   "limits": "Source review only. No build, test, runtime probe, app launch, Foundry access or detector termination was performed. No evidence establishes that the authorized narrow classes produced a consent prompt. Their clipboard and path-control test setup does not itself establish such a trigger. An independently installed external monitoring system might contain a particular invocation, but the documented entrypoint neither starts nor requires one. No repository caller supplies it. Severity reflects a required automation containment failure and possible false success. It is not a demonstrated user-data-loss defect or a demonstrated prompt incident in a narrow test.",
+   "change": "Establish detector readiness before submitting the GUI job. Monitor detector health while the job runs and cancel the exact launchd job with a failing result if monitoring ends unexpectedly. Check final prompt evidence and the monitoring outcome before accepting the recorded test result.",
+   "cite": "`gui-test.sh` carries the same sentry contract as the qualification runner: a consent prompt cancels that exact run and fails closed, and is never answered, dismissed, or waited out. Either detector ending unexpectedly is also a fail-closed cancellation."
+  }
+ ],
+ "excluded": []
+}</script>
+<script>
+/* All report content lives in the JSON block above; edit it there, or re-render with render-audit-report.py. */
+const META = JSON.parse(document.getElementById("report-data").textContent);
+const CHANNELS = (META.columns && META.columns.items) || [];
+const COL_TITLE = (META.columns && META.columns.title) || "";
+const FINDINGS = META.findings.map(f => ({...f, channels: f.columns || [], tags: f.tags || []}));
+const EXCLUDED = META.excluded || [];
+const SUMMARY_HTML = META.summaryHtml || "";
+
+const SEV = META.severities.map(s => s.name);
+const TONE = Object.fromEntries(META.severities.map(s => [s.name, s.tone]));
+const STATUS = ["open", "progress", "fixed", "wontfix"];
+const STATUS_LABEL = {open: "Open", progress: "In progress", fixed: "Fixed", wontfix: "Won't fix"};
+const CATS = [...new Set(FINDINGS.map(f => f.cat))].sort();
+const CH_LABEL = Object.fromEntries(CHANNELS.map(c => [c.key, c.label]));
+const $ = s => document.querySelector(s);
+const esc = x => String(x ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const short = p => META.roots.reduce((a, [from, to]) => a.replace(from, to), p);
+const resolved = f => f.status === "fixed" || f.status === "wontfix";
+const idNum = f => f.id.replace(/\d+/g, d => d.padStart(4, "0"));
+if (CHANNELS.length) document.documentElement.style.setProperty("--cols-tpl", `repeat(${CHANNELS.length},3.6rem)`);
+
+/* ---- state ---- */
+const focus = {sev: null, status: null, cat: null, ch: null};
+let sortBy = "severity", sortDir = "asc", selected = null, openMenu = null;
+
+const SORTS = {
+  severity: {label: "Severity", key: f => SEV.indexOf(f.sev), start: "asc", asc: "highest first", desc: "lowest first", group: "sev"},
+  status: {label: "Status", key: f => STATUS.indexOf(f.status), start: "asc", asc: "open first", desc: "resolved first", group: "status"},
+  category: {label: "Category", key: f => f.cat, start: "asc", asc: "A to Z", desc: "Z to A", group: "cat"},
+  confidence: {label: "Confidence", key: f => f.conf, start: "desc", desc: "highest first", asc: "lowest first"},
+  id: {label: "ID", key: idNum, start: "asc", asc: "A to Z", desc: "Z to A"},
+  file: {label: "File", key: f => short(f.locations[0].file) + ":" + String(f.locations[0].line).padStart(6, "0"), start: "asc", asc: "A to Z", desc: "Z to A"},
+};
+const cmp = (x, y) => (x === y ? 0 : x < y ? -1 : 1);
+const bySort = (a, b) => (sortDir === "asc" ? 1 : -1) * cmp(SORTS[sortBy].key(a), SORTS[sortBy].key(b))
+  || SEV.indexOf(a.sev) - SEV.indexOf(b.sev) || cmp(idNum(a), idNum(b));
+
+const FIELD = {sev: f => [f.sev], status: f => [f.status], cat: f => [f.cat], ch: f => f.channels};
+const passes = (f, skip = null) => Object.keys(focus).every(k => k === skip || !focus[k] || FIELD[k](f).includes(focus[k]));
+const visible = () => FINDINGS.filter(f => passes(f)).sort(bySort);
+const tally = field => { const t = {}; FINDINGS.forEach(f => { if (passes(f, field)) FIELD[field](f).forEach(v => { t[v] = (t[v] || 0) + 1; }); }); return t; };
+
+/* ---- toolbar menus ---- */
+const menuItem = (menu, value, label, {count, dot, on, disabled}) =>
+  `<button type="button" class="mi" role="menuitemradio" aria-checked="${!!on}" data-menu="${menu}" data-value="${esc(value)}"${disabled ? ' aria-disabled="true"' : ""}>`
+  + `<span class="chk" aria-hidden="true">${on ? "✓" : ""}</span>${dot ? `<i class="dot ${dot}" aria-hidden="true"></i>` : ""}`
+  + `<span class="lbl">${esc(label)}</span>${count === undefined ? "" : `<span class="n">${count}</span>`}</button>`;
+
+function filterMenu(field, values, label, dot, all, noun) {
+  const t = tally(field), total = FINDINGS.filter(f => passes(f, field)).length;
+  const cur = focus[field];
+  const count = v => (v ? t[v] || 0 : total);
+  return {
+    name: `${noun} filter: ${cur ? label(cur) : all}`,
+    inner: `<i class="dot ${cur ? dot(cur) : "all"}" aria-hidden="true"></i><span class="v">${esc(cur ? label(cur) : noun)}</span><span class="n">${count(cur)}</span>`,
+    items: () => menuItem(field, "", all, {count: total, dot: "all", on: !cur})
+      + values.map(v => menuItem(field, v, label(v), {count: count(v), dot: dot(v), on: cur === v, disabled: !count(v) && cur !== v})).join(""),
+  };
+}
+function sortMenu() {
+  const s = SORTS[sortBy];
+  return {
+    name: `Sort: ${s.label}, ${s[sortDir]}`,
+    inner: `<span class="k">Sort</span><span class="v">${esc(s.label)}, ${esc(s[sortDir])}</span>`,
+    items: () => `<span class="mlabel">Sort by</span>` + Object.keys(SORTS).map(k => menuItem("sort", k, SORTS[k].label, {on: k === sortBy})).join("")
+      + `<div class="mrule"></div><span class="mlabel">Order</span>`
+      + [s.start, s.start === "asc" ? "desc" : "asc"].map(d => menuItem("order", d, s[d][0].toUpperCase() + s[d].slice(1), {on: d === sortDir})).join(""),
+  };
+}
+const MENUS = {
+  sev: () => filterMenu("sev", SEV.filter(s => FINDINGS.some(f => f.sev === s)), s => s, s => "d-" + TONE[s], "All severities", "Severity"),
+  status: () => filterMenu("status", STATUS, s => STATUS_LABEL[s], s => "d-" + s, "All statuses", "Status"),
+  cat: () => filterMenu("cat", CATS, c => c, () => "d-cat", "All categories", "Category"),
+  ch: () => filterMenu("ch", CHANNELS.map(c => c.key), k => CH_LABEL[k], () => "d-ch", "All " + COL_TITLE.toLowerCase(), COL_TITLE),
+  sort: sortMenu,
+};
+if (!CHANNELS.length) delete MENUS.ch;
+function buildMenus() {
+  $("#filters").innerHTML = Object.entries(MENUS).map(([menu, make]) => {
+    const m = make(), open = openMenu === menu;
+    return `<div class="menuwrap" data-wrap="${menu}"><button type="button" class="ctl" data-ctl="${menu}" aria-haspopup="menu" aria-expanded="${open}" aria-label="${esc(m.name)}">${m.inner}<span class="chev" aria-hidden="true"></span></button>`
+      + `<div class="menu" role="menu" aria-label="${esc(m.name)}"${open ? "" : " hidden"}>${m.items()}</div></div>`;
+  }).join("");
+  $("#reset").hidden = !Object.values(focus).some(Boolean);
+}
+function setMenu(menu, focusItem = true) {
+  openMenu = menu;
+  buildMenus();
+  if (menu && focusItem) ($(`[data-wrap="${menu}"] .mi[aria-checked=true]`) || $(`[data-wrap="${menu}"] .mi`)).focus();
+}
+$("#filters").addEventListener("click", e => {
+  const ctl = e.target.closest(".ctl");
+  if (ctl) { setMenu(openMenu === ctl.dataset.ctl ? null : ctl.dataset.ctl); return; }
+  const mi = e.target.closest(".mi");
+  if (!mi || mi.getAttribute("aria-disabled") === "true") return;
+  const {menu, value} = mi.dataset;
+  if (menu === "sort") { sortBy = value; sortDir = SORTS[value].start; }
+  else if (menu === "order") sortDir = value;
+  else focus[menu] = value || null;
+  const sorting = menu === "sort" || menu === "order";
+  openMenu = sorting ? "sort" : null;
+  render();
+  if (sorting) $(`.mi[data-menu="${menu}"][data-value="${value}"]`).focus();
+  else $(`[data-ctl="${menu}"]`).focus();
+});
+$("#filters").addEventListener("keydown", e => {
+  const items = openMenu ? [...document.querySelectorAll(`[data-wrap="${openMenu}"] .mi:not([aria-disabled=true])`)] : [];
+  const i = items.indexOf(document.activeElement);
+  if (e.key === "ArrowDown" && e.target.classList.contains("ctl") && !openMenu) { e.preventDefault(); setMenu(e.target.dataset.ctl); }
+  else if (e.key === "ArrowDown" && items.length) { e.preventDefault(); items[(i + 1) % items.length].focus(); }
+  else if (e.key === "ArrowUp" && items.length) { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+  else if ((e.key === "Escape" || e.key === "Tab") && openMenu) { const m = openMenu; if (e.key === "Escape") e.preventDefault(); setMenu(null, false); if (e.key === "Escape") $(`[data-ctl="${m}"]`).focus(); }
+});
+document.addEventListener("click", e => { if (openMenu && !e.target.closest(".menuwrap")) setMenu(null, false); });
+$("#reset").onclick = () => { Object.keys(focus).forEach(k => { focus[k] = null; }); render(); };
+
+/* ---- list ---- */
+const sevChip = f => `<span class="chip s-${esc(TONE[f.sev])}">${esc(f.sev)}</span>`;
+const tagChips = f => f.tags.map(t => `<span class="chip">${esc(t)}</span>`).join("");
+const statusChip = s => `<span class="chip st-${esc(s)}">${esc(STATUS_LABEL[s])}</span>`;
+const GROUP_HEAD = {
+  sev: v => `<span class="chip s-${esc(TONE[v])}">${esc(v)}</span>`,
+  status: v => statusChip(v),
+  cat: v => `<span class="chip">${esc(v)}</span>`,
+};
+const rowHtml = f => { const g = SORTS[sortBy].group; return `<button type="button" class="row${resolved(f) ? " resolved" : ""}" data-id="${esc(f.id)}"${f.id === selected ? ' aria-current="true"' : ""}>`
+  + `<span class="id">${esc(f.id)}</span>`
+  + `<span><span class="t">${esc(f.title)}</span><span class="tags">${g !== "sev" ? sevChip(f) : ""}${g !== "status" ? statusChip(f.status) : ""}${g !== "cat" ? `<span class="chip">${esc(f.cat)}</span>` : ""}${tagChips(f)}`
+  + f.channels.map(c => `<span class="chip xch">${esc(CH_LABEL[c])}</span>`).join("") + `</span></span>`
+  + CHANNELS.map(c => `<span class="m">${f.channels.includes(c.key) ? `<i class="mark m-${esc(TONE[f.sev])}" title="${esc(c.label)}"></i>` : ""}</span>`).join("")
+  + `</button>`; };
+function emptyNote() {
+  if (!FINDINGS.length) return "No findings above the threshold.";
+  const parts = [focus.sev && `${focus.sev} severity`, focus.status && STATUS_LABEL[focus.status].toLowerCase(), focus.cat, focus.ch && `${COL_TITLE.toLowerCase()}: ${CH_LABEL[focus.ch].toLowerCase()}`].filter(Boolean);
+  return `No findings match: ${parts.join(", ")}.`;
+}
+function renderList(items) {
+  const head = `<div class="lhead" id="lhead"><span class="h">ID</span><span class="h">Finding</span>`
+    + CHANNELS.map(c => `<button type="button" class="h" data-ch="${c.key}" aria-pressed="${focus.ch === c.key}" title="${esc(COL_TITLE)}: ${esc(c.label)}. Select to filter">${esc(c.short)}</button>`).join("") + `</div>`;
+  let body;
+  if (!items.length) body = `<p class="empty">${esc(emptyNote())}${Object.values(focus).some(Boolean) ? ' <button class="reset" type="button" data-reset>Clear filters</button>' : ""}</p>`;
+  else if (SORTS[sortBy].group) {
+    const g = SORTS[sortBy].group, runs = [];
+    items.forEach(f => { const v = FIELD[g](f)[0], last = runs[runs.length - 1]; if (last && last.v === v) last.items.push(f); else runs.push({v, items: [f]}); });
+    body = runs.map(r => `<div class="ghead">${GROUP_HEAD[g](r.v)}<span>${r.items.length}</span></div>` + r.items.map(rowHtml).join("")).join("");
+  } else body = items.map(rowHtml).join("");
+  $("#list").innerHTML = head + body;
+  document.documentElement.style.setProperty("--lhead-h", $("#lhead").offsetHeight + "px");
+}
+$("#list").addEventListener("click", e => {
+  const h = e.target.closest("button.h");
+  if (h) { focus.ch = focus.ch === h.dataset.ch ? null : h.dataset.ch; render(); return; }
+  if (e.target.closest("[data-reset]")) { $("#reset").click(); return; }
+  const row = e.target.closest(".row");
+  if (row) select(row.dataset.id === selected ? null : row.dataset.id, {fromList: true});
+});
+
+/* ---- pane ---- */
+function findingBody(f) {
+  return `<div class="pback"><button class="close" type="button" data-close title="Back to the summary">← Summary <span class="kbd">Esc</span></button></div>`
+    + `<div class="phead"><span class="id">${esc(f.id)}</span>${sevChip(f)}${statusChip(f.status)}<span class="chip">${esc(f.cat)}</span>${tagChips(f)}<span>Confidence ${f.conf}</span></div>`
+    + `<h2>${esc(f.title)}</h2><p>${esc(f.desc)}</p>`
+    + `<div class="sec">Fix</div><p class="fix">${esc(f.fix)}</p>`
+    + (f.resolution ? `<div class="sec">Resolution</div><p>${esc(f.resolution)}</p>` : "")
+    + `<div class="sec">When it applies</div><p>${esc(f.conditions)}</p>`
+    + (f.change ? `<div class="sec">Change to make</div><p class="lim">${esc(f.change)}</p>` : "")
+    + `<div class="sec">Location</div><div class="locs">${f.locations.map(l => `<code>${esc(short(l.file))}:${l.line}</code>`).join("")}</div>`
+    + (f.channels.length ? `<div class="sec">${esc(COL_TITLE)}</div><div class="ptags">${f.channels.map(c => `<span class="chip">${esc(CH_LABEL[c])}</span>`).join("")}</div>` : "")
+    + (f.cite ? `<div class="sec">Rule</div><p class="lim">${esc(f.cite)}</p>` : "")
+    + ((f.evidence || []).length ? `<div class="sec">Evidence</div><ul>${f.evidence.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : "")
+    + (f.limits ? `<div class="sec">Limits</div><p class="lim">${esc(f.limits)}</p>` : "");
+}
+function paneFinding(f, items) {
+  const i = items.findIndex(x => x.id === f.id);
+  const prev = i > 0 ? items[i - 1] : null, next = i >= 0 ? items[i + 1] : null;
+  return findingBody(f)
+    + `<div class="nav"><button type="button" data-go="${prev ? esc(prev.id) : ""}"${prev ? "" : " disabled"}>← ${prev ? esc(prev.id) : "First"}</button>`
+    + `<span class="pos">${i >= 0 ? `${i + 1} of ${items.length}` : "Not in the filtered list"} · <span class="kbd">J</span> <span class="kbd">K</span></span>`
+    + `<button type="button" data-go="${next ? esc(next.id) : ""}"${next ? "" : " disabled"}>${next ? esc(next.id) : "Last"} →</button></div>`;
+}
+function paneOverview() {
+  return `<div class="ov"><div class="sec" style="margin-top:0">Summary</div><h2>Posture ${esc(META.grade)}</h2><p>${esc(META.gradeWhy)}</p>${SUMMARY_HTML}`
+    + `<p class="hint">Select a finding to read it here; select it again or press <span class="kbd">Esc</span> to come back. <span class="kbd">J</span> and <span class="kbd">K</span> step through the list, <span class="kbd">${esc($("#k1").textContent)}</span> <span class="kbd">K</span> searches.</p></div>`;
+}
+function renderPane(items) {
+  const f = FINDINGS.find(x => x.id === selected);
+  const pane = $("#pane");
+  const same = pane.dataset.shown === (selected || "");
+  const top = pane.scrollTop;
+  pane.innerHTML = f ? paneFinding(f, items) : paneOverview();
+  pane.dataset.shown = selected || "";
+  pane.scrollTop = same ? top : 0;
+}
+$("#pane").addEventListener("click", e => {
+  if (e.target.closest("[data-close]")) select(null);
+  const go = e.target.closest("[data-go]");
+  if (go && go.dataset.go) select(go.dataset.go, {fromList: true});
+});
+
+function select(id, {fromList = false} = {}) {
+  selected = id;
+  history.replaceState(null, "", id ? "#" + id : location.pathname + location.search);
+  render();
+  if (!id) return;
+  const row = $(`.row[data-id="${CSS.escape(id)}"]`);
+  if (row) { row.scrollIntoView({block: "nearest"}); if (fromList) row.focus({preventScroll: true}); }
+  if (matchMedia("(max-width:1180px)").matches) $("#pane").scrollIntoView({block: "start"});
+}
+function step(delta) {
+  const items = visible();
+  if (!items.length) return;
+  const i = items.findIndex(f => f.id === selected);
+  const next = items[i < 0 ? (delta > 0 ? 0 : items.length - 1) : Math.min(items.length - 1, Math.max(0, i + delta))];
+  select(next.id, {fromList: true});
+}
+
+/* ---- header, appendix, print ---- */
+function header() {
+  $("#meta").innerHTML = META.meta.map(([k, v]) => `<span>${esc(k)} <b>${esc(v)}</b></span>`).join("");
+  $("#headline").textContent = META.headline;
+  $("#lede").textContent = META.lede;
+  $("#grade").textContent = META.grade;
+  const tone = {A: ["--ok", "--ok-tint"], B: ["--ok", "--ok-tint"], C: ["--high", "--high-tint"]}[META.grade] || ["--crit", "--crit-tint"];
+  $("#grade").style.color = `var(${tone[0]})`;
+  $("#grade").style.background = `var(${tone[1]})`;
+  $("#grade").title = `Posture ${META.grade}`;
+  $("#foot").innerHTML = META.footer || "";
+  $("#methodBody").innerHTML = META.methodHtml || "";
+  $("#below").hidden = !EXCLUDED.length;
+  if (!/Mac|iPhone|iPad/.test(navigator.platform)) { $("#k1").textContent = "Ctrl"; $("#searchBtn").title = "Search findings (Ctrl K)"; }
+  $("#excluded").innerHTML = EXCLUDED.map(x => `<tr><td><code>${esc(x.id)}</code><div>${esc(x.reason)}</div></td><td class="sc" title="Reviewer confidence that this is a real, reachable issue">${x.score}</td></tr>`).join("");
+  const by = (k, v) => FINDINGS.filter(f => f[k] === v).length, n = Math.max(1, FINDINGS.length);
+  const fixed = by("status", "fixed"), prog = by("status", "progress"), wont = by("status", "wontfix");
+  $("#tally").innerHTML = SEV.filter(s => by("sev", s)).map(s => `<span><i class="dot d-${TONE[s]}"></i>${esc(s)}</span><b>${by("sev", s)}</b>`).join("")
+    + `<span>Resolved</span><b>${fixed + wont} of ${FINDINGS.length}</b>`
+    + `<div class="track" aria-hidden="true"><span style="width:${fixed / n * 100}%;background:var(--ok)"></span><span style="width:${prog / n * 100}%;background:var(--prog)"></span><span style="width:${wont / n * 100}%;background:var(--wont)"></span></div>`;
+}
+function renderPrint() {
+  $("#printAll").innerHTML = `<section class="card pane">${paneOverview().replace(/<p class="hint">[\s\S]*?<\/p>/, "")}</section><h2 style="font-size:16px;margin:18px 0 10px">Findings</h2>` + [...FINDINGS].sort((a, b) => SEV.indexOf(a.sev) - SEV.indexOf(b.sev) || cmp(idNum(a), idNum(b)))
+    .map(f => `<section class="card pane">${findingBody(f)}</section>`).join("");
+}
+
+function render() {
+  if (selected && !FINDINGS.some(f => f.id === selected)) selected = null;
+  const items = visible();
+  buildMenus();
+  renderList(items);
+  renderPane(items);
+}
+
+/* ---- palette ---- */
+const pal = $("#palette"), pIn = $("#pInput"), pList = $("#pList");
+let pItems = [], pSel = 0, pReturn = null;
+function renderPalette() {
+  const terms = pIn.value.toLowerCase().split(/\s+/).filter(Boolean);
+  const hay = f => [f.id, f.title, f.desc, f.sev, f.cat, STATUS_LABEL[f.status], ...f.channels.map(c => CH_LABEL[c]), ...f.locations.map(l => short(l.file))].join(" ").toLowerCase();
+  pItems = FINDINGS.filter(f => terms.every(t => hay(f).includes(t))).sort((a, b) => SEV.indexOf(a.sev) - SEV.indexOf(b.sev) || cmp(idNum(a), idNum(b)));
+  pSel = Math.min(pSel, Math.max(0, pItems.length - 1));
+  pList.innerHTML = pItems.length ? pItems.map((f, i) => `<div class="pi" role="option" id="po${i}" data-i="${i}" aria-selected="${i === pSel}"><span class="id">${esc(f.id)}</span><span class="t">${esc(f.title)}</span>${sevChip(f)}</div>`).join("")
+    : `<div class="pnone">No finding matches. Try an ID, a file name or a word from the title.</div>`;
+  pIn.setAttribute("aria-activedescendant", pItems.length ? "po" + pSel : "");
+}
+function markPalette() { pList.querySelectorAll(".pi").forEach(el => el.setAttribute("aria-selected", +el.dataset.i === pSel)); $(`#po${pSel}`)?.scrollIntoView({block: "nearest"}); pIn.setAttribute("aria-activedescendant", "po" + pSel); }
+function openPalette() { pReturn = document.activeElement; if (openMenu) setMenu(null, false); pIn.value = ""; pSel = 0; renderPalette(); pal.hidden = false; pIn.focus(); }
+function closePalette() { pal.hidden = true; pReturn?.focus?.(); }
+function choosePalette(i) {
+  const f = pItems[i];
+  if (!f) return;
+  pal.hidden = true;
+  if (!passes(f)) Object.keys(focus).forEach(k => { focus[k] = null; });
+  select(f.id, {fromList: true});
+}
+pIn.oninput = () => { pSel = 0; renderPalette(); };
+pIn.onkeydown = e => {
+  if (e.key === "ArrowDown") { e.preventDefault(); pSel = Math.min(pSel + 1, pItems.length - 1); markPalette(); }
+  else if (e.key === "ArrowUp") { e.preventDefault(); pSel = Math.max(pSel - 1, 0); markPalette(); }
+  else if (e.key === "Enter") { e.preventDefault(); choosePalette(pSel); }
+  else if (e.key === "Escape") { e.preventDefault(); closePalette(); }
+};
+pList.addEventListener("click", e => { const el = e.target.closest(".pi"); if (el) choosePalette(+el.dataset.i); });
+pList.addEventListener("mousemove", e => { const el = e.target.closest(".pi"); if (el && +el.dataset.i !== pSel) { pSel = +el.dataset.i; markPalette(); } });
+pal.addEventListener("click", e => { if (e.target === pal) closePalette(); });
+$("#searchBtn").onclick = openPalette;
+
+document.addEventListener("keydown", e => {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); pal.hidden ? openPalette() : closePalette(); return; }
+  if (!pal.hidden || openMenu || e.metaKey || e.ctrlKey || e.altKey || /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
+  if (e.key === "/") { e.preventDefault(); openPalette(); }
+  else if (e.key === "j") { e.preventDefault(); step(1); }
+  else if (e.key === "k") { e.preventDefault(); step(-1); }
+  else if (e.key === "Escape" && selected) { e.preventDefault(); select(null); }
+});
+
+header();
+renderPrint();
+selected = decodeURIComponent(location.hash.slice(1)) || null;
+render();
+if (selected) $(`.row[data-id="${CSS.escape(selected)}"]`)?.scrollIntoView({block: "center"});
+window.addEventListener("hashchange", () => { const id = decodeURIComponent(location.hash.slice(1)) || null; if (id !== selected) select(FINDINGS.some(f => f.id === id) ? id : null); });
+</script>
+</body>
+</html>
