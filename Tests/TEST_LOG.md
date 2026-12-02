@@ -2,6 +2,7 @@
 
 | Check | Commit | Result |
 | --- | --- | --- |
+| Audit existing Windows RAR corpus with verified fixture, 2026-12-02 | `330c0b16` | PASS on Foundry using the established official Windows 7-Zip 26.02 fixture. The unchanged positive corpus test passed with zero failures in 573.966 seconds. All 20 families retained independent contents, part observations and repeat-commit checks. |
 | Audit existing archive compatibility after ZIP correction, 2026-12-02 | `330c0b16` | PASS on Foundry. ServerOperationArchiveTests/testAcceptedArchivePreparesPrivatelyAndCommitsOnceWithoutPersistingPassword passed with zero failures in 1.500 seconds. All seven format/encryption combinations retain contents, exact modification times, permissions, source identity and password privacy. |
 | Audit historical ZIP-date correction, 2026-12-02 | `330c0b16` | PASS on Foundry. ServerOperationArchiveTests/testZIPTimestampRoundTripsAcrossWinterAndSummerDates passed with zero failures in 0.096 seconds. Both historical dates round-trip through native UTC metadata and external unzip, with source manifests unchanged. |
 | Audit historical ZIP conversion Linux checks, 2026-12-02 | `330c0b16` | PASS through the Foundry build on devtest. All 129 mandatory helper checks passed with zero failures in 44.25 seconds after the per-file historical-time conversion. |
