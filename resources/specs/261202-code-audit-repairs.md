@@ -50,6 +50,8 @@ New features, visual redesign, releases and unrelated refactors.
 
 Repair CODE-01 through CODE-13 from the source report. Preserve existing public behaviours and graceful preview fallback.
 
+Update each report entry immediately after its repair or verification result. A committed repair stays in progress until its relevant Foundry check passes. Record any further correction in that entry before continuing.
+
 For CODE-12 and CODE-13, replace launchctl submit with explicit one-shot jobs using RunAtLoad true and KeepAlive false. Reuse shared plist creation and the existing independent prompt lifecycle for qualification and GUI unit tests. Start detection before work, supervise both channels and inspect final evidence. Cancellation targets the exact job. Keep command arguments structured and logs intact.
 
 For CODE-01 and CODE-04, return actual restored URLs from restoreFromTrashSync, use them for Redo and result announcements, and inspect Trash entries without following symlinks. Cover fast and queued local deletion.

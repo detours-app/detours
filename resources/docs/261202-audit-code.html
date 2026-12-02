@@ -263,10 +263,10 @@ footer{color:var(--muted);font-size:12.5px;padding-bottom:40px}
    "c581dc81"
   ]
  ],
- "headline": "File-operation edge cases and preview parsing need correction",
- "lede": "Independent source review found defects in local undo, remote tab handling, previews and verification automation. The report records reachable source behavior and its conditions without running the app or reproducing malformed inputs.",
+ "headline": "0 of 13 audit findings repaired and verified",
+ "lede": "Repairs and verification are recorded per finding as work completes. An implemented repair remains in progress until its relevant Foundry checks pass.",
  "grade": "C",
- "gradeWhy": "The reviewed first-party paths contain Important findings across file operations, previews and automation. Vendored internals and live runtime behavior were not comprehensively verified.",
+ "gradeWhy": "13 retained findings still require repair or verification across the reviewed first-party paths. Vendored internals remain outside this audit.",
  "severities": [
   {
    "name": "Critical",
@@ -287,8 +287,8 @@ footer{color:var(--muted);font-size:12.5px;padding-bottom:40px}
    ""
   ]
  ],
- "summaryHtml": "<p>Local file operations can act on the wrong item after a conflict restore or send a remote tab drop into an old local folder. Relative symbolic links have a separate restoration failure.<\/p><p>Remote tabs lose pane-owned connection records when moved. Large Git results can block local badge updates. Large-file previews and fallback pagination do not meet their intended limits.<\/p><p>Untrusted Office documents can trigger numeric traps or excessive allocation during preview. Remote archive permissions present a separate account-identity risk under the stated Linux sharing conditions.<\/p><p>Verification automation contains a restart-policy violation and a gap in consent-detector supervision. All retained findings remain open. This audit made no application or automation repairs.<\/p>",
- "methodHtml": "<p>The inventory covered 1,353 tracked files, including 703 first-party source paths. Of those, 283 are tests and 420 are application, helper, support or automation paths. Five category reviews covered logic, runtime behavior, security, architecture and project conventions. Reviewers traced selected boundaries and callers across the inventory rather than claiming a line-by-line inspection of every file.<\/p><p>Sixteen raw candidates were consolidated into 13 distinct candidates. A fresh independent reviewer checked each against actual source, callers, guards, tests and documented intent. Only findings scoring at least 80 out of 100 were retained. Confidence measures support for the diagnosis rather than severity.<\/p><p>Existing tests were read as contract evidence. No tests, builds, app launches, runtime probes, malformed-document reproductions or remote-host checks were run. No credentials or mail were read. Vendored SevenZip codecs and preview JavaScript dependencies were not comprehensively audited.<\/p><p>The July code audit, current reliability and testing documents, and narrowly relevant prior sessions were checked for earlier answers. Previously repaired July findings were not reported again. Static verification does not establish present host accounts, mount policy, available memory or the frequency of conditional failures.<\/p><p>Detours is a native app without the web development and authentication route required to serve this report. The report is archived directly and no report route was added.<\/p>",
+ "summaryHtml": "<p>0 findings are fixed and 13 remain open or in progress. Each finding records its current repair and verification evidence.<\/p><p>The repairs cover restoration identity and symbolic links, remote tab state and drop routing, Git process output and untrusted archive permissions.<\/p><p>Preview repairs cover bounded source reads, complete fallback pages and safe handling of malformed archive metadata, worksheet coordinates and date values.<\/p><p>GUI verification repairs use one-shot jobs and the shared independent consent-detector lifecycle. Implementation, targeted checks and final signed-app verification remain distinct in the finding records.<\/p>",
+ "methodHtml": "<p>The inventory covered 1,353 tracked files, including 703 first-party source paths. Of those, 283 are tests and 420 are application, helper, support or automation paths. Five category reviews covered logic, runtime behavior, security, architecture and project conventions. Reviewers traced selected boundaries and callers across the inventory rather than claiming a line-by-line inspection of every file.<\/p><p>Sixteen raw candidates were consolidated into 13 distinct candidates. A fresh independent reviewer checked each against actual source, callers, guards, tests and documented intent. Only findings scoring at least 80 out of 100 were retained. Confidence measures support for the diagnosis rather than severity.<\/p><p>Existing tests were read as contract evidence. The original audit ran no tests, builds, app launches, runtime probes, malformed-document reproductions or remote-host checks. Authorized repair checks are recorded in each resolution as they complete. No credentials or mail were read. Vendored SevenZip codecs and preview JavaScript dependencies were not comprehensively audited.<\/p><p>The July code audit, current reliability and testing documents, and narrowly relevant prior sessions were checked for earlier answers. Previously repaired July findings were not reported again. Static verification does not establish present host accounts, mount policy, available memory or the frequency of conditional failures.<\/p><p>Detours is a native app without the web development and authentication route required to serve this report. The report is archived directly and no report route was added.<\/p>",
  "footer": "<p>Read-only code audit against c581dc8181adaeca7c334784892d8caab85c7804. Source locations refer to that baseline. Report interactions change the view only. Finding status is stored in this file.<\/p><p>The conditional Linux permission finding also uses the primary <a href=\"https://man7.org/linux/man-pages/man2/chmod.2.html\">chmod documentation<\/a> and <a href=\"https://man7.org/linux/man-pages/man2/execve.2.html\">execve documentation<\/a>.<\/p>",
  "findings": [
   {
@@ -296,7 +296,7 @@ footer{color:var(--muted);font-size:12.5px;padding-bottom:40px}
    "sev": "Important",
    "cat": "Logic",
    "conf": 98,
-   "status": "open",
+   "status": "progress",
    "title": "Redo after a conflict restore sends the competing file to Trash",
    "desc": "Undo can restore a deleted item under a numbered name when another item occupies its old name. Redo then sends that competing item to Trash and leaves the restored item in place.",
    "conditions": "A local Trash-capable item is successfully deleted with the tab UndoManager and remains in Trash. A different item occupies the original path before Undo. Creating it outside the tab's undo history gives an unambiguous trigger. Undo succeeds at a numbered destination. The same tab's Redo action is then invoked without an intervening operation clearing its redo stack. The competing item remains at the original path and can be moved to Trash. No attacker or remote-host prerequisite exists.",
@@ -334,14 +334,15 @@ footer{color:var(--muted);font-size:12.5px;padding-bottom:40px}
     "FileOperationQueueTests+Undo.swift testRestoreConflict explicitly exercises restoration as a 2.txt but stops before Redo. UndoUITests.swift lines 172-189 exercises Redo with the original path unoccupied. Neither covers the combined trigger."
    ],
    "limits": "Read-only source verification. No build, test, runtime reproduction or Foundry action was performed. Confidence concerns the reachable source behavior. Severity reflects deletion of the wrong item into Trash, not permanent deletion.",
-   "change": "Return the actual restored URLs from restoreFromTrashSync and use those URLs for Redo and restored-item announcements in both local deletion paths. Verify conflict Undo followed by Redo preserves the competing item and trashes the numbered restored item."
+   "change": "Return the actual restored URLs from restoreFromTrashSync and use those URLs for Redo and restored-item announcements in both local deletion paths. Verify conflict Undo followed by Redo preserves the competing item and trashes the numbered restored item.",
+   "resolution": "Implemented in 978b2c48. Redo and restored-item reveal now use the actual restored URLs. Both conflict regressions failed on the baseline. Foundry verification of the repair is pending."
   },
   {
    "id": "CODE-02",
    "sev": "Important",
    "cat": "Logic",
    "conf": 98,
-   "status": "open",
+   "status": "progress",
    "title": "Moving remote tabs between panes loses their saved connection state",
    "desc": "A remote tab keeps its live listing when moved into the other pane, but its connection and pending reconnect records remain behind. A later session save can record only the old local folder, so restarting restores that folder instead of the remote destination. A moved tab awaiting reconnect can also remain disconnected.",
    "conditions": "The source pane has at least two tabs, because removeTab refuses its last tab. A connected remote tab or restored remote tab awaiting reconnect is dragged into the other pane. The receiving pane has no existing entry for this tab UUID, as on its first transfer there. For loss on restart, session restoration is enabled and the session is saved before explicit remote navigation or history navigation repairs the destination mapping. For incorrect local breadcrumb navigation, a clicked remote path must also identify a local directory. A missing local directory does not become a successful local navigation.",
@@ -383,14 +384,15 @@ footer{color:var(--muted);font-size:12.5px;padding-bottom:40px}
     "The archived stage-2 tab specification explicitly supports dragging tabs between panes and persisting their state. No inspected comment or specification documents remote transfer as an exclusion."
    ],
    "limits": "Read-only source review. No build, test, drag gesture, restart, app launch or remote connection was run. A return transfer to a pane that retains an old entry may find stale metadata rather than no metadata. The first-transfer case is sufficient for the finding. This finding does not establish loss of remote files, loss of a live provider or general failure of remote operations.",
-   "change": "Transfer and remove the tab's host and pending reconnect entries with the tab before selecting it in the receiving pane. Refresh destination host presentation after adoption. Cover connected and pending remote transfers, including the destination's saved target and pending resume."
+   "change": "Transfer and remove the tab's host and pending reconnect entries with the tab before selecting it in the receiving pane. Refresh destination host presentation after adoption. Cover connected and pending remote transfers, including the destination's saved target and pending resume.",
+   "resolution": "Implemented in 978b2c48. Host and pending reconnect records transfer before the receiving pane selects the tab. Both remote-tab regressions failed on the baseline. Foundry verification of the repair is pending."
   },
   {
    "id": "CODE-03",
    "sev": "Important",
    "cat": "Logic",
    "conf": 97,
-   "status": "open",
+   "status": "progress",
    "title": "Files dropped on remote tab headers go to the old local folder",
    "desc": "A remote tab header accepts a local file drop but uses the local folder retained from before remote navigation. A normal drop can move the file into that local folder instead of uploading it. Holding Option copies it there instead.",
    "conditions": "A tab has navigated from a valid local directory to a remote directory and retains that local directory in PaneTab.currentDirectory. The drag contains readable file URLs and passes over the remote tab header so draggingUpdated records its fileDropTargetTabIndex. The drag source permits the operation advertised by the destination. The header chooses move unless Option is held. For a successful misplaced transfer, the retained local destination exists and permits the local operation. Use a source outside that destination and an unused destination name to avoid same-path skipping or conflict interaction.",
@@ -429,14 +431,15 @@ footer{color:var(--muted);font-size:12.5px;padding-bottom:40px}
     "testFileDropOntoInactiveTabRegistersUndoOnlyOnDestinationTab in PaneViewControllerTests.swift lines 517-549 verifies a local destination only. PaneViewControllerTests+RemoteProvider.swift covers local-to-remote navigation, history, fallback and remote title/icon behavior, without covering file drops on a remote tab header."
    ],
    "limits": "Verified by source and existing test contracts only. No drag, test, build, probe, app launch, remote-host action or file transfer was performed. The finding is limited to local file-URL drags. Remote-source promise/internal-location drags are not required to trigger it and are not claimed to be accepted by this header. Actual mutation still depends on filesystem permissions and drag-source operation support. A missing or unwritable stale directory can instead produce an error. A same-parent move is skipped by the local queue. Undo is registered on the destination tab when available. This is an incorrect destination and unexpected local move, not a claim of permanent deletion.",
-   "change": "Reject remote tab-header drops during validation and acceptance until they use Location destinations, or route them through the existing location-aware transfer and boundary/modifier resolver. Never use the retained local currentDirectory as a remote destination."
+   "change": "Reject remote tab-header drops during validation and acceptance until they use Location destinations, or route them through the existing location-aware transfer and boundary/modifier resolver. Never use the retained local currentDirectory as a remote destination.",
+   "resolution": "Implemented in 978b2c48. Tab header drops resolve Location destinations through provider-aware transfer and modifier rules. The remote destination regression failed on the baseline. Foundry verification of the repair is pending."
   },
   {
    "id": "CODE-04",
    "sev": "Important",
    "cat": "Logic",
    "conf": 96,
-   "status": "open",
+   "status": "progress",
    "title": "Undo cannot restore a relative symbolic link that dangles in Trash",
    "desc": "Moving a relative symbolic link to Trash can make its target unreachable from its new location. Undo checks the target rather than the link itself and reports the trashed item as missing. The link remains in Trash instead of returning to its original folder.",
    "conditions": "A local item is a symbolic link and is successfully moved to Trash with Undo enabled. The link's target cannot resolve from the recorded Trash path when Undo runs. A relative link to a sibling file that remains in its original folder satisfies this when no matching target exists beside the trashed link. The user invokes Undo while the link still exists in Trash. No attacker, concurrent writer or unusual privilege is required. An absolute link whose referent still exists is outside this failure condition. A complete parent folder trashed with its relative link and target can preserve the link's resolution and is also outside it.",
@@ -474,14 +477,15 @@ footer{color:var(--muted);font-size:12.5px;padding-bottom:40px}
     "testTrashingRemoteLinkLeavesTarget in RemoteIntegrationTests+Symlinks.swift lines 88-115 does undo valid and dangling links, but uses remote operations rather than restoreFromTrashSync. The symlink spec explicitly requires non-following trash and restore checks in the remote helper. It does not intentionally exclude local link Undo from the operation-undo contract."
    ],
    "limits": "No tests, builds, runtime probes or app launches were run. The score reflects a source-backed failure with explicitly documented Foundation semantics rather than a newly executed reproduction. Trash retaining the relative target text is inferred from item-move semantics and the project's link-preservation contract. The existing local trash test verifies the original target remains safe but does not read back the trashed link text. The link remains in Trash and can be restored manually. This is a failed Undo operation, not evidence of permanent deletion or loss of the target file.",
-   "change": "Use PathProbe.existsWithoutFollowing for the recorded Trash entry, or attempt its move directly and report the resulting error. Add a focused local relative-link delete-and-Undo regression that checks the restored link's raw target text and the untouched referent."
+   "change": "Use PathProbe.existsWithoutFollowing for the recorded Trash entry, or attempt its move directly and report the resulting error. Add a focused local relative-link delete-and-Undo regression that checks the restored link's raw target text and the untouched referent.",
+   "resolution": "Implemented in 978b2c48. Trash and conflict checks inspect link entries without following their referents. The relative-link restoration regression failed on the baseline. Foundry verification of the repair is pending."
   },
   {
    "id": "CODE-05",
    "sev": "Important",
    "cat": "Bugs & Edge Cases",
    "conf": 98,
-   "status": "open",
+   "status": "progress",
    "title": "Large Git status results stall subsequent local Git badges",
    "desc": "The local Git status reader waits for Git to exit before reading its output. Enough changed or untracked paths fill the output pipe, leaving both sides waiting. Later local Git status requests queue behind the blocked request.",
    "conditions": "Git badges are enabled and a local working-tree directory is loaded or refreshed. The cache misses or is invalidated, /usr/bin/git runs successfully, and git status --porcelain -uall emits enough bytes to exceed the pipe capacity. No external actor terminates the blocked git process. No hostile repository configuration is required.",
@@ -511,14 +515,15 @@ footer{color:var(--muted);font-size:12.5px;padding-bottom:40px}
     "The original preferences spec requires a cached Git actor and the provider migration spec explicitly preserves a Process-based local implementation. Neither documents blocking on large output as intentional or excludes repositories with large status output."
    ],
    "limits": "Read-only source assessment. No build, test, subprocess reproduction, fixture or Foundry action was run. The exact output threshold depends on the operating system pipe capacity and was not measured. The evidence establishes a blocked Git status subsystem. It does not establish a frozen main UI or a file-operation failure, and no such wider effect is claimed.",
-   "change": "Start consuming stdout concurrently before waiting for git to exit, for example through the existing PipeDrain contract. Keep subprocess cancellation and bounded completion owned by the local status operation."
+   "change": "Start consuming stdout concurrently before waiting for git to exit, for example through the existing PipeDrain contract. Keep subprocess cancellation and bounded completion owned by the local status operation.",
+   "resolution": "Implemented in 978b2c48 and a95ba35e. Git output drains concurrently off the actor with bounded termination and cancellation. Cancelled requests cannot publish an empty result. Foundry verification is pending. The baseline deadlock was established from source without deliberately stranding a process."
   },
   {
    "id": "CODE-06",
    "sev": "Important",
    "cat": "Bugs & Edge Cases",
    "conf": 98,
-   "status": "open",
+   "status": "progress",
    "title": "Large text previews read the whole file before applying their limit",
    "desc": "The preview size guard runs after loading the complete file. Its large-file fallback reads the whole file again before taking the beginning and end. A very large local log can therefore cause heavy memory use or fail before its promised excerpt appears.",
    "conditions": "The user previews a readable local file whose initial 8192 bytes classify as supported text, such as a large UTF-8 log or a BOM-marked UTF-16 registry export. The file exceeds the 20 MiB rich input ceiling. Material memory pressure or delay depends on its size, filesystem performance and available memory. No attacker or remote server is required. Remote previews normally have an earlier 100,000,000-byte metadata gate, so the multi-gigabyte example is a local preview scenario.",
@@ -556,14 +561,15 @@ footer{color:var(--muted);font-size:12.5px;padding-bottom:40px}
     "testRenderGuardProducesPlainTextFallback uses a six-byte file and four-byte limit and checks the banner and omission notice. The related CSV/Office guard tests likewise lower the limit on tiny fixtures. None establishes bounded source I/O. UTF-16 tests confirm the classifier accepts BOM-marked input and that decoding works on a small file."
    ],
    "limits": "Read-only source verification. No build, test, memory stress run, runtime probe or Foundry action was performed. The source proves uncapped whole-file read requests and UTF-16 decode work. It does not establish a specific peak resident-memory figure or guarantee a crash for a given file size. The first and second reads need not both remain allocated simultaneously. Timeout fallback can add overlapping work, but no exact multiplication of memory use is claimed.",
-   "change": "Check source size before reading rich input and impose an actual bounded read so concurrent growth cannot bypass the ceiling. Build fallback excerpts with bounded reads and a seek to the tail. Decode bounded UTF-16 edges with the original byte order and valid code-unit boundaries. Make cancellation cooperative and avoid a timeout fallback that repeats the same unbounded work."
+   "change": "Check source size before reading rich input and impose an actual bounded read so concurrent growth cannot bypass the ceiling. Build fallback excerpts with bounded reads and a seek to the tail. Decode bounded UTF-16 edges with the original byte order and valid code-unit boundaries. Make cancellation cooperative and avoid a timeout fallback that repeats the same unbounded work.",
+   "resolution": "Implemented in f97c0a9e. Rich input is bounded and excerpt reads seek to both edges with encoding-aware boundaries. Metadata and UTF-8 edge regressions failed on the baseline. Foundry verification of the repair is pending."
   },
   {
    "id": "CODE-07",
    "sev": "Important",
    "cat": "Bugs & Edge Cases",
    "conf": 98,
-   "status": "open",
+   "status": "progress",
    "title": "Long fallback previews stop before the remaining excerpt",
    "desc": "Fallback previews split long excerpts into pages but publish only the first page. Scrolling requests files that were never written, leaving the later excerpt inaccessible.",
    "conditions": "A supported text-like file takes the plain-text fallback path and its decoded excerpt has more than 900 newline-separated pieces. With standard limits, a file over 20 MiB containing many short lines in its first and final 2 MiB satisfies this condition. The same omission applies when the output-size or timeout path successfully returns a fallback with more than 900 excerpt lines. Office documents and spreadsheets are excluded by hasPlainTextFallback. Short fallback excerpts are unaffected. Remote previews have an earlier 100 MB download cap, which still permits files above the 20 MiB rich-input limit.",
@@ -606,14 +612,15 @@ footer{color:var(--muted);font-size:12.5px;padding-bottom:40px}
     "The archived native text preview specification T12 requires a fallback containing the first and final source excerpts. No documented exclusion authorises truncating that excerpt at 900 lines."
    ],
    "limits": "Read-only source verification. No build, test, render, app launch, runtime probe, Foundry action or source change was performed. The score reflects a deterministic missing-write path rather than an observed rendered reproduction. No claim is made about how often users open affected files.",
-   "change": "Write the fallback GeneratedDocument chunks before publishing preview.html, using the same numbered chunk publication as normal previews. Verify a forced fallback whose excerpt exceeds 900 lines and includes a unique final line."
+   "change": "Write the fallback GeneratedDocument chunks before publishing preview.html, using the same numbered chunk publication as normal previews. Verify a forced fallback whose excerpt exceeds 900 lines and includes a unique final line.",
+   "resolution": "Implemented in f97c0a9e. Fallback previews publish all generated chunks through the normal document-writing path. The long fallback regression failed on the baseline. Foundry verification of the repair is pending."
   },
   {
    "id": "CODE-08",
    "sev": "Important",
    "cat": "Security",
    "conf": 94,
-   "status": "open",
+   "status": "progress",
    "title": "Remote archive extraction retains privilege-bearing permissions",
    "desc": "A supplied archive can produce an executable owned by the extracting account that runs with that account's identity when another user launches it. This requires a shared remote Linux environment and a destination the other user can reach. It also requires a filesystem and process policy that permit these permissions to take effect.",
    "conditions": "The victim extracts an attacker-supplied archive through the Unix remote helper. A compressed TAR containing an executable member with mode 04755 is supported by the traced path. The attacker can execute code as a different account on the same Linux host and can traverse the complete published destination path. Extraction into a private home directory does not satisfy this condition. The extracted content is a native executable compatible with the host. Linux does not provide the claimed privilege transition for an ordinary shell script. The filesystem preserves Unix mode bits and allows both executable and setuid execution. A nosuid or noexec mount prevents the described execution effect. The attacker's executing process is not ptraced and does not have no_new_privs set. The helper's own no_new_privs state would not sanitize a file for a later, independently launched attacking process. The granted identity is the helper account's file-owner UID. This is not an unconditional root escalation or unauthenticated helper compromise.",
@@ -649,14 +656,15 @@ footer{color:var(--muted);font-size:12.5px;padding-bottom:40px}
     "Linux execve(2) documents the owner-effective-UID transition and the nosuid, no_new_privs and ptrace exclusions. https://man7.org/linux/man-pages/man2/execve.2.html"
    ],
    "limits": "Source review and Linux syscall documentation only. No build, tests, runtime reproduction, filesystem changes, remote-host inspection, process inspection or app launch. Actual hosts, account topology, mount flags, destination access and security modules were not inspected.",
-   "change": "Mask archive-derived modes to ordinary permission bits before calling applyMetadata, matching the local RAR staging path. Add a focused archive extraction test asserting that 04000 and 02000 are absent after publication. Keep trusted copy metadata behavior separate."
+   "change": "Mask archive-derived modes to ordinary permission bits before calling applyMetadata, matching the local RAR staging path. Add a focused archive extraction test asserting that 04000 and 02000 are absent after publication. Keep trusted copy metadata behavior separate.",
+   "resolution": "Implemented in 978b2c48. Untrusted extraction modes are masked to ordinary permissions at the archive boundary. The published-mode regression failed on the baseline. Foundry verification of the repair is pending. No claim is made about actual shared-host exposure."
   },
   {
    "id": "CODE-09",
    "sev": "Important",
    "cat": "Security",
    "conf": 99,
-   "status": "open",
+   "status": "progress",
    "title": "Malformed Office archive metadata can crash a preview",
    "desc": "A small crafted Word or Excel document can supply an archive offset too large for the preview reader. The unchecked numeric conversion terminates Detours instead of rejecting the document.",
    "conditions": "An attacker supplies a readable file with a .docx or .xlsx extension and induces the user to preview it in Detours. For the minimal source-derived path, the 42 bytes contain a ZIP64 locator signature at offset 0, UInt64.max at offset 8, an end-of-central-directory signature at offset 20, UInt32.max in its central-size field at offset 32 and a zero comment length at offset 40. Remaining bytes can be zero. No valid ZIP entries, Office XML, authentication, local code execution or large allocation are needed for that conversion to execute.",
@@ -702,14 +710,15 @@ footer{color:var(--muted);font-size:12.5px;padding-bottom:40px}
     "Package.swift builds this reader into the Detours executable. Its Swift settings disable dynamic actor isolation only and do not select unchecked arithmetic. The build script uses swift build."
    ],
    "limits": "This is a source-derived failure path. No malformed file was created or executed and no build, test, app, probe or Foundry command was run. The supported effect is process termination during a user-requested preview. There is no evidence of code execution or data disclosure.",
-   "change": "Convert ZIP64 integers with Int(exactly:) and throw corrupt when conversion fails. Validate offsets against data.count before adding lengths. Require each length to be no greater than data.count minus the validated offset. Apply these checks to the locator, central directory, member extra fields and payload calculations. Add focused malformed ZIP64 cases that verify clean rejection."
+   "change": "Convert ZIP64 integers with Int(exactly:) and throw corrupt when conversion fails. Validate offsets against data.count before adding lengths. Require each length to be no greater than data.count minus the validated offset. Apply these checks to the locator, central directory, member extra fields and payload calculations. Add focused malformed ZIP64 cases that verify clean rejection.",
+   "resolution": "Implemented in f97c0a9e. ZIP64 conversion and byte ranges are checked before arithmetic and access. Foundry malformed-input checks are pending. The original trapping path was verified from source rather than executed in the live app."
   },
   {
    "id": "CODE-10",
    "sev": "Important",
    "cat": "Security",
    "conf": 99,
-   "status": "open",
+   "status": "progress",
    "title": "An excessive spreadsheet column can exhaust memory or crash a preview",
    "desc": "The spreadsheet reader accepts column references beyond the supported worksheet range and fills every preceding column. A small workbook can demand an enormous table. Longer references can crash during column calculation before the table is built.",
    "conditions": "A user previews an attacker-supplied XLSX through Detours, or navigates to that file with a preview already open. A local file is sufficient. No remote host or authenticated attacker access is required. The ZIP container, workbook index and relationship resolve a selected worksheet. An ordinary stored or deflated ZIP is sufficient and the file can remain below every byte ceiling. For the allocation path, one populated cell in a row has a reference such as ZZZZZZZ1. Seven Z characters request billions of columns. For the overflow path, a reference beginning with fourteen Z characters overflows 64-bit Int during column conversion, even if the cell has no value. Such references exceed normal XLSX worksheet dimensions. Foundation XMLParser is used without schema validation, so XML well-formedness does not reject the reference attribute before the delegate handles it.",
@@ -756,14 +765,15 @@ footer{color:var(--muted);font-size:12.5px;padding-bottom:40px}
     "The data and document preview spec requires retaining sparse cell positions and trimming trailing empty cells. It does not authorize unbounded coordinate expansion or document an exclusion of malformed cell references."
    ],
    "limits": "Source inspection only. No malformed workbook, large allocation, build, test, runtime probe, app launch or Foundry operation was attempted. The precise delay and memory failure mode of the dense-allocation case depend on the host. The separate unchecked-arithmetic trap follows directly from the source under normal checked Swift builds. Row number gaps are not themselves expanded into missing rows. The allocation multiplies the largest populated column by the number of populated parsed rows. No code execution, file modification or data theft is established by this finding. The supported consequence is application termination or resource exhaustion during preview.",
-   "change": "Validate full cell coordinates and supported dimensions with overflow-safe arithmetic while parsing. Apply the renderer column limit and a total row-times-column budget before dense rows or header arrays are created. Reject an unsupported workbook and use the existing system-preview fallback."
+   "change": "Validate full cell coordinates and supported dimensions with overflow-safe arithmetic while parsing. Apply the renderer column limit and a total row-times-column budget before dense rows or header arrays are created. Reject an unsupported workbook and use the existing system-preview fallback.",
+   "resolution": "Implemented in f97c0a9e. Full cell coordinates, supported preview columns and a dense-cell budget are validated before expansion. Malformed and excessive-column regressions failed on the baseline. Foundry verification of the repair is pending."
   },
   {
    "id": "CODE-11",
    "sev": "Important",
    "cat": "Security",
    "conf": 99,
-   "status": "open",
+   "status": "progress",
    "title": "An out-of-range spreadsheet date can crash a preview",
    "desc": "A date-formatted cell can contain a numeric value beyond the supported date range. The preview reader converts it without a range check and terminates Detours instead of displaying or rejecting the value.",
    "conditions": "The victim previews an attacker-supplied XLSX, or any workbook carrying the malformed numeric date. An otherwise readable transitional workbook and relationship select a sheet with a populated ordinary numeric cell such as A1. The cell has s=0 and the first cellXfs entry has numFmtId=14. The same condition is reachable through other recognised date formats. The cell value is 1e30, with no shared-string, inline-string, cached-string, error or boolean type selecting an earlier branch. An absent type or t=n reaches the date conversion. The small workbook remains below the rich-preview and XML expansion limits. No authentication, local execution, oversized archive or unusual worksheet coordinate is required.",
@@ -802,14 +812,15 @@ footer{color:var(--muted);font-size:12.5px;padding-bottom:40px}
     "The completed preview spec requires damaged Office documents to retain existing fallback behaviour. It documents date conversion and missing-style fallback but does not authorise terminating Detours for invalid date values."
    ],
    "limits": "Source inspection only. No malformed workbook, runtime probe, build, test, application launch or Foundry action was run. The exact crash message and UI after termination were not observed. The source and Swift checked-conversion semantics establish the reachable trap. This is a preview-triggered denial of service. The reviewed evidence establishes no code execution or data disclosure.",
-   "change": "Reject nonfinite serials and dates outside the supported date range before conversion. Use an exact checked conversion for whole days and return the stored cell value or a corrupt-workbook error on failure. Preserve the fallback for unsupported dates."
+   "change": "Reject nonfinite serials and dates outside the supported date range before conversion. Use an exact checked conversion for whole days and return the stored cell value or a corrupt-workbook error on failure. Preserve the fallback for unsupported dates.",
+   "resolution": "Implemented in f97c0a9e. Unsupported or nonfinite date serials remain verbatim and valid dates are bounded before exact conversion. The out-of-calendar regression failed on the baseline. Foundry verification of the repair is pending."
   },
   {
    "id": "CODE-12",
    "sev": "Important",
    "cat": "Project Conventions",
    "conf": 90,
-   "status": "open",
+   "status": "progress",
    "title": "One-time qualification work uses a launcher that can restart it",
    "desc": "The qualification runner submits one-time GUI work through a restart-capable launcher. If a failed command restarts before supervision removes the job, it can run again and overwrite its original log. This contradicts the project's explicit one-time execution rule.",
    "conditions": "The qualification workflow reaches run_gui_command in Foundry's logged-in GUI session. For repeated invocation, the child must fail and launchd must restart it before the supervising parent removes the registration. Parent interruption or delay can extend this window. For actual repeated tests, xcodebuild must also accept the existing arguments and output paths. An existing result bundle may make a restarted xcodebuild fail before tests execute.",
@@ -843,14 +854,15 @@ footer{color:var(--muted);font-size:12.5px;padding-bottom:40px}
    ],
    "limits": "Read-only source and local installed-manual review. No builds, tests, probes, app launches, Foundry commands or launchd reproductions. Current Foundry restart timing and frequency are unverified. The manual establishes failure restart, not successful-exit restart. Severity reflects a qualification evidence and execution-control defect, not demonstrated user-file loss.",
    "change": "Use an explicit one-shot launchd job with RunAtLoad true and KeepAlive false, retain current supervision and remove its registration after completion.",
-   "cite": "One-time work must exit once. Never give a build, test, delivery or cleanup job an automatic restart policy on either machine. Do not use launchctl submit for one-time work. If launchd is required for GUI-session work, use an explicit one-shot job with RunAtLoad=true and KeepAlive=false and remove its registration after completion."
+   "cite": "One-time work must exit once. Never give a build, test, delivery or cleanup job an automatic restart policy on either machine. Do not use launchctl submit for one-time work. If launchd is required for GUI-session work, use an explicit one-shot job with RunAtLoad=true and KeepAlive=false and remove its registration after completion.",
+   "resolution": "Implemented in 27531d5e. Qualification and GUI unit work use explicit one-shot launchd jobs with automatic restart disabled and structured arguments. The launcher regression failed on the baseline. Foundry verification of the repair is pending."
   },
   {
    "id": "CODE-13",
    "sev": "Important",
    "cat": "Project Conventions",
    "conf": 94,
-   "status": "open",
+   "status": "progress",
    "title": "GUI unit tests can continue without a working consent detector",
    "desc": "The GUI unit-test helper searches the consent detector's output but does not check whether the detector is still running. If it fails to start or exits, tests continue and can report success with no working detector. This breaks the documented requirement to cancel the run when monitoring fails.",
    "conditions": "An authorized narrow GUI-session test runs directly through resources/scripts/gui-test.sh, as required by the runbook. Its log-stream child fails to start or exits before test completion without leaving a matching display_prompt line in its output. The test job can continue and return success independently. A later consent prompt would be unobserved, but no prompt is required to demonstrate acceptance without a functioning detector.",
@@ -893,7 +905,8 @@ footer{color:var(--muted);font-size:12.5px;padding-bottom:40px}
    ],
    "limits": "Source review only. No build, test, runtime probe, app launch, Foundry access or detector termination was performed. No evidence establishes that the authorized narrow classes produced a consent prompt. Their clipboard and path-control test setup does not itself establish such a trigger. An independently installed external monitoring system might contain a particular invocation, but the documented entrypoint neither starts nor requires one. No repository caller supplies it. Severity reflects a required automation containment failure and possible false success. It is not a demonstrated user-data-loss defect or a demonstrated prompt incident in a narrow test.",
    "change": "Establish detector readiness before submitting the GUI job. Monitor detector health while the job runs and cancel the exact launchd job with a failing result if monitoring ends unexpectedly. Check final prompt evidence and the monitoring outcome before accepting the recorded test result.",
-   "cite": "`gui-test.sh` carries the same sentry contract as the qualification runner: a consent prompt cancels that exact run and fails closed, and is never answered, dismissed, or waited out. Either detector ending unexpectedly is also a fail-closed cancellation."
+   "cite": "`gui-test.sh` carries the same sentry contract as the qualification runner: a consent prompt cancels that exact run and fails closed, and is never answered, dismissed, or waited out. Either detector ending unexpectedly is also a fail-closed cancellation.",
+   "resolution": "Implemented in 27531d5e. GUI unit work starts the shared independent detectors before submission and requires live health and final evidence. Detector-loss and final-evidence regressions are added. Foundry verification is pending. No real consent prompt is claimed."
   }
  ],
  "excluded": []
