@@ -113,3 +113,4 @@ A full suite requires Marco's explicit approval after these targeted checks are 
 - **T8** All sixteen Office archive cases passed on Foundry at 767ea958, including oversized and valid ZIP64 metadata.
 - **T9** All twenty-three workbook methods passed at 599b4730, covering malformed inputs and ordinary sparse cells, strings and date systems.
 - **T10** The related classes passed 250 checks, including two adjacent remote Git cases. Full SwiftLint was clean and the signed Foundry debug build passed. No passed class was repeated without a new change or failure.
+- **T11** The guarded release-app preview case passed at fbc3c14c with zero prompts and successful cleanup. It retained no attachment, so the same case now keeps a preview-window capture for the required visual inspection.

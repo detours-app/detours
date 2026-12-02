@@ -2,6 +2,7 @@
 
 | Check | Commit | Result |
 | --- | --- | --- |
+| Audit installed preview verification, 2026-12-02 | `fbc3c14c` | PASS on Foundry. Guarded PreviewWindowUITests/testMarkdownPreviewAlsoOpensInTheDetoursWindow passed one test with zero failures, skips or runtime warnings. The signed release app rendered the Notes heading in its own preview window. Both prompt channels, shutdown acknowledgement, final zero-prompt audit and guarded cleanup passed. The complete build and verification journey took 103.017 seconds. Evidence is audit-code-preview-261202. |
 | Audit related ServerOperationExtractionTests, 2026-12-02 | `599b4730` | PASS on Foundry. All 5 methods passed with zero failures in 2.688 seconds. |
 | Audit related DetoursExcelWorkbookTests, 2026-12-02 | `599b4730` | PASS on Foundry. All 23 methods passed with zero failures in 0.021 seconds. |
 | Audit related DetoursPreviewGeneratorTests, 2026-12-02 | `599b4730` | PASS on Foundry. All 61 methods passed with zero failures in 0.325 seconds. |
