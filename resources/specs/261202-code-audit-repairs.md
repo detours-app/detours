@@ -32,13 +32,13 @@ Marco can restore and move files, move remote tabs, view Git badges and preview 
 
 - [x] **A1** Conflict restoration and Redo preserve the competing file, and symbolic-link restoration succeeds.
 - [x] **A2** Remote tab transfers retain their connection state and remote header drops reach the intended remote folder.
-- [ ] **A3** Large Git results finish and subsequent badge requests remain responsive.
+- [x] **A3** Large Git results finish and subsequent badge requests remain responsive.
 - [x] **A4** Large text previews use bounded excerpts and all excerpt pages remain accessible.
 - [x] **A5** Malformed Office offsets, spreadsheet coordinates and date values are rejected without terminating Detours.
 - [x] **A6** Extracted untrusted archives cannot grant another account the extracting account's identity.
-- [ ] **A7** One-time verification jobs run once and cancel if consent monitoring becomes unavailable.
+- [x] **A7** One-time verification jobs run once and cancel if consent monitoring becomes unavailable.
 - [ ] **A8** The repaired app opens successfully on Foundry and the verified signed copy is installed on Enigma.
-- [ ] **A9** The audit report records the repair and verification of all thirteen findings.
+- [x] **A9** The audit report records the repair and verification of all thirteen findings.
 
 ### Out of scope
 
@@ -86,10 +86,10 @@ Changing restoration and remote-drop routing can affect the selected Undo manage
 All executable checks run on Foundry. Add regressions next to existing tests and run the smallest named method during diagnosis. Record every run in Tests/TEST_LOG.md immediately. A pre-repair probe must not launch unsafe GUI work or deliberately strand a subprocess. Use bounded child isolation where a malformed input would terminate a test process.
 
 - [x] **T1** (C1) GUIJobLauncherTests proves one-shot configuration, preserved arguments and failure logs, detector readiness, detector-loss cancellation and final evidence rejection.
-- [ ] **T2** (C1) Run the repaired gui-test entry point with ClipboardManagerTests and DroppablePathControlTests only.
+- [x] **T2** (C1) Run the repaired gui-test entry point with ClipboardManagerTests and DroppablePathControlTests only.
 - [x] **T3** (C1) FileOperationQueueTests covers conflict Undo then Redo in both local paths and relative-link Undo without following its target.
 - [x] **T4** (C1) PaneViewControllerTests covers connected and pending remote-tab transfer and a local file dropped on a remote header through its real delegate.
-- [ ] **T5** (C1) GitStatusTests covers output larger than a pipe and completion of a following request with bounded cleanup.
+- [x] **T5** (C1) GitStatusTests covers output larger than a pipe and completion of a following request with bounded cleanup.
 - [x] **T6** (C1) ServerOperationExtractionTests covers published archive permission sanitization and ordinary permission preservation.
 - [x] **T7** (C1) DetoursPreviewGeneratorTests covers bounded large UTF-8 and UTF-16 excerpts and all long-fallback chunks including the final marker.
 - [x] **T8** (C1) DetoursOfficeArchiveTests covers oversized ZIP64 locator, directory and member metadata with clean rejection.
@@ -104,8 +104,10 @@ A full suite requires Marco's explicit approval after these targeted checks are 
 
 - **C1** All thirteen repairs are implemented. Pre-repair checks reproduced thirteen benign cases and the launcher defect, then independent review added Git ordering and consent-shutdown corrections. Every finding is updated immediately with its current evidence.
 - **T1** Six launcher and detector-lifecycle checks passed on Foundry at 767ea958. Native GUI execution remains under T2.
+- **T2** The actual one-shot GUI launcher passed nineteen clipboard and path-control tests at 599b4730. Both channels, shutdown acknowledgement and final audits passed with zero prompt events.
 - **T3** Both conflict Redo paths, partial restoration and both link-entry cases passed on Foundry at 767ea958.
 - **T4** Connected and pending remote tabs passed at 767ea958. The real remote header drop passed at 25512830 after its async test stopped blocking the main actor.
+- **T5** Eight focused Git methods passed on Foundry at 599b4730. The large-output case completed in 1.085 seconds and all deterministic invalidation, overlap and cancellation cases passed.
 - **T6** Accepted extraction removed privilege bits and retained ordinary permissions on Foundry at 767ea958. The signed helper rebuild also passed its 128 mandatory Linux checks.
 - **T7** Six bounded-input and encoding cases and the complete fallback-chunk case passed on Foundry at 767ea958. A sparse gigabyte input required only its bounded excerpts.
 - **T8** All sixteen Office archive cases passed on Foundry at 767ea958, including oversized and valid ZIP64 metadata.
