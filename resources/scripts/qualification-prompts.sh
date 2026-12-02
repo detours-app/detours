@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# Prompt-safety lifecycle sourced only by qualification.sh.
+# Prompt-safety lifecycle shared by qualification and narrow GUI unit tests.
 
 prompt_log_predicate() {
     printf '%s\n' 'process == "tccd" && eventMessage CONTAINS "display_prompt"'
@@ -16,8 +16,13 @@ start_prompt_guard() {
         fail "prompt sentry evidence already exists"
     # macOS `log show` accepts this local-time format for --start/--end.
     QUALIFICATION_PROMPT_AUDIT_START="$(date '+%Y-%m-%d %H:%M:%S')"
-    "$SCRIPT_DIR/qualification-prompt-guard.sh" live \
-        "$$" "$PROJECT_DIR" "$(canonical_commit)" "$QUALIFICATION_RUN_ID" "$evidence_dir" &
+    if [[ -n "${GUI_TEST_JOB_LABEL:-}" ]]; then
+        "$SCRIPT_DIR/qualification-prompt-guard.sh" gui-test \
+            "$$" "$PROJECT_DIR" "$GUI_TEST_JOB_LABEL" "$evidence_dir" &
+    else
+        "$SCRIPT_DIR/qualification-prompt-guard.sh" live \
+            "$$" "$PROJECT_DIR" "$(canonical_commit)" "$QUALIFICATION_RUN_ID" "$evidence_dir" &
+    fi
     QUALIFICATION_PROMPT_GUARD_PID=$!
     for (( attempt = 1; attempt <= 50; attempt++ )); do
         if [[ -f "$ready_file" ]]; then
@@ -66,6 +71,7 @@ stop_prompt_guard() {
 finish_prompt_guard() {
     local evidence_dir audit_end audit_log status visible_prompt xcui_prompt
     evidence_dir="$(run_dir)/prompt-guard"
+    assert_prompt_guard_healthy
     audit_end="$(date '+%Y-%m-%d %H:%M:%S')"
     stop_prompt_guard
     [[ -n "${QUALIFICATION_PROMPT_AUDIT_START:-}" ]] || fail "prompt audit start time is missing"

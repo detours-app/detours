@@ -5,6 +5,9 @@
 
 # Repeated workflow dispatch sourced only by qualification.sh.
 
+# shellcheck disable=SC1091
+source "$SCRIPT_DIR/gui-job.sh"
+
 run_gui_command() {
     local log_path="$1"
     shift
@@ -13,13 +16,15 @@ run_gui_command() {
     local last_progress_epoch now_epoch supervision_started_epoch
     local result_bundle diagnostic_failure diagnostic_prompt
     local streamed_log_lines current_log_lines
+    local GUI_JOB_PLIST
     assert_prompt_guard_healthy
     path_is_within "$log_path" "$(run_dir)" || fail "GUI command log escapes the run directory"
     status_path="$log_path.status"
     status_tmp="$status_path.tmp"
     launch_stdout="$log_path.launch-stdout"
     launch_stderr="$log_path.launch-stderr"
-    for path in "$log_path" "$status_path" "$status_tmp" "$launch_stdout" "$launch_stderr"; do
+    GUI_JOB_PLIST="$log_path.job.plist"
+    for path in "$log_path" "$status_path" "$status_tmp" "$launch_stdout" "$launch_stderr" "$GUI_JOB_PLIST"; do
         [[ ! -e "$path" ]] || fail "GUI command artifact already exists: $path"
     done
     label="com.detours.qualification.$(uuidgen)"
@@ -33,15 +38,14 @@ run_gui_command() {
     active_job_file="$(run_dir)/active-gui-job"
     [[ ! -e "$active_job_file" ]] || fail "another GUI qualification job is already recorded"
     printf '%s\n' "$label" > "$active_job_file"
-    trap 'launchctl remove "$label" 2>/dev/null || true; rm -f -- "$active_job_file"; exit 130' HUP INT TERM
+    trap 'launchctl bootout "gui/$(id -u)/$label" 2>/dev/null || true; rm -f -- "$active_job_file"; exit 130' HUP INT TERM
     exited_without_status_at=0
     supervision_started_epoch="$(date +%s)"
     last_progress_epoch="$supervision_started_epoch"
-    if ! launchctl submit \
-        -l "$label" \
-        -o "$launch_stdout" \
-        -e "$launch_stderr" \
-        -- "$SCRIPT_DIR/qualification-gui-command.sh" "$log_path" "$status_path" "$@"; then
+    write_gui_job_plist "$GUI_JOB_PLIST" "$label" "$launch_stdout" "$launch_stderr" \
+        "$SCRIPT_DIR/qualification-gui-command.sh" "$log_path" "$status_path" "$@" || \
+        fail "GUI qualification job configuration failed"
+    if ! launchctl bootstrap "gui/$(id -u)" "$GUI_JOB_PLIST"; then
         rm -f -- "$active_job_file"
         trap - HUP INT TERM
         fail "GUI qualification job could not be submitted: $label"
@@ -70,14 +74,14 @@ run_gui_command() {
         fi
         if [[ -n "$diagnostic_prompt" ]]; then
             printf '%s\n' "$diagnostic_prompt" >&2
-            launchctl remove "$label" 2>/dev/null || true
+            launchctl bootout "gui/$(id -u)/$label" 2>/dev/null || true
             rm -f -- "$active_job_file"
             trap - HUP INT TERM
             fail "installed run reported a macOS consent prompt"
         fi
         if [[ -n "$diagnostic_failure" ]]; then
             printf '%s\n' "$diagnostic_failure" >&2
-            launchctl remove "$label" 2>/dev/null || true
+            launchctl bootout "gui/$(id -u)/$label" 2>/dev/null || true
             rm -f -- "$active_job_file"
             trap - HUP INT TERM
             fail "installed run reported a test failure"
@@ -94,7 +98,7 @@ run_gui_command() {
         fi
         if [[ -n "${QUALIFICATION_BLOCKING_DEADLINE_EPOCH:-}" ]] \
             && (( $(date +%s) >= QUALIFICATION_BLOCKING_DEADLINE_EPOCH )); then
-            launchctl remove "$label" 2>/dev/null || true
+            launchctl bootout "gui/$(id -u)/$label" 2>/dev/null || true
             rm -f -- "$active_job_file"
             trap - HUP INT TERM
             fail "GUI qualification job exceeded the blocking layer deadline: $label"
@@ -112,7 +116,7 @@ run_gui_command() {
             if (( exited_without_status_at == 0 )); then
                 exited_without_status_at="$attempt"
             elif (( attempt - exited_without_status_at >= 10 )); then
-                launchctl remove "$label" 2>/dev/null || true
+                launchctl bootout "gui/$(id -u)/$label" 2>/dev/null || true
                 rm -f -- "$active_job_file"
                 fail "GUI qualification wrapper exited without writing status: $label"
             fi
@@ -120,18 +124,18 @@ run_gui_command() {
         sleep 0.1
     done
     if [[ ! -f "$status_path" ]]; then
-        launchctl remove "$label" 2>/dev/null || true
+        launchctl bootout "gui/$(id -u)/$label" 2>/dev/null || true
         rm -f -- "$active_job_file"
         fail "GUI qualification job timed out: $label"
     fi
     command_status="$(cat "$status_path")"
     if [[ ! "$command_status" =~ ^[0-9]+$ ]]; then
-        launchctl remove "$label" 2>/dev/null || true
+        launchctl bootout "gui/$(id -u)/$label" 2>/dev/null || true
         rm -f -- "$active_job_file"
         trap - HUP INT TERM
         fail "GUI qualification job wrote an invalid status"
     fi
-    launchctl remove "$label" 2>/dev/null || true
+    launchctl bootout "gui/$(id -u)/$label" 2>/dev/null || true
     rm -f -- "$active_job_file"
     trap - HUP INT TERM
     if [[ -s "$launch_stdout" ]]; then

@@ -8,6 +8,7 @@ set -euo pipefail
 usage() {
     printf 'Usage: %s live <parent-pid> <project-dir> <commit> <run-id> <evidence-dir>\n' "$0" >&2
     printf '       %s replay <input-log> <evidence-dir>\n' "$0" >&2
+    printf '       %s gui-test <parent-pid> <project-dir> <job-label> <evidence-dir>\n' "$0" >&2
     exit 64
 }
 
@@ -104,6 +105,18 @@ run_live() {
     trap 'cleanup; exit 0' HUP INT TERM
     trap cleanup EXIT
 
+    cancel_run() {
+        if [[ -n "${GUI_TEST_JOB_LABEL:-}" ]]; then
+            launchctl bootout "gui/$(id -u)/$GUI_TEST_JOB_LABEL" \
+                > "$evidence_dir/cancel.log" 2>&1 || true
+        else
+            "$project_dir/resources/scripts/qualification.sh" cancel \
+                --commit "$commit" --run-id "$run_id" \
+                > "$evidence_dir/cancel.log" 2>&1 || true
+        fi
+        kill -TERM "$parent_pid" 2>/dev/null || true
+    }
+
     /usr/bin/log stream --style compact --level info \
         --predicate 'process == "tccd" && eventMessage CONTAINS "display_prompt"' \
         > "$tccd_log" 2> "$evidence_dir/stream-stderr.log" &
@@ -131,10 +144,7 @@ run_live() {
         if [[ -f "$visible_incident" ]]; then
             line="$(head -1 "$visible_incident")"
             write_incident prompt_detected "$line" "$evidence_dir/incident.env"
-            "$project_dir/resources/scripts/qualification.sh" cancel \
-                --commit "$commit" --run-id "$run_id" \
-                > "$evidence_dir/cancel.log" 2>&1 || true
-            kill -TERM "$parent_pid" 2>/dev/null || true
+            cancel_run
             exit 90
         fi
         [[ -f "$visible_ready" ]] && break
@@ -162,20 +172,14 @@ run_live() {
         fi
         if [[ -n "$line" ]] && contains_prompt_event "$line"; then
             write_incident prompt_detected "$line" "$evidence_dir/incident.env"
-            "$project_dir/resources/scripts/qualification.sh" cancel \
-                --commit "$commit" --run-id "$run_id" \
-                > "$evidence_dir/cancel.log" 2>&1 || true
-            kill -TERM "$parent_pid" 2>/dev/null || true
+            cancel_run
             exit 90
         fi
         if ! kill -0 "$stream_pid" 2>/dev/null || ! kill -0 "$visible_pid" 2>/dev/null; then
             write_incident guard_failed \
                 'a prompt-detection channel ended while the qualification parent was active' \
                 "$evidence_dir/incident.env"
-            "$project_dir/resources/scripts/qualification.sh" cancel \
-                --commit "$commit" --run-id "$run_id" \
-                > "$evidence_dir/cancel.log" 2>&1 || true
-            kill -TERM "$parent_pid" 2>/dev/null || true
+            cancel_run
             exit 91
         fi
         sleep 0.1
@@ -184,6 +188,11 @@ run_live() {
 }
 
 case "${1:-}" in
+    gui-test)
+        [[ $# -eq 5 && "$4" =~ ^com\.detours\.gui-unit\.[A-Fa-f0-9-]+$ ]] || usage
+        GUI_TEST_JOB_LABEL="$4"
+        run_live "$2" "$3" "" "" "$5"
+        ;;
     live)
         [[ $# -eq 6 ]] || usage
         run_live "$2" "$3" "$4" "$5" "$6"
