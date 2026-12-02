@@ -177,6 +177,12 @@ final class PreferencesTests: XCTestCase {
         XCTAssertTrue(saved.fileListBanding)
         XCTAssertEqual(saved.dockIcon, .deepSea)
 
+        for choice in [DockIcon.switchback, .detourD] {
+            SettingsManager.shared.dockIcon = choice
+            let stored = try XCTUnwrap(UserDefaults.standard.data(forKey: "Detours.Settings"))
+            XCTAssertEqual(try JSONDecoder().decode(Settings.self, from: stored).dockIcon, choice)
+        }
+
         let invalidJSON = """
         {
           "fontSize": 14,

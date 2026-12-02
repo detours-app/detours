@@ -512,7 +512,7 @@ File lists have no stripes by default. Turn on **Row stripes** in Preferences �
 
 ### Dock Icon
 
-Preferences → Appearance → **Dock icon** offers Default and **Deep sea**. Deep sea replaces the icon in the Dock and the app switcher while Detours runs. Finder, Launchpad and Spotlight always show the default icon, and the Dock shows it again after Detours quits.
+Preferences → Appearance → **Dock icon** offers **Default**, **Deep sea**, **Switchback** and **Detour D**. Alternate icons replace the icon in the Dock and the app switcher while Detours runs, and the choice returns when Detours reopens. Finder, Launchpad and Spotlight show the default icon, and the Dock shows it again after Detours quits.
 
 ### Date Formats
 
@@ -545,7 +545,7 @@ Open with **Cmd-,** (or Detours menu → Preferences)
 - File-list density: Compact, Comfortable, or Spacious
 - Row stripes
 - Date format customization
-- Dock icon: Default or Deep sea
+- Dock icon choices are Default, Deep sea, Switchback or Detour D
 
 ### Shortcuts
 
