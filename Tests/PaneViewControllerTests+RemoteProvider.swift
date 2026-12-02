@@ -93,7 +93,8 @@ extension PaneViewControllerTests {
         pane.tabBarDidReceiveFileDrop(urls: [source], to: destination, at: pane.selectedTabIndex, operation: operation)
 
         let published = remote.appendingPathComponent(source.lastPathComponent)
-        waitUntil(FileManager.default.fileExists(atPath: published.path))
+        let didPublish = await waitForFile(at: published, exists: true)
+        XCTAssertTrue(didPublish)
         XCTAssertEqual(try String(contentsOf: published, encoding: .utf8), "remote payload")
         XCTAssertEqual(try String(contentsOf: source, encoding: .utf8), "remote payload")
         XCTAssertFalse(FileManager.default.fileExists(atPath: oldLocal.appendingPathComponent(source.lastPathComponent).path))
