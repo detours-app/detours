@@ -103,36 +103,50 @@ extension WindowsAcceptedOperationLiveTests {
     }
 
     func testAcceptedRarMatchesFixtureManifest() async throws {
+        NSLog("Windows RAR stage create fixture")
         let fixture = try await RarWindowsFixture.create()
         do {
             for archive in try RarTestCorpus.load().archives where archive.expectedRefusal == nil {
-                print("Windows RAR family: \(archive.id)")
+                func logStage(_ stage: String) { NSLog("Windows RAR %@ stage %@", archive.id, stage) }
+                logStage("stage parts")
                 let parts = try await fixture.stage(archive, folder: archive.id)
                 let selected = try XCTUnwrap(parts.last)
                 if archive.password != nil {
+                    logStage("request layout without password")
                     let reply = try await fixture.send(.archiveLayout(location: fixture.location(selected), format: "rar", password: nil))
                     XCTAssertEqual(reply, .archivePasswordRequired)
                 }
+                logStage("request layout")
                 let layout = try await fixture.layout(selected, password: archive.password)
                 XCTAssertEqual(layout.rarSources, parts.map(fixture.location))
                 XCTAssertEqual(layout.singleRoot, archive.rootName)
                 let destination = archive.id + "/result"
+                logStage("accept extraction")
                 let identity = try await fixture.accept(layout, destination: destination, encrypted: archive.password != nil)
+                logStage("prepare extraction")
                 let ready = try await fixture.receipt(.prepareArchive(identity: identity, password: archive.password))
                 XCTAssertEqual(ready.phase, .readyToCommit, ready.failure ?? archive.id)
                 XCTAssertTrue(ready.contentVerified)
+                logStage("verify destination missing")
                 try await fixture.assertMissing(destination)
+                logStage("commit extraction")
                 let committed = try await fixture.receipt(.commit(identity))
                 XCTAssertEqual(committed.outcome, .committed, committed.failure ?? archive.id)
                 XCTAssertEqual(committed.effects.count, 1)
+                logStage("verify extracted contents")
                 try await fixture.verify(archive, destination: destination)
+                logStage("repeat commit")
                 let repeated = try await fixture.send(.commit(identity))
                 XCTAssertEqual(repeated, .receipt(committed))
+                logStage("verify source layout")
                 let after = try await fixture.layout(selected, password: archive.password)
                 XCTAssertEqual(after.rarObservations, layout.rarObservations)
+                logStage("complete")
             }
+            NSLog("Windows RAR stage clean fixture")
             try await fixture.cleanup()
         } catch {
+            NSLog("Windows RAR stage clean failed fixture")
             do { try await fixture.cleanup() } catch { XCTFail("RAR fixture cleanup failed: \(error)") }
             throw error
         }
