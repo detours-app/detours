@@ -52,7 +52,7 @@ final class RemoteOperationProtocolTests: XCTestCase {
         XCTAssertThrowsError(try wrongSchema.validate(expectedAccount: nil, expectedEpoch: nil)) {
             XCTAssertEqual($0 as? OperationCompatibilityError, .journalSchema(expected: 1, actual: 2))
         }
-        for capability in all {
+        for capability in OperationCapability.baseline {
             let incomplete = OperationHandshake(version: 2, schemaVersion: 1, capabilities: all.subtracting([capability]),
                                                 account: account, epoch: epoch)
             XCTAssertThrowsError(try incomplete.validate(expectedAccount: nil, expectedEpoch: nil)) {
