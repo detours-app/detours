@@ -10,6 +10,7 @@ actor GitStatusProvider {
 
     private var cache: [URL: CachedStatus] = [:]
     private var activeRequests: [URL: UUID] = [:]
+    private var directoryInvalidations: [URL: UUID] = [:]
     private var invalidationGeneration = UUID()
     private let cacheTTL: TimeInterval = 5.0
     private let commandRunner: CommandRunner?
@@ -32,9 +33,11 @@ actor GitStatusProvider {
            Date().timeIntervalSince(cached.timestamp) < cacheTTL {
             return cached.statuses
         }
+        cache.removeValue(forKey: directory)
 
         let requestID = UUID()
         let generation = invalidationGeneration
+        let directoryGeneration = directoryInvalidations[directory]
         activeRequests[directory] = requestID
         defer {
             if activeRequests[directory] == requestID {
@@ -45,20 +48,23 @@ actor GitStatusProvider {
         // Check if this is a git repo
         let isRepository = await isGitRepository(directory)
         guard !Task.isCancelled else { return [:] }
-        guard generation == invalidationGeneration, activeRequests[directory] == requestID else {
+        guard generation == invalidationGeneration, directoryGeneration == directoryInvalidations[directory] else {
             return cache[directory]?.statuses ?? [:]
         }
         guard isRepository else {
-            cache[directory] = CachedStatus(statuses: [:], timestamp: Date())
-            return [:]
+            if activeRequests[directory] == requestID {
+                cache[directory] = CachedStatus(statuses: [:], timestamp: Date())
+            }
+            return cache[directory]?.statuses ?? [:]
         }
 
         // Run git status
         let statuses = await runGitStatus(in: directory)
         guard !Task.isCancelled else { return [:] }
-        guard generation == invalidationGeneration, activeRequests[directory] == requestID else {
+        guard generation == invalidationGeneration, directoryGeneration == directoryInvalidations[directory] else {
             return cache[directory]?.statuses ?? [:]
         }
+        guard activeRequests[directory] == requestID else { return cache[directory]?.statuses ?? statuses }
         cache[directory] = CachedStatus(statuses: statuses, timestamp: Date())
         return statuses
     }
@@ -77,6 +83,7 @@ actor GitStatusProvider {
     func invalidateCache(for directory: URL) {
         cache.removeValue(forKey: directory)
         activeRequests.removeValue(forKey: directory)
+        directoryInvalidations[directory] = UUID()
     }
 
     func invalidateCache(for directory: Location) {
@@ -88,6 +95,7 @@ actor GitStatusProvider {
     func invalidateAllCaches() {
         cache.removeAll()
         activeRequests.removeAll()
+        directoryInvalidations.removeAll()
         invalidationGeneration = UUID()
     }
 
