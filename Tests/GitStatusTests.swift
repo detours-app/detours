@@ -41,6 +41,51 @@ final class GitStatusTests: XCTestCase {
         XCTAssertEqual(normalizedStatusByPath(statuses)[gitStatusPath(file)], .untracked)
     }
 
+    func testDirectoryInvalidationRejectsSuspendedOlderStatus() async {
+        await assertSuspendedOlderStatusCannotReplaceFreshCache { provider, root in
+            await provider.invalidateCache(for: root)
+        }
+    }
+
+    func testGlobalInvalidationRejectsSuspendedOlderStatus() async {
+        await assertSuspendedOlderStatusCannotReplaceFreshCache { provider, _ in
+            await provider.invalidateAllCaches()
+        }
+    }
+
+    func testNewerRequestRejectsSuspendedOlderStatus() async {
+        await assertSuspendedOlderStatusCannotReplaceFreshCache { _, _ in }
+    }
+
+    func testNewerRepositoryProbeRejectsSuspendedNegativeResult() async {
+        await assertSuspendedOlderStatusCannotReplaceFreshCache(pauseRepositoryProbe: true) { provider, root in
+            await provider.invalidateCache(for: root)
+        }
+    }
+
+    private func assertSuspendedOlderStatusCannotReplaceFreshCache(
+        pauseRepositoryProbe: Bool = false,
+        invalidate: @Sendable (GitStatusProvider, URL) async -> Void
+    ) async {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let commands = SuspendedGitCommands(root: root, pauseRepositoryProbe: pauseRepositoryProbe)
+        let provider = GitStatusProvider(commandRunner: { await commands.run($0, in: $1) })
+        let older = Task { await provider.status(for: root) }
+        await commands.waitForSuspendedRootLookup()
+
+        await invalidate(provider, root)
+        let fresh = await provider.status(for: root)
+        await commands.releaseRootLookup()
+        let resumed = await older.value
+        let cached = await provider.status(for: root)
+
+        XCTAssertEqual(fresh, [root.appendingPathComponent("fresh.txt"): .untracked])
+        XCTAssertEqual(resumed, fresh)
+        XCTAssertEqual(cached, fresh)
+        let count = await commands.statusCount
+        XCTAssertEqual(count, pauseRepositoryProbe ? 1 : 2)
+    }
+
     func testGitStatusNonRepo() async throws {
         // Create a temp directory that is NOT a git repo
         let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -253,4 +298,59 @@ private func runGit(_ arguments: [String], in directory: URL) throws {
     try process.run()
     process.waitUntilExit()
     XCTAssertEqual(process.terminationStatus, 0, "git \(arguments.joined(separator: " "))")
+}
+
+private actor SuspendedGitCommands {
+    let root: URL
+    let pauseRepositoryProbe: Bool
+    private(set) var statusCount = 0
+    private var didSuspend = false
+    private var suspensionWaiter: CheckedContinuation<Void, Never>?
+    private var suspendedRootLookup: CheckedContinuation<Void, Never>?
+
+    init(root: URL, pauseRepositoryProbe: Bool) {
+        self.root = root
+        self.pauseRepositoryProbe = pauseRepositoryProbe
+    }
+
+    func run(_ arguments: [String], in directory: URL) async -> Data? {
+        guard directory == root else { return nil }
+        switch arguments {
+        case ["rev-parse", "--is-inside-work-tree"]:
+            if pauseRepositoryProbe, !didSuspend {
+                await suspendLookup()
+                return Data("false\n".utf8)
+            }
+            return Data("true\n".utf8)
+        case ["status", "--porcelain", "-uall"]:
+            statusCount += 1
+            return Data((!pauseRepositoryProbe && statusCount == 1 ? "?? stale.txt\n" : "?? fresh.txt\n").utf8)
+        case ["rev-parse", "--show-toplevel"]:
+            if !pauseRepositoryProbe, statusCount == 1 {
+                await suspendLookup()
+            }
+            return Data((root.path + "\n").utf8)
+        default:
+            return nil
+        }
+    }
+
+    private func suspendLookup() async {
+        await withCheckedContinuation { continuation in
+            suspendedRootLookup = continuation
+            didSuspend = true
+            suspensionWaiter?.resume()
+            suspensionWaiter = nil
+        }
+    }
+
+    func waitForSuspendedRootLookup() async {
+        guard !didSuspend else { return }
+        await withCheckedContinuation { suspensionWaiter = $0 }
+    }
+
+    func releaseRootLookup() {
+        suspendedRootLookup?.resume()
+        suspendedRootLookup = nil
+    }
 }
