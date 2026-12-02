@@ -5,6 +5,25 @@ final class GitStatusTests: XCTestCase {
 
     // MARK: - GitStatusProvider Tests
 
+    func testLargeStatusOutputDoesNotBlockFollowingRequest() async throws {
+        let projectDir = try makeGitRepository()
+        defer { cleanupTempDirectory(projectDir) }
+        let longName = String(repeating: "x", count: 100)
+        for index in 0..<2_000 {
+            _ = try createTestFile(in: projectDir, name: "\(longName)-\(index).txt")
+        }
+        let provider = GitStatusProvider()
+
+        let statuses = await provider.status(for: projectDir)
+        XCTAssertEqual(statuses.count, 2_000)
+        let following = try createTestFile(in: projectDir, name: "following.txt")
+        await provider.invalidateCache(for: projectDir)
+        let next = await provider.status(for: projectDir)
+
+        XCTAssertEqual(next.count, 2_001)
+        XCTAssertEqual(normalizedStatusByPath(next)[gitStatusPath(following)], .untracked)
+    }
+
     func testGitStatusNonRepo() async throws {
         // Create a temp directory that is NOT a git repo
         let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

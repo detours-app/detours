@@ -4,6 +4,71 @@ import XCTest
 extension FileOperationQueueTests {
     // MARK: - Undo Tests
 
+    func testConflictRestoreRedoKeepsCompetingFileFastLane() async throws {
+        try await assertConflictRestoreRedoKeepsCompetingFile(heavy: false)
+    }
+
+    func testConflictRestoreRedoKeepsCompetingFileQueued() async throws {
+        try await assertConflictRestoreRedoKeepsCompetingFile(heavy: true)
+    }
+
+    private func assertConflictRestoreRedoKeepsCompetingFile(heavy: Bool) async throws {
+        let temp = try createTempDirectory()
+        defer { cleanupTempDirectory(temp) }
+        let prefix = "detours-undo-\(UUID().uuidString)"
+        defer { cleanUpOwnedTrashEntries(prefix: prefix) }
+        let file = try createTestFile(in: temp, name: "\(prefix).txt", content: "deleted item")
+        let manager = UndoManager()
+        manager.groupsByEvent = false
+        manager.beginUndoGrouping()
+        if heavy {
+            try await FileOperationQueue.shared.performDelete(items: [file], undoManager: manager)
+        } else {
+            try await FileOperationQueue.shared.performFastDelete(items: [file], undoManager: manager)
+        }
+        manager.endUndoGrouping()
+        try Data("competing item".utf8).write(to: file)
+
+        manager.undo()
+        let restored = temp.appendingPathComponent("\(prefix) 2.txt")
+        XCTAssertEqual(try String(contentsOf: restored, encoding: .utf8), "deleted item")
+        XCTAssertTrue(manager.canRedo)
+        manager.redo()
+
+        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), "competing item")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: restored.path))
+    }
+
+    func testRestoreRelativeLinkFromTrashPreservesItsTargetText() throws {
+        let temp = try createTempDirectory()
+        defer { cleanupTempDirectory(temp) }
+        let prefix = "detours-link-\(UUID().uuidString)"
+        defer { cleanUpOwnedTrashEntries(prefix: prefix) }
+        let target = try createTestFile(in: temp, name: "target.txt", content: "target stays")
+        let link = temp.appendingPathComponent(prefix)
+        try FileManager.default.createSymbolicLink(atPath: link.path, withDestinationPath: "target.txt")
+        var trashed: NSURL?
+        try FileManager.default.trashItem(at: link, resultingItemURL: &trashed)
+        let trashURL = try XCTUnwrap(trashed as URL?)
+
+        XCTAssertNoThrow(try FileOperationQueue.shared.restoreFromTrashSync(items: [(link, trashURL)]))
+
+        XCTAssertEqual(try FileManager.default.destinationOfSymbolicLink(atPath: link.path), "target.txt")
+        XCTAssertEqual(try String(contentsOf: target, encoding: .utf8), "target stays")
+    }
+
+    private func cleanUpOwnedTrashEntries(prefix: String) {
+        let trash = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".Trash")
+        do {
+            let entries = try FileManager.default.contentsOfDirectory(at: trash, includingPropertiesForKeys: nil)
+            for entry in entries where entry.lastPathComponent.hasPrefix(prefix) {
+                try FileManager.default.removeItem(at: entry)
+            }
+        } catch {
+            XCTFail("Could not clean up this test's Trash entries: \(error)")
+        }
+    }
+
     func testDeleteUndo() async throws {
         let temp = try createTempDirectory()
         defer { cleanupTempDirectory(temp) }
