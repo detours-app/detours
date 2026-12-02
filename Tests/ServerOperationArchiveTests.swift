@@ -55,7 +55,8 @@ final class ServerOperationArchiveTests: XCTestCase {
                            try parent.manifest(Data(legacyExtracted.lastPathComponent.utf8), progress: { _ in }).proof)
             let attributes = try FileManager.default.attributesOfItem(atPath: extracted.appendingPathComponent("first/nested/émoji 📁.txt").path)
             XCTAssertEqual((attributes[.posixPermissions] as? NSNumber)?.intValue, 0o640)
-            XCTAssertEqual(attributes[.modificationDate] as? Date, fixture.modified)
+            XCTAssertEqual(attributes[.modificationDate] as? Date, fixture.modified,
+                           "Archive timestamp round trip for \(format.rawValue), encrypted=\(encrypted)")
             if encrypted {
                 XCTAssertThrowsError(try ArchiveOperations().extractArchive(archive: fixture.destination.path, password: "wrong fixture password")) {
                     XCTAssertEqual($0 as? ArchiveOperationsError, .wrongPassword)
