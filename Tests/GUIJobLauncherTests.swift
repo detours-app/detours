@@ -27,6 +27,13 @@ final class GUIJobLauncherTests: XCTestCase {
         XCTAssertTrue(result.output.contains("post-run prompt audit found a visible dialog"), result.output)
     }
 
+    func testGUIUnitJobRejectsDetectorFailureDuringShutdown() throws {
+        let result = try runGUIUnitScenario("shutdown-failure")
+
+        XCTAssertNotEqual(result.status, 0)
+        XCTAssertTrue(result.output.contains("prompt sentry did not stop cleanly"), result.output)
+    }
+
     func testOneShotCommandPreservesFailureAndArguments() throws {
         let fixture = try makeFixture()
         defer { try? FileManager.default.removeItem(at: fixture) }
@@ -124,7 +131,16 @@ final class GUIJobLauncherTests: XCTestCase {
     sleep 60 &
     VISIBLE=$!
     cleanup() { kill "$STREAM" "$VISIBLE" 2>/dev/null || true; wait 2>/dev/null || true; }
-    trap 'cleanup; exit 0' TERM INT HUP
+    finish() {
+        [[ "$(cat "$ROOT/scenario")" != shutdown-failure ]] || { cleanup; exit 91; }
+        [[ -f "$EVIDENCE/stop-requested.env" ]] || { cleanup; exit 91; }
+        kill -0 "$STREAM" 2>/dev/null || { cleanup; exit 91; }
+        kill -0 "$VISIBLE" 2>/dev/null || { cleanup; exit 91; }
+        cleanup
+        printf 'status=passed\n' > "$EVIDENCE/stopped.env"
+        exit 0
+    }
+    trap finish TERM INT HUP
     trap cleanup EXIT
     printf 'stream_pid=%s\nvisible_pid=%s\n' "$STREAM" "$VISIBLE" > "$EVIDENCE/ready.env"
     wait "$STREAM" || true
