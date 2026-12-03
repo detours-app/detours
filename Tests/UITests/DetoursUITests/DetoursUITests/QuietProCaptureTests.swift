@@ -201,18 +201,11 @@ final class QuietProCaptureTests: BaseUITest {
         let dock = XCUIApplication(bundleIdentifier: "com.apple.dock")
         let dockItems = dock.descendants(matching: .dockItem).matching(identifier: "Detours")
         XCTAssertTrue(dockItems.firstMatch.waitForExistence(timeout: 5), "Detours should be in the Dock while it runs")
-        attachScreenshot("dock-default-running", of: nil)
+        attachScreenshot("dock-sole-d-running", of: nil)
 
-        choosePreference(inPicker: "dockIconPicker", option: "Deep sea")
-        XCTAssertTrue(waitForCondition(timeout: 3) { (try? self.appAppearanceState())?.dockImageIsDeepSea == true }, "Deep sea should be applied")
-        sleep(1)
-        attachScreenshot("dock-deep-sea-running", of: nil)
-
-        // Quit with Deep sea chosen: any Detours the Dock still shows, among its recent apps, has
-        // the bundle's own icon again.
         app.terminate()
         sleep(1)
-        attachScreenshot("dock-after-quit-deep-sea-chosen", of: nil)
+        attachScreenshot("dock-sole-d-after-quit", of: nil)
         app.launch()
         XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 5), "Detours should relaunch")
 
@@ -229,9 +222,6 @@ final class QuietProCaptureTests: BaseUITest {
         }
         app.activate()
 
-        // Later tests in the same run start from the default icon.
-        choosePreference(inPicker: "dockIconPicker", option: "Default")
-        XCTAssertTrue(waitForCondition(timeout: 3) { (try? self.appAppearanceState())?.dockImageIsDeepSea == false }, "Default should be restored")
     }
 
     // MARK: - Scene

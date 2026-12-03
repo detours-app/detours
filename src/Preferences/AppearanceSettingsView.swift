@@ -5,7 +5,6 @@ struct AppearanceSettingsView: View {
     @State private var fontSize: Int = SettingsManager.shared.fontSize
     @State private var fileListRowDensity: FileListRowDensity = SettingsManager.shared.fileListRowDensity
     @State private var fileListBanding: Bool = SettingsManager.shared.fileListBanding
-    @State private var dockIcon: DockIcon = SettingsManager.shared.dockIcon
     @State private var dateFormatCurrentYear: String = SettingsManager.shared.dateFormatCurrentYear
     @State private var dateFormatOtherYears: String = SettingsManager.shared.dateFormatOtherYears
 
@@ -78,19 +77,6 @@ struct AppearanceSettingsView: View {
                             .foregroundStyle(Color(ThemeManager.shared.currentTheme.errorText))
                             .font(.caption)
                     }
-                }
-            }
-
-            Section("Dock Icon") {
-                Picker("Dock icon", selection: $dockIcon) {
-                    ForEach(DockIcon.allCases, id: \.self) { icon in
-                        Text(icon.displayName).tag(icon)
-                    }
-                }
-                .pickerStyle(.menu)
-                .accessibilityIdentifier("dockIconPicker")
-                .onChange(of: dockIcon) { _, newValue in
-                    SettingsManager.shared.dockIcon = newValue
                 }
             }
 

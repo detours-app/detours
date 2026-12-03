@@ -53,7 +53,7 @@ const html = `<!doctype html>
 <body>
 <a class="skip" href="#guide">Skip to guide</a>
 <header class="topbar"><div class="topbar-inner">
-<a class="brand" href="#detours-user-guide"><img src="${png(new URL('../icons/DeepSeaDock.png', docs))}" alt="" width="52" height="52">Detours</a>
+<a class="brand" href="#detours-user-guide"><img src="${png(new URL('../icons/Detours.png', docs))}" alt="" width="52" height="52">Detours</a>
 <nav aria-label="Project"><a href="https://github.com/detours-app/detours">GitHub</a><a href="#keyboard-shortcuts-reference">Shortcuts</a></nav>
 </div></header>
 <div class="layout">

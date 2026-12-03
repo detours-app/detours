@@ -164,35 +164,24 @@ final class PreferencesTests: XCTestCase {
         }
     }
 
-    func testBandingAndDockIconDefaults() async throws {
+    func testRowBandingIgnoresRetiredIconSetting() async throws {
         XCTAssertFalse(Settings().fileListBanding, "Row stripes should default to off")
-        XCTAssertEqual(Settings().dockIcon, .standard, "The Dock icon should default to the default icon")
         XCTAssertFalse(SettingsManager.shared.fileListBanding)
-        XCTAssertEqual(SettingsManager.shared.dockIcon, .standard)
-
         SettingsManager.shared.fileListBanding = true
-        SettingsManager.shared.dockIcon = .deepSea
         let data = try XCTUnwrap(UserDefaults.standard.data(forKey: "Detours.Settings"))
-        let saved = try JSONDecoder().decode(Settings.self, from: data)
-        XCTAssertTrue(saved.fileListBanding)
-        XCTAssertEqual(saved.dockIcon, .deepSea)
+        XCTAssertTrue(try JSONDecoder().decode(Settings.self, from: data).fileListBanding)
 
-        for choice in [DockIcon.switchback, .detourD] {
-            SettingsManager.shared.dockIcon = choice
-            let stored = try XCTUnwrap(UserDefaults.standard.data(forKey: "Detours.Settings"))
-            XCTAssertEqual(try JSONDecoder().decode(Settings.self, from: stored).dockIcon, choice)
+        for previousChoice in ["standard", "deepSea", "switchback", "detourD", "neon"] {
+            let legacy = Data("{\"fontSize\":14,\"fileListBanding\":true,\"dockIcon\":\"\(previousChoice)\"}".utf8)
+            let settings = try JSONDecoder().decode(Settings.self, from: legacy)
+            XCTAssertTrue(settings.fileListBanding)
+            XCTAssertEqual(settings.fontSize, 14)
+            let encoded = try JSONEncoder().encode(settings)
+            let object = try XCTUnwrap(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+            XCTAssertNil(object["dockIcon"], "Retired icon choices must not be saved again")
         }
-
-        let invalidJSON = """
-        {
-          "fontSize": 14,
-          "fileListBanding": "yes",
-          "dockIcon": "neon"
-        }
-        """
-        let invalid = try JSONDecoder().decode(Settings.self, from: Data(invalidJSON.utf8))
-        XCTAssertFalse(invalid.fileListBanding, "Invalid stripes data should fall back to off")
-        XCTAssertEqual(invalid.dockIcon, .standard, "An unknown Dock icon should fall back to the default icon")
+        let invalid = try JSONDecoder().decode(Settings.self, from: Data("{\"fontSize\":14,\"fileListBanding\":\"yes\"}".utf8))
+        XCTAssertFalse(invalid.fileListBanding)
         XCTAssertEqual(invalid.fontSize, 14)
     }
 

@@ -70,7 +70,7 @@ The specialist review uses the local test-engineer and code-quality-reviewer bri
 - [x] **C1** Consolidate navigation and reconnect state in PaneTab, remove pane-owned remote dictionaries and update all tab callers and the domain glossary.
 - [x] **C2** Move real remote connection assembly and resource registration into RemoteConnectionRegistry and route UI and recovery through it.
 - [x] **C3** Add operation-specific native Undo execution results, integrate local and accepted Undo handlers and remove global callback interception from their tests.
-- [ ] **C4** Make the approved Detour D artwork the sole bundled app icon and remove runtime icon selection, its settings and obsolete alternate assets.
+- [ ] **C4** Make the approved Detour D artwork the sole bundled app icon and remove runtime icon selection, its settings and alternate asset bundling.
 - [ ] **C5** Check the public release workflow, version evidence and screenshot requirements. Capture updated release screenshots on Foundry where the maintained process requires them. Prepare a concrete release handoff without publishing before the architecture and icon work is complete.
 - [ ] **C6** Review the complete change, reconcile documentation and qualification traceability, deliver the verified signed app and archive this spec.
 
@@ -89,7 +89,7 @@ All executable checks, fixtures and probes run on Foundry. Use existing tests wh
 - [ ] **T9** (C6) Run code-review against the review base, SwiftLint, documentation validation and the qualification matrix audit.
 - [ ] **T10** (C6) Verify the intact signed app on Foundry, install it on Enigma once and confirm the installed executable and signature.
 
-- [ ] **T11** (C4) Verify the sole Detour D icon in the built catalog and installed app on Foundry, remove obsolete icon-choice assertions and run the existing focused settings and icon cases that remain relevant. Confirm Appearance has no icon picker through the existing guarded preferences case.
+- [ ] **T11** (C4) Verify the sole Detour D icon in the built catalog and installed app on Foundry. Run PreferencesTests/testRowBandingIgnoresRetiredIconSetting and guarded activation LOCAL_ROOT with QuietProUITests/testAppIconHasNoPreference and QuietProCaptureTests/testCaptureAppIcons individually. Confirm Appearance has no picker, old saved choices are ignored and the Dock and Finder show the approved artwork.
 - [ ] **T12** (C5) Read the maintained release and screenshot workflows, inspect the release diff and current public assets, and validate any refreshed screenshots on Foundry. Record the concrete release requirements.
 
 ## Build Log
@@ -109,3 +109,5 @@ All executable checks, fixtures and probes run on Foundry. Use existing tests wh
 - **T4** All 98 focused native Undo, accepted-operation, Trash and file-queue cases passed on Foundry at 9d11062c with zero failures. Grouped errors drain all work, tab results remain independent, synchronous Redo registration and observer callbacks retain their contracts.
 
 - **C3 and T5** Both existing Windows reversal cases passed at 9d11062c through native execution results. Copy and move passed in 146.115 seconds and Trash in 32.174 seconds. Strengthened native failure and accepted-operation checks then passed all 16 cases at 96c03358. The final installed-app checks follow C4 so they exercise the sole-icon build too.
+
+- **C4 implementation** The approved Detour D artwork now supplies the bundle icon with its existing native rendering settings. Removed the icon picker, saved icon choice, runtime replacement and switch-only diagnostics. Old saved values are ignored without changing other settings. Alternate concept files remain historical references and are no longer bundled. README and guide branding use the same D artwork.

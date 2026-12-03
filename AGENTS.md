@@ -118,12 +118,12 @@ Bounded single-case and blocking XCUI commands on Foundry do not need a separate
 
 ### App Icon
 
-`resources/icons/Detours.icon` is an Icon Composer document: `icon.json` and two SVG pane layers on a charcoal fill, with a dark specialisation and a tinted one that turns the panes white. Layers are 1024×1024 unmasked squares with no baked shadow; macOS adds the shape, margin, glass and shadow, and derives the clear style from the tinted specialisation.
+`resources/icons/Detours.icon` is the sole app icon. It contains `icon.json` and `Assets/Artwork.png`, the approved Detour D concept 18 prepared as a full-bleed 1024 by 1024 image. Preserve that artwork and teal colour. Additional glass, specular and internal shadow are disabled because the approved image already contains its material treatment. macOS supplies the enclosure and platform renditions. There is no icon picker, saved icon setting or runtime replacement.
 
 - **Preview** on Foundry with the SDK's `ictool`, located by `xcrun --find ictool`: `xcrun ictool resources/icons/Detours.icon --export-image --output-file Default.png --platform macOS --rendition Default --width 512 --height 512 --scale 1`, for each of Default, Dark, TintedLight, TintedDark, ClearLight and ClearDark. Its output has no margin.
 - **Build:** `build.sh` compiles `Detours.icon` and `Assets.xcassets` (the `AccentColor` set) with `actool` into `Assets.car` and `Detours.icns`, writes `CFBundleIconName`, `CFBundleIconFile` and `NSAccentColorName`, and stops when the catalog lacks the icon, its pre-26 renditions or the accent, because `actool` can exit 0 having written nothing.
 - **macOS 14 and 15** show the flattened pre-26 copies `actool` writes into `Assets.car`, since `CFBundleIconName` wins over `CFBundleIconFile`. There is no separate fallback to maintain.
-- **Deep-sea Dock icon:** `DeepSeaDock.png` (macOS 26 and later) and `DeepSeaDockPre26.png` (14 and 15) are the Teal 4 concept rendered by macOS, so their tile shape, margin and shadow match the default icon. To redo them, put the art in a one-layer `.icon` with glass, shadow and specular off, compile it with `actool` into a throwaway app bundle that has an executable, render the bundle with `NSWorkspace.shared.icon(forFile:)` at 1024 px for the macOS 26 image, and take `Bundle.image(forResource:)` from its catalog for the pre-26 image. `DockIconManager` shows the chosen image with `NSApp.applicationIconImage`; never modify the bundle at runtime, which breaks the signature and resets permissions.
+- **Public identity** `resources/icons/Detours.png` is the approved artwork rendered by macOS, with transparent surroundings, for README and guide branding. Alternate concept files are historical design references and are not bundled. Never modify the app bundle at runtime, which breaks its signature and resets permissions.
 
 ### Git
 

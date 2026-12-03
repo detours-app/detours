@@ -112,11 +112,6 @@ final class SettingsManager {
         set { settings.fileListBanding = newValue }
     }
 
-    var dockIcon: DockIcon {
-        get { settings.dockIcon }
-        set { settings.dockIcon = newValue }
-    }
-
     var dateFormatCurrentYear: String {
         get { settings.dateFormatCurrentYear }
         set { settings.dateFormatCurrentYear = newValue }

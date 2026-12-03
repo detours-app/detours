@@ -74,7 +74,7 @@ Evidence: the current [remote host guide](USER_GUIDE.md#remote-hosts), [remote q
 
 AirDrop and system sharing, iCloud browsing, network shares, drag-and-drop, familiar controls and light/dark appearance make Detours practical as a daily file manager. Compact density, optional row stripes, meaningful colour and restrained chrome keep attention on files.
 
-Design is part of the choice, not decorative packaging around a list of functions. Show it through real application captures. The deep-sea icon supplies a recognisable visual identity on the page; it should not imply that the optional Dock icon is the installed bundle's default icon.
+Design is part of the choice, not decorative packaging around a list of functions. Show it through real application captures. The approved teal Detour D icon identifies the app on the page and in the installed bundle.
 
 The app is free and MIT-licensed. State this near the download link as a useful fact, rather than making price the product's purpose.
 
@@ -98,7 +98,7 @@ The correction is not a longer slogan. It is a clear opening, ordered evidence a
 
 ## GitHub page structure
 
-1. Deep-sea icon, Detours name, a brief benefit-led introduction, download and documentation links, platform requirement and free/open-source status.
+1. Detour D icon, Detours name, a brief benefit-led introduction, download and documentation links, platform requirement and free/open-source status.
 2. Main workspace screenshot showing two populated striped panes, independent tabs, an expanded folder and Git status. Start with everyday local work.
 3. Navigation section with Cmd-P and a concise explanation of tabs, expansion and filtering.
 4. Preview section with a readable data table and rendered Markdown. Describe Office support without implying full application fidelity.
