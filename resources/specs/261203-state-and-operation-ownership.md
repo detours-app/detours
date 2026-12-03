@@ -25,7 +25,7 @@ Marco can move between local and remote folders, restore tabs and undo file work
 
 ### Acceptance Criteria
 
-- [ ] **A1** Moved and restored local, iCloud and remote tabs show their original destination, new tabs open the selected destination, and Back and Forward retain their existing behavior.
+- [x] **A1** Moved and restored local, iCloud and remote tabs show their original destination, new tabs open the selected destination, and Back and Forward retain their existing behavior.
 - [ ] **A2** Opening or recovering a remote connection reaches the correct host and folder on Unix and Windows.
 - [ ] **A3** Copy, move and Trash Undo restore the recorded files, and each tab keeps its own Undo and Redo history.
 - [ ] **A4** Each Undo finishes with its own success or failure, including grouped actions.
@@ -67,7 +67,7 @@ The specialist review uses the local test-engineer and code-quality-reviewer bri
 
 ### Implementation Plan
 
-- [ ] **C1** Consolidate navigation and reconnect state in PaneTab, remove pane-owned remote dictionaries and update all tab callers and the domain glossary.
+- [x] **C1** Consolidate navigation and reconnect state in PaneTab, remove pane-owned remote dictionaries and update all tab callers and the domain glossary.
 - [ ] **C2** Move real remote connection assembly and resource registration into RemoteConnectionRegistry and route UI and recovery through it.
 - [ ] **C3** Add operation-specific native Undo execution results, integrate local and accepted Undo handlers and remove global callback interception from their tests.
 - [ ] **C4** Review the complete change, reconcile documentation and qualification traceability, deliver the verified signed app and archive this spec.
@@ -76,7 +76,7 @@ The specialist review uses the local test-engineer and code-quality-reviewer bri
 
 All executable checks, fixtures and probes run on Foundry. Use existing tests where they cover the contract. Add only the module-level state and completion cases required to prove the newly exposed interfaces. Update Tests/TEST_LOG.md after every run and this spec after every completed step.
 
-- [ ] **T1** (C1) Run PaneTabTests and PaneViewControllerTests, including connected and pending tab transfer, history, breadcrumbs, remote header drop and restored selection and expansion.
+- [x] **T1** (C1) Run PaneTabTests and PaneViewControllerTests, including connected and pending tab transfer, history, breadcrumbs, remote header drop and restored selection and expansion.
 - [ ] **T2** (C2) Run RemoteHostSessionTests, RemoteConnectionStateStoreTests, RemoteConnectionTeardownTests and RestoredRemoteConnectionTests, adding focused owned-assembly cases where existing coverage does not cross that interface.
 - [ ] **T3** (C2) Run RemoteHostSessionLiveTests/testUnixPersistentSessionNegotiatesAndListsAfterReconnect and testWindowsSessionNegotiatesAndListsAfterReconnect individually through the production registry assembly.
 - [ ] **T4** (C3) Run OperationUndoManagerTests, AcceptedUndoTests, RemoteTrashUndoTests and FileOperationQueueTests, including grouped completion, error propagation, observer independence, conflict restoration, Redo and tab-owned history.
@@ -90,3 +90,5 @@ All executable checks, fixtures and probes run on Foundry. Use existing tests wh
 ## Build Log
 
 - **C1 implementation** PaneTab now owns its remote destination and derives its saved target, title, path and reconnect state. Removed both pane-owned dictionaries and their manual transfer. Model navigation can retain state before a file-list view exists. Existing remote breadcrumb and transfer cases use the production transitions, and focused state cases cover view-free history, reconnect readiness and new tabs while connecting. Foundry verification is next.
+
+- **C1 and T1** The signed Foundry build passed at a5e4a228 in 14.182 seconds. All 58 tab and pane cases passed with zero failures in 1.247 seconds, including the existing remote transfer, restore and drop contracts. SwiftLint and documentation lint passed.

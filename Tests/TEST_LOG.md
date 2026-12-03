@@ -2,6 +2,8 @@
 
 | Check | Commit | Result |
 | --- | --- | --- |
+| Ownership C1 tab and pane checks, 2026-12-03 | `a5e4a228` | PASS on Foundry. PaneTabTests and PaneViewControllerTests passed all 58 cases with zero failures in 1.247 seconds. Includes view-free destination/history, reconnect readiness, pending new tabs, connected and pending transfer, restoration and remote header drops. |
+| Ownership C1 signed build, 2026-12-03 | `a5e4a228` | PASS on Foundry through build.sh --debug --no-install in 14.182 seconds. Tab-owned remote destinations compiled and the app and bundled helpers signed successfully. |
 | Audit archive and cleanup verification, 2026-12-03 | `e9786202` | PASS. Foundry's qualification matrix audit passes all 102 capability rows after archiving the completed spec. Retained logs and reference fixture bytes under the final release qualification evidence. Removed all task-created Foundry temporary helpers, Windows probe, report profile, browser session and tunnel. Both machine checkouts are synchronized through ff-only pulls. |
 | Audit final delivered report browser check, 2026-12-03 | Delivery report | PASS in the Foundry browser at desktop and mobile widths. All 13 findings display Fixed with posture A, the installed-app result is present, there is no horizontal overflow and no external resources load. Closed the browser session, removed its profile and report copy, and stopped the tunnel. |
 | Audit verified Enigma delivery, 2026-12-03 | `c1751ad5` | PASS. Installed the intact signed Foundry release bundle and relaunched once. Strict signature and executable hash checks passed against the retained release manifest. PID 44650 runs the installed Applications executable. Later changes affect only tests and documentation. |
