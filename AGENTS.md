@@ -91,6 +91,10 @@ Run the full Foundry suite once as a final confirmation when the change spans sh
 - If a test fails, fix it. No "pre-existing" excuses.
 - **Any test marked FAIL in TEST_LOG.md must have a comment in the same table row explaining why** - no unexplained failures allowed
 
+### Windows test VM
+
+Before any live Windows test or qualification, run `atticus-vm status detours-windows` on Enigma. If stopped, run `atticus-vm start detours-windows` before testing. This is VM 707 on atticus and does not start automatically after atticus boots. Verify Foundry can reach the intended Windows guest over SSH before starting the test. Do not infer VM state from an earlier run. A skipped Windows test is not passing verification.
+
 ### UI Testing with XCUITest
 
 For repeatable installed-app UI tests, use XCUITest through the guarded Foundry qualification launcher. Follow `resources/docs/testing-runbook.md` and select one focused `installed-smoke` test during iteration. Do not invoke `resources/scripts/uitest.sh` directly; it is an implementation detail of the guarded runner and does not establish the mandatory prompt sentry or cleanup contract by itself.
