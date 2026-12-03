@@ -16,7 +16,7 @@
   <sub>Free and open source · macOS 14 Sonoma or later</sub>
 </p>
 
-![Two populated striped panes in Detours: expanded invoice folders on the left, a Git working tree on the right, and independent tabs above each](resources/docs/screenshot.png)
+![Detours with expanded invoices, a Git working tree and independent tabs in striped panes](resources/docs/screenshot.png)
 
 ## Keep your work in view
 
@@ -36,13 +36,19 @@ If a connection drops, Remote Operations keeps a record of what finished and wha
 
 ## Cmd-P. Straight to the file.
 
-Open Quick Open to return to recently and frequently visited folders, including places on connected servers. Each result shows its name and path; host badges distinguish remote locations from folders on your Mac.
+Open Quick Open to return to recently and frequently visited folders, including places on connected servers. Each result shows its name and path. Host badges distinguish remote locations from folders on your Mac.
 
-Start typing to find a file or folder. A local tab searches your Mac; a remote tab searches its host, with that host's recent places kept above the matching files. Matching characters are underlined in the path. Press **Ctrl-R** to search previous queries, or **Cmd-C** with no text selected to copy the selected destination's full path.
+<p align="center"><img src="resources/docs/quick-open.png" width="600" alt="Quick Open showing recent folders on the Mac and connected devtest host"></p>
+
+Start typing to find a file or folder on the active tab's Mac or remote host. Remote results keep that host's recent places above the matching files. Matching characters are underlined in the path. Press **Ctrl-R** to search previous queries, or **Cmd-C** with no text selected to copy the selected destination's full path.
+
+<p align="center"><img src="resources/docs/quick-open-remote.png" width="600" alt="Remote Quick Open results with matching paths and devtest host badges"></p>
 
 ## Space. See what's inside.
 
 Check the contents before opening another app. PDFs have a native reader with page thumbnails and zoom, and recent PDFs stay ready while you move between files. CSV and TSV files become readable tables. Code gets syntax highlighting. Markdown and HTML have rendered and source views. Images, Word (.docx) documents and Excel (.xlsx) spreadsheets have previews too, including files on supported remote hosts.
+
+![A two-page financial report in the native PDF reader with page thumbnails](resources/docs/preview-pdf.png)
 
 ![An invoice CSV rendered as a table in the dark Detours preview window](resources/docs/preview-data.png)
 
@@ -52,15 +58,15 @@ Check the contents before opening another app. PDFs have a native reader with pa
 
 <p align="center"><sub>Read the README without opening an editor. Switch to Source when you need the markup.</sub></p>
 
-Word and Excel previews are for inspection, not editing; spreadsheets show the first visible worksheet. See the [preview guide](https://detours-app.github.io/detours/USER_GUIDE.html#previews-space) for supported formats and limits.
+Word and Excel previews are for inspection. Spreadsheets show the first visible worksheet. See the [preview guide](https://detours-app.github.io/detours/USER_GUIDE.html#previews-space) for supported formats and limits.
 
 ## Pack it. Encrypt it. Send it.
 
 Create and extract **ZIP, 7Z, TAR.GZ, TAR.BZ2 and TAR.XZ** archives directly from your file list. Select the files, choose Archive, and pick a format. No separate archive app to switch to.
 
-Password-protect ZIP and 7Z archives. **Encrypted 7Z also hides the filenames** inside, not just the contents. For stronger encryption on your Mac, choose 7Z: local ZIP uses legacy password protection, not AES-256.
+Password-protect ZIP and 7Z archives. **Encrypted 7Z also hides the filenames** inside. For stronger encryption on your Mac, choose 7Z. Local ZIP uses legacy password protection rather than AES-256.
 
-Extract **RAR4 and RAR5**, including solid, password-protected and split archives. Keep every part together and open any recognized part; Detours extracts the set once. RAR is extraction-only, with no paid software required. It is built in on your Mac and supported Mac/Linux hosts; Windows hosts need compatible free 7-Zip installed.
+Extract **RAR4 and RAR5**, including solid, password-protected and split archives. Keep every part together and open any recognized part. Detours extracts the set once. RAR is extraction-only, with no paid software required. It is built in on your Mac and supported Mac/Linux hosts. Windows hosts need compatible free 7-Zip installed.
 
 Some formats require installed command-line tools. See the [archive guide](https://detours-app.github.io/detours/USER_GUIDE.html#archives-and-encryption) for encryption details and remote-host limits.
 
@@ -69,7 +75,7 @@ Some formats require installed command-line tools. See the [archive guide](https
 - **Undo per tab.** Copy, move, rename and Trash have undo, including supported remote operations. Each tab keeps its own history.
 - **Git status where the files are.** Recognise modified, staged, untracked and conflicted files by distinct markers, in local and remote repositories.
 - **Repeat the structure, not the contents.** Duplicate a folder hierarchy without its files, with optional year substitution for the next project or reporting period.
-- **Keep small jobs moving.** Rename a file or create a folder elsewhere while an unrelated large local copy runs. Progress and transfer speed stay visible in the status bar.
+- **Keep small jobs moving.** Rename a file or create a folder elsewhere while an unrelated large local copy runs. The status bar shows progress and transfer speed.
 
 ## At home on your Mac
 
