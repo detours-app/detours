@@ -143,6 +143,30 @@ def validate_inputs(batches, environment):
             raise ValueError("Set DETOURS_RAR_REFERENCE_7ZZ to the qualified full 7-Zip executable before this selection")
 
 
+async def terminate_tree(process):
+    rows = subprocess.check_output(["ps", "-Ao", "pid=,ppid="], text=True).splitlines()
+    parents = {int(row.split()[0]): int(row.split()[1]) for row in rows}
+    owned = [process.pid]
+    for parent in owned:
+        owned.extend(pid for pid, ancestor in parents.items() if ancestor == parent and pid not in owned)
+    for child in reversed(owned):
+        for action in (signal.SIGTERM, signal.SIGCONT):
+            try:
+                os.kill(child, action)
+            except ProcessLookupError:
+                pass
+    try:
+        await asyncio.wait_for(process.wait(), timeout=3)
+    except TimeoutError:
+        pass
+    for child in reversed(owned):
+        try:
+            os.kill(child, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+    await process.wait()
+
+
 async def execute_batches(batches, directory, jobs=2, command_factory=batch_command, emit=print, timeout=600):
     """Run independent products concurrently and keep shared host work serial."""
     semaphore = asyncio.Semaphore(jobs)
@@ -163,15 +187,13 @@ async def execute_batches(batches, directory, jobs=2, command_factory=batch_comm
                 emit(f"RUN {batch.name} {len(batch.tests)} tests", flush=True)
                 command = command_factory(batch)
                 log = directory / (batch.name + ".log")
-                if command[0] == "xcrun":
-                    command = ["/usr/bin/script", "-q", "-F", str(directory / (batch.name + ".raw.log")), *command]
                 environment = os.environ.copy()
                 for key in list(environment):
                     if key.startswith(("DOPPLER_", "CODESIGN_", "NOTARY_", "APPLE_DEVELOPER_")):
                         del environment[key]
                 process = await asyncio.create_subprocess_exec(
                     *command, cwd=PROJECT, env=environment, stdout=asyncio.subprocess.PIPE,
-                    stderr=asyncio.subprocess.STDOUT, start_new_session=True,
+                    stderr=asyncio.subprocess.STDOUT, stdin=asyncio.subprocess.DEVNULL, start_new_session=True,
                 )
                 cases = []
                 diagnostic = None
@@ -201,10 +223,7 @@ async def execute_batches(batches, directory, jobs=2, command_factory=batch_comm
                                 diagnostic = line
                                 failed.set()
                                 emit(f"FAIL {batch.name} {line}", flush=True)
-                                try:
-                                    os.killpg(process.pid, signal.SIGTERM)
-                                except ProcessLookupError:
-                                    pass
+                                await terminate_tree(process)
                             elif batch.library == "swift-testing" and "Test run with" in line:
                                 emit(f"{batch.name} {line}", flush=True)
 
@@ -213,12 +232,7 @@ async def execute_batches(batches, directory, jobs=2, command_factory=batch_comm
                     await asyncio.wait_for(read_output(), timeout=timeout)
                     code = await process.wait()
                 except (TimeoutError, asyncio.CancelledError):
-                    os.killpg(process.pid, signal.SIGTERM)
-                    try:
-                        await asyncio.wait_for(process.wait(), timeout=3)
-                    except TimeoutError:
-                        os.killpg(process.pid, signal.SIGKILL)
-                        await process.wait()
+                    await terminate_tree(process)
                     failed.set()
                     raise
                 finally:
