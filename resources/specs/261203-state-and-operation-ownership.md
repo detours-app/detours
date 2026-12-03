@@ -32,11 +32,12 @@ Marco can move between local and remote folders, restore tabs and undo file work
 - [ ] **A5** The signed app opens successfully on Foundry and its verified copy is installed on Enigma once.
 
 - [x] **A6** Detour D is the sole installed app icon and Appearance offers no icon setting.
-- [ ] **A7** The public release requirements and any required refreshed screenshots are ready for the release decision.
+- [ ] **A7** The approved 1.18.0 release metadata, requirements and refreshed public screenshots are ready.
+- [ ] **A8** The 1.18.0 release has a signed, notarized and stapled download built on Foundry and a local annotated tag on main.
 
 ### Out of scope
 
-New controls, visual redesign, new connection protocols, changes to file-recovery rules, releases and infrastructure changes.
+New controls, new connection protocols, changes to file-recovery rules and infrastructure changes.
 
 ## Technical
 
@@ -49,6 +50,8 @@ Deepen PaneTab rather than adding another pane-level coordinator. Keep its local
 Move the real Unix and Windows assembly from MainSplitViewController+RemoteSession.swift into RemoteConnectionRegistry-owned code under src/Remote. Add a saved-host lookup that owns creation, registration, initial readiness and teardown, using the existing two transport adapters. UI connection and FileOperationQueue recovery call that interface without supplying a window-controller factory. Keep the existing controlled creation seam for registry ownership tests. Exercise production assembly through the existing live session cases instead of duplicating its construction in those fixtures.
 
 Add OperationUndoManager and UndoExecution under src/Operations. The native UndoManager bridge records the asynchronous reverse work started by one native undo or redo command. Each execution has its own identity and awaitable result that drains all work in the group before returning an error. Route existing local and accepted-operation Undo tasks through the same tracking helper, preserving native grouping, Redo registration, result announcements and error presentation. The tab's undo manager uses this bridge. Tests consume that execution instead of replacing FileOperationQueue.onOperationFinish. Keep progress presentation and accepted-operation safety in their current owners.
+
+Prepare the approved 1.18.0 version and release notes from the pending public changes. The release script uses the existing universal build option so the download supports both Apple Silicon and Intel, as the guide requires. Refresh public images through the existing guarded release capture cases and retain their original attachments. The local annotated tag and notarized download are cut on main after the branch's explicit merge approval.
 
 Use the domain glossary for the resolved tab destination, remote connection and Undo execution concepts. Update maintained technical documentation where the new ownership changes its explanation. No new protocol, dependency or configuration switch is needed.
 
@@ -74,8 +77,8 @@ The specialist review uses the local test-engineer and code-quality-reviewer bri
 - [x] **C2** Move real remote connection assembly and resource registration into RemoteConnectionRegistry and route UI and recovery through it.
 - [x] **C3** Add operation-specific native Undo execution results, integrate local and accepted Undo handlers and remove global callback interception from their tests.
 - [x] **C4** Make the approved Detour D artwork the sole bundled app icon and remove runtime icon selection, its settings and alternate asset bundling.
-- [ ] **C5** Check the public release workflow, version evidence and screenshot requirements. Capture updated release screenshots on Foundry where the maintained process requires them. Prepare a concrete release handoff without publishing before the architecture and icon work is complete.
-- [ ] **C6** Review the complete change, reconcile documentation and qualification traceability, deliver the verified signed app and archive this spec.
+- [ ] **C5** Prepare the approved 1.18.0 metadata and release workflow, refresh required public screenshots on Foundry and reconcile the maintained release documentation.
+- [ ] **C6** Review the complete change, reconcile qualification traceability and complete final verification and delivery of the Foundry-signed app.
 
 ## Testing
 
@@ -93,7 +96,11 @@ All executable checks, fixtures and probes run on Foundry. Use existing tests wh
 - [ ] **T10** (C6) Verify the intact signed app on Foundry, install it on Enigma once and confirm the installed executable and signature.
 
 - [x] **T11** (C4) Verify the sole Detour D icon in the built catalog and installed app on Foundry. Run PreferencesTests/testRowBandingIgnoresRetiredIconSetting and guarded activation LOCAL_ROOT with QuietProUITests/testAppIconHasNoPreference and QuietProCaptureTests/testCaptureAppIcons individually. Confirm Appearance has no picker, old saved choices are ignored and the Dock and Finder show the approved artwork.
-- [ ] **T12** (C5) Read the maintained release and screenshot workflows, inspect the release diff and current public assets, and validate any refreshed screenshots on Foundry. Record the concrete release requirements.
+- [ ] **T12** (C5) Run ReleaseScriptTests and the existing guarded release captures individually, using opening LOCAL_ROOT with QuietProCaptureTests/testCaptureReleaseScenes, activation LINUX_TARGET with ReleaseQuickOpenCaptureTests/testCaptureRecentPlacesAndRemoteSearch, and activation LOCAL_ROOT with QuietProCaptureTests/testCaptureReleaseHostSuggestions. Include a two-page sample PDF in the release-scene capture to show the new native reader and thumbnails. Inspect the exported screenshots and current public assets, prove the universal release binary contains arm64 and x86_64 and record the concrete release requirements.
+
+## Delivery
+
+- [ ] **D1** After the approved main merge, cut 1.18.0 through the Foundry release flow, verify the signed, notarized and stapled universal DMG and its app, and retain the local annotated tag and download before public publication.
 
 ## Build Log
 
@@ -124,3 +131,9 @@ All executable checks, fixtures and probes run on Foundry. Use existing tests wh
 - **T7** The guarded Markdown preview case passed once at 8223f97b with no failures, skips or runtime warnings. Inspected its retained rendered capture. Both prompt channels and cleanup passed with zero prompt events. The installed Appearance check also passed before and after relaunch with no icon picker.
 
 - **C4, T11 and A6** The preferences case, no-picker relaunch case and six native appearance exports pass. First capture exposed that the guarded launcher uses its explicit build bundle while Finder showed a separate older installed app. Installed the current signed app through build.sh on Foundry, then repeated the capture and inspected the approved D in Finder and the running Dock. The repeated capture passed with zero failures, skips, warnings or prompt events and clean cleanup.
+
+- **Release scope** Marco approved 1.18.0. The published GitHub download is still 1.16.0 while local development tags reach 1.17.4, so release notes need the pending public-facing changes across that range. Prepare metadata and assets on this branch. Tag creation and the release script require main, and the merge workflow requires explicit approval of this branch after its concrete result is verified.
+
+- **C5 preparation** Prepared VERSION and the 1.18.0 changelog entry, including the unpublished 1.17 user-facing improvements. The existing release command selected native-only builds, confirmed by the current arm64-only artifact despite documented Intel support. Changed its call to the established universal option and added actual dual-architecture artifact proof to T12. Updated the release screenshot and branding requirements.
+
+- **Release PDF capture** Extended the existing release-scene case with a two-page sample report using the established ASCII PDF fixture format. The capture checks the production PDF reader and thumbnail identifiers before retaining the image. This supplies visible evidence for the new 1.18.0 reader without adding a separate capture workflow.

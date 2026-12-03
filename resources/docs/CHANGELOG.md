@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.18.0 - 2026-12-03
+
+This public release includes the Quick Open and Open With improvements from the 1.17 series.
+
+### Features
+
+- **A native PDF reader** - Preview PDFs with page thumbnails, zoom and keyboard navigation. Recent documents stay ready when moving between files, and scanned pages retain their full resolution.
+- **Reuse Quick Open searches** - Ctrl-R searches the latest twenty queries, remembered separately for the Mac and each remote host. Cmd-C copies a selected destination's full path.
+- **Open complete selections in another app** - Open With offers applications shared by all selected local items and sends complete remote selections to supported editors.
+
+### Changes
+
+- **One teal D icon throughout** - The approved Detour D artwork is the app icon in Finder, Launchpad, Spotlight, the Dock and the app switcher. Appearance no longer offers alternate icons.
+
+### Fixes
+
+- **Undo preserves files at competing destinations** - Restoring from Trash chooses an unused name when the original name is occupied. Redo acts on the restored item and keeps the competing file. Remote copy, move and Trash reversals finish before their result is reported.
+- **Remote browsing and file work retain the right destination** - Moved and restored tabs retain their remote host and folder, pending tabs reconnect to their saved path, and header drops use the target pane's destination.
+- **Git status stays current** - Overlapping and cancelled checks cannot publish stale badges, and refresh no longer crashes while retaining a file entry.
+- **Preview files are bounded and checked** - Large Markdown and HTML inputs respect preview limits. Office previews reject unsafe archive paths and invalid worksheet references.
+- **ZIP timestamps survive daylight saving changes** - Archive timestamps retain the recorded date in both daylight saving offsets.
+- **Open With icons remain visible** - Application choices use readable accent-coloured outlines, including on macOS versions that hide menu images by default.
+
 ## 1.17.4 - 2026-11-04
 
 ### Fixes

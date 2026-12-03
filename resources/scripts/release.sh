@@ -97,7 +97,7 @@ STAGING_DIR="$PROJECT_DIR/.build/dmg-staging"
 cd "$PROJECT_DIR"
 
 echo "==> Building release..."
-"$SCRIPT_DIR/build.sh" --no-install
+"$SCRIPT_DIR/build.sh" --universal --no-install
 
 if [[ ! -d "$APP_PATH" ]]; then
     echo "Error: Build failed, no app at $APP_PATH"

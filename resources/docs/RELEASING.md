@@ -56,7 +56,7 @@ Background launchers preserve the normal shell's `PATH`, `LANG` and `LC_ALL`. Th
 The script reads the version from the root `VERSION` file and:
 
 1. Verifies the `$update-docs` preflight for the current clean commit
-2. Builds the release binary
+2. Builds a universal release binary for Apple Silicon and Intel
 3. Creates a DMG with the app and Applications symlink
 4. Signs the DMG with the Developer ID Application identity
 5. Notarizes the DMG with Apple (automated, ~5-15 min)
@@ -65,6 +65,12 @@ The script reads the version from the root `VERSION` file and:
 8. Tags the release as `v<version>`
 
 The script prompts once to push `main` and the tag to `public`, then upload the DMG. Choose `y` only when publication was requested; `n` leaves the prepared download local. An existing version tag must point at the release commit or the script refuses it; the docs preflight must also match that clean commit.
+
+## Release screenshots
+
+Review the public images against the current interface before cutting the release. Use the existing guarded captures in [the screenshot process](screenshot-process.md). Run release scenes for the workspace and document previews, the live Linux Quick Open capture for recent places and remote search, and the host-suggestion capture without connecting. Export the completed result attachments and inspect every image at its README size before replacing the public assets. Keep the original captures and apply only the approved corner-alpha mask.
+
+The README and standalone guide use `resources/icons/Detours.png`, the approved D artwork. Regenerate the guide after updating its source images. Compare release notes with the latest published GitHub download as well as local tags so unpublished development versions are included.
 
 ## Version Numbering
 
@@ -79,7 +85,7 @@ The script prompts once to push `main` and the tag to `public`, then upload the 
 - [ ] `$update-docs` run and `resources/scripts/confirm-update-docs.sh` completed for the release commit
 - [ ] `resources/docs/CHANGELOG.md` has a section for this version and date; the changelog is versioned-only, so the release adds the section and there is no "Unreleased" heading to retitle
 - [ ] `VERSION` file bumped (single source of truth - build.sh reads this)
-- [ ] Build succeeds in release mode
+- [ ] Build succeeds in universal release mode and `lipo -archs` reports arm64 and x86_64
 - [ ] DMG is Developer ID signed
 - [ ] Notarization succeeds and staple validates
 - [ ] Gatekeeper accepts the DMG and mounted app
