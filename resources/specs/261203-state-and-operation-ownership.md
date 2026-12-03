@@ -31,7 +31,7 @@ Marco can move between local and remote folders, restore tabs and undo file work
 - [x] **A4** Each Undo finishes with its own success or failure, including grouped actions.
 - [ ] **A5** The signed app opens successfully on Foundry and its verified copy is installed on Enigma once.
 
-- [ ] **A6** Detour D is the sole installed app icon and Appearance offers no icon setting.
+- [x] **A6** Detour D is the sole installed app icon and Appearance offers no icon setting.
 - [ ] **A7** The public release requirements and any required refreshed screenshots are ready for the release decision.
 
 ### Out of scope
@@ -73,7 +73,7 @@ The specialist review uses the local test-engineer and code-quality-reviewer bri
 - [x] **C1** Consolidate navigation and reconnect state in PaneTab, remove pane-owned remote dictionaries and update all tab callers and the domain glossary.
 - [x] **C2** Move real remote connection assembly and resource registration into RemoteConnectionRegistry and route UI and recovery through it.
 - [x] **C3** Add operation-specific native Undo execution results, integrate local and accepted Undo handlers and remove global callback interception from their tests.
-- [ ] **C4** Make the approved Detour D artwork the sole bundled app icon and remove runtime icon selection, its settings and alternate asset bundling.
+- [x] **C4** Make the approved Detour D artwork the sole bundled app icon and remove runtime icon selection, its settings and alternate asset bundling.
 - [ ] **C5** Check the public release workflow, version evidence and screenshot requirements. Capture updated release screenshots on Foundry where the maintained process requires them. Prepare a concrete release handoff without publishing before the architecture and icon work is complete.
 - [ ] **C6** Review the complete change, reconcile documentation and qualification traceability, deliver the verified signed app and archive this spec.
 
@@ -86,13 +86,13 @@ All executable checks, fixtures and probes run on Foundry. Use existing tests wh
 - [x] **T3** (C2) Run RemoteHostSessionLiveTests/testUnixPersistentSessionNegotiatesAndListsAfterReconnect and testWindowsSessionNegotiatesAndListsAfterReconnect individually through the production registry assembly.
 - [x] **T4** (C3) Run OperationUndoManagerTests, AcceptedUndoTests, RemoteTrashUndoTests and FileOperationQueueTests, including grouped completion, error propagation, observer independence, conflict restoration, Redo and tab-owned history.
 - [x] **T5** (C3) Run WindowsRemoteLiveTests/testCopyMoveUploadConflictAndUndoOnExistingTarget and testTrashRestoreBestEffort individually using the operation-specific completion handle.
-- [ ] **T6** (C1, C2, C3, C4) Run guarded installed-smoke opening LOCAL_ROOT with UndoUITests/testTabScopedUndo, one repetition, and inspect its result.
-- [ ] **T7** (C1, C2, C3, C4) Run guarded installed-smoke opening LOCAL_ROOT with PreviewWindowUITests/testMarkdownPreviewAlsoOpensInTheDetoursWindow, one repetition, and inspect the captured app.
+- [x] **T6** (C1, C2, C3, C4) Run guarded installed-smoke opening LOCAL_ROOT with UndoUITests/testTabScopedUndo, one repetition, and inspect its result.
+- [x] **T7** (C1, C2, C3, C4) Run guarded installed-smoke opening LOCAL_ROOT with PreviewWindowUITests/testMarkdownPreviewAlsoOpensInTheDetoursWindow, one repetition, and inspect the captured app.
 - [ ] **T8** (C6) After every targeted check is green, follow the project's required full-suite authorization and run the final Foundry suite with the established 26.02 Windows and full macOS RAR fixtures, excluding only the two separately proven GUI-only classes.
 - [ ] **T9** (C6) Run code-review against the review base, SwiftLint, documentation validation and the qualification matrix audit.
 - [ ] **T10** (C6) Verify the intact signed app on Foundry, install it on Enigma once and confirm the installed executable and signature.
 
-- [ ] **T11** (C4) Verify the sole Detour D icon in the built catalog and installed app on Foundry. Run PreferencesTests/testRowBandingIgnoresRetiredIconSetting and guarded activation LOCAL_ROOT with QuietProUITests/testAppIconHasNoPreference and QuietProCaptureTests/testCaptureAppIcons individually. Confirm Appearance has no picker, old saved choices are ignored and the Dock and Finder show the approved artwork.
+- [x] **T11** (C4) Verify the sole Detour D icon in the built catalog and installed app on Foundry. Run PreferencesTests/testRowBandingIgnoresRetiredIconSetting and guarded activation LOCAL_ROOT with QuietProUITests/testAppIconHasNoPreference and QuietProCaptureTests/testCaptureAppIcons individually. Confirm Appearance has no picker, old saved choices are ignored and the Dock and Finder show the approved artwork.
 - [ ] **T12** (C5) Read the maintained release and screenshot workflows, inspect the release diff and current public assets, and validate any refreshed screenshots on Foundry. Record the concrete release requirements.
 
 ## Build Log
@@ -118,3 +118,9 @@ All executable checks, fixtures and probes run on Foundry. Use existing tests wh
 - **Windows verification correction** Recorded the required atticus-vm status/start rule in AGENTS.md. Repeated all three Windows cases after independently confirming the guest running and Foundry reaching DETOURS-WINDOWS at 10.10.1.24. Trash passed in 32.271 seconds, copy and move in 128.086 seconds and production reconnect in 11.498 seconds, all with zero failures or skips. Earlier runner output is retained with its missing VM-state check identified.
 
 - **C4 proof so far** The signed sole-icon build passes. Removed one stale shared test-reset assignment found by compilation, then the focused preferences case passed. Inspected all six native appearance exports and verified the compiled catalog and signature. Corrected the preview CLI path using the selected Xcode and regenerated the 73-section guide on Foundry. Installed-app icon and navigation journeys follow.
+
+- **T6** The guarded installed tab Undo case passed once at 8223f97b with one test, no failures, skips or runtime warnings. Its signed release build and UI test build passed, and the complete guarded run finished in 111.589 seconds.
+
+- **T7** The guarded Markdown preview case passed once at 8223f97b with no failures, skips or runtime warnings. Inspected its retained rendered capture. Both prompt channels and cleanup passed with zero prompt events. The installed Appearance check also passed before and after relaunch with no icon picker.
+
+- **C4, T11 and A6** The preferences case, no-picker relaunch case and six native appearance exports pass. First capture exposed that the guarded launcher uses its explicit build bundle while Finder showed a separate older installed app. Installed the current signed app through build.sh on Foundry, then repeated the capture and inspected the approved D in Finder and the running Dock. The repeated capture passed with zero failures, skips, warnings or prompt events and clean cleanup.
