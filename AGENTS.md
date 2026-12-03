@@ -80,7 +80,7 @@ During iteration, target the smallest relevant test class or method:
 ssh foundry 'cd ~/dev/detours && swift test --filter SomeTestClass'
 ```
 
-For final confirmation, use the prioritized batches named by the spec. Build once, reuse the compiled tests and run independent core and macOS/Linux batches concurrently through `resources/scripts/test_batches.py`.
+For final confirmation, use the prioritized batches named by the spec. Build once, reuse the compiled tests and run independent core and macOS/Linux batches concurrently through `resources/scripts/test_batches.py`. Retain passing batches after documentation or test-path repairs when production inputs are unchanged. Repeat only the failed case and unfinished coverage.
 
 **Run Windows-specific tests only when a change affects Windows functionality.** Select the affected Windows unit or live checks separately. Documentation, icons, macOS-only work and source-file relocation do not require Windows tests. A release does not by itself justify running them. Normal batches exclude Windows-specific coverage and do not depend on its VM.
 

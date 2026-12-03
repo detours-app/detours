@@ -2,6 +2,7 @@
 
 | Check | Commit | Result |
 | --- | --- | --- |
+| Final relocated installed-app preview, 2026-12-03 | `87882e7d` | PASS on Foundry. One guarded Markdown preview case passed with zero failures, skips, runtime warnings or prompt events. Cleanup passed. The complete signed release build and UI run took 108.818 seconds. Inspected the retained app capture and restored original visit history with matching SHA-256. Native executable UUID is CF6337DB-A498-34C6-A304-C8B9B9628C8D. |
 | Completed prioritized non-Windows coverage, 2026-12-03 | `987a225e` | PASS on Foundry with all 1532 selected cases. Retained 953 core passes, 21 process cases, 47 Swift Testing cases and 50 macOS/Linux cases. The remaining 453 core cases passed in 69.075 seconds alongside eight Intel cases. The two concurrent attempts took 189.475 seconds of test execution, including the interrupted first attempt. The earlier Windows-inclusive serial baseline took 1906.851 seconds. No Windows checks ran. |
 | Relocated Intel provider batch, 2026-12-03 | `987a225e` | PASS on Foundry with all eight tests in 21.285 seconds, running alongside the remaining core cases. The earlier macOS/Linux, support and Swift Testing batches are retained. |
 | Displayed-tree scan after app-boundary correction, 2026-12-03 | `987a225e` | PASS on Foundry. The previously failing RefreshArchitectureTests/testOnlyTheApplierWritesDisplayedTreeState scans the app module and rejects writes outside its existing authority. Retaining the 953 earlier core passes and checking the remaining cases with Intel in parallel. |
