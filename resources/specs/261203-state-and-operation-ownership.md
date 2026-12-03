@@ -33,7 +33,7 @@ Marco can move between local and remote folders, restore tabs and undo file work
 
 - [x] **A6** Detour D is the only installed app icon and Appearance does not offer an icon setting.
 - [x] **A7** The approved 1.18.0 release metadata, requirements and refreshed public screenshots are ready, with native 2x captures and complete Quick Open rows.
-- [ ] **A8** The 1.18.0 release has a signed, notarized and stapled download built on Foundry and a local annotated tag on main.
+- [x] **A8** The 1.18.0 release has a signed, notarized and stapled download built on Foundry and a local annotated tag on main.
 - [x] **A9** Routine checks run in measured batches with independent work in parallel. Windows-specific checks run only when a change affects Windows functionality.
 - [x] **A10** The repository root contains source entry points and project configuration. Maintained documentation is grouped by purpose, with historical material archived and working links throughout.
 
@@ -110,7 +110,7 @@ All executable checks, fixtures and probes run on Foundry. Use existing tests wh
 
 ## Delivery
 
-- [ ] **D1** After the approved main merge, cut 1.18.0 through the Foundry release flow. Verify the signed, notarized and stapled universal DMG and its app. Retain the local annotated tag and download before public publication.
+- [x] **D1** After the approved main merge, cut 1.18.0 through the Foundry release flow. Verify the signed, notarized and stapled universal DMG and its app. Retain the local annotated tag and download before public publication.
 
 ## Build Log
 
@@ -182,4 +182,6 @@ All executable checks, fixtures and probes run on Foundry. Use existing tests wh
 
 - **C8 and T15** All 1532 non-Windows cases pass across retained and resumed batches. Core contributes 1406 cases, process support 21, Swift Testing 47, macOS/Linux 50 and Intel 8. Test execution took 189.475 seconds across both attempts, including the interrupted source-scan attempt, versus the earlier Windows-inclusive serial baseline of 1906.851 seconds. The repair changed only the source-scan path. Passing batches were retained, and all blocked processes are gone.
 
-- **C9, T8 and T16** The relocated signed app passed the existing guarded Markdown preview case with one pass, no failures, skips, warnings or prompt events and clean cleanup. Inspected its capture. Native release UUID is CF6337DB-A498-34C6-A304-C8B9B9628C8D. All 1532 non-Windows checks, 15 cache and release contracts, 13 runner checks and 72 local documentation links pass. The standalone guide is current and both public pages pass desktop and mobile inspection. Foundry history is restored byte for byte, both repository roots are clean of generated artifacts, and no task test process remains.
+- **C9, T8 and T16** The relocated signed app passed the existing guarded Markdown preview case. It recorded one pass with no failures, skips, warnings or prompt events. Cleanup passed. Inspected its capture. Native release UUID is CF6337DB-A498-34C6-A304-C8B9B9628C8D. All 1532 non-Windows checks, 15 cache and release contracts, 13 runner checks and 72 local documentation links pass. The standalone guide is current and both public pages pass desktop and mobile inspection. Foundry history is restored byte for byte, both repository roots are clean of generated artifacts, and no task test process remains.
+
+- **D1 and A8** The local 1.18.0 release completed on main at 232438a2 in 134.180 seconds. Apple accepted notarization and the ticket is stapled. Strict signatures, both architectures, checksum, version and local annotated tag pass. Gatekeeper accepts the download and its mounted app. The native UUID matches the final UI proof. Public publication was declined. Replaced Apple's deprecated image-creation command and verified its replacement against the same staging folder. The release artifact remains unchanged.
