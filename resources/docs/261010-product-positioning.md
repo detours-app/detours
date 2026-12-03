@@ -123,7 +123,7 @@ Use genuine captures of the installed app on Foundry. Keep the primary sequence 
 
 Each screenshot must add a distinct piece of evidence. Do not add Preferences, menus or another nearly identical main window merely to increase the image count. A connected remote workspace can be added if it demonstrates more than the picker and can be captured without private data or fabricated connection state.
 
-The initial Cmd-P capture showed nearly identical invoice names and did not demonstrate history or remote locations. Marco selected two complementary scenes instead: an empty-query recent-places view and a remote file search. The subsequent Cmd-P UI removes stars and the scope header, underlines matches in paths, and adds Ctrl-R query history and Cmd-C destination copying. The earlier two screenshots are omitted from the README because they show removed controls. A local tab can include remembered places on connected servers, while live remote search follows the active remote tab.
+Marco selected an empty-query recent-places view and a remote file search to demonstrate Cmd-P. The 1.18.0 Foundry captures show the current controls, underlined path matches and host badges. Ctrl-R searches query history and Cmd-C copies the destination. A local tab can include remembered places on connected servers, while live remote search follows the active remote tab.
 
 Window captures must blend into the page without opaque desktop corners. Marco approved an exact, deterministic corner-transparency mask on 10 October 2026 after native window capture failed inside the guarded runner. Change only corner alpha, preserve all colour values and interior pixels, retain the original capture, and inspect the edge on both dark and light backgrounds.
 

@@ -4,7 +4,7 @@
 
 Find files, inspect their contents, and work across folders and SSH hosts without leaving your file manager.
 
-This guide covers Detours version 1.17.4, reviewed on 4 November 2026. Shortcuts below are the defaults; Preferences lets you change the main actions.
+This guide covers Detours version 1.18.0, reviewed on 3 December 2026. Shortcuts below are the defaults. Preferences lets you change the main actions.
 
 ---
 
@@ -113,6 +113,8 @@ Quick Open follows the active tab:
 
 Recent places take both frequency and recency into account. Each result shows its filename and path, with matching characters underlined only in the path. Remote results also name their host. Local recent places can include connected remote locations; use a tab on the relevant remote host to search that host.
 
+![Quick Open showing recent folders on the Mac and connected devtest host](quick-open.png)
+
 Press **Ctrl-R** to search previous queries for the Mac or the current remote host. Type to filter them, choose one with the arrows and press Return to use it. The panel stays open so you can choose a destination. Escape cancels history and restores your original text, text selection and selected result; Escape from file results closes the panel. The latest twenty distinct queries are remembered separately for each context, including after restarting Detours.
 
 Press **Cmd-C** with a collapsed caret to copy the selected destination's full, unquoted path. Local paths use the absolute home path rather than `~`; remote paths retain their host format. Selected text copies normally. Copy keeps the query and panel open. Tab moves focus normally and does not complete a path.
@@ -120,6 +122,8 @@ Press **Cmd-C** with a collapsed caret to copy the selected destination's full, 
 **Tip:** Local Quick Open combines Spotlight with a search of the active folder. "Include hidden files in Quick Open" applies to local search; it does not enable hidden folders in remote search.
 
 Remote Quick Open keeps recent places scoped to the active host and searches names case-insensitively. On macOS and Linux helper hosts, it searches the remote home folder and `/opt` first, then the rest of the host with hidden folders, `node_modules`, pseudo filesystems and external mounts left out, and streams results as the helper finds them. On Windows hosts, it searches from the active folder through the PowerShell backend.
+
+![Remote Quick Open results with matching paths and devtest host badges](quick-open-remote.png)
 
 ### Selection
 
@@ -234,6 +238,8 @@ Excel **.xlsx** previews show the first non-hidden worksheet, or the first sheet
 ### Preview controls and limits
 
 PDFs open at the top of the first page in a native reader with continuous scrolling and zoom. Multipage documents have a thumbnail sidebar. Notes and signatures scale with the page without changing the original file.
+
+![A two-page financial report in the native PDF reader with page thumbnails](preview-pdf.png)
 
 While the preview stays open, Detours keeps up to three recent PDFs ready within a combined 32 MiB source-file limit. Returning to one reuses its prepared pages, including after viewing a text file or image. Changed files reload, and closing the preview clears these retained documents. A first visit still needs to prepare the page.
 

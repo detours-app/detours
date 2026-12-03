@@ -32,7 +32,7 @@ Marco can move between local and remote folders, restore tabs and undo file work
 - [ ] **A5** The signed app opens successfully on Foundry and its verified copy is installed on Enigma once.
 
 - [x] **A6** Detour D is the only installed app icon and Appearance does not offer an icon setting.
-- [ ] **A7** The approved 1.18.0 release metadata, requirements and refreshed public screenshots are ready.
+- [x] **A7** The approved 1.18.0 release metadata, requirements and refreshed public screenshots are ready.
 - [ ] **A8** The 1.18.0 release has a signed, notarized and stapled download built on Foundry and a local annotated tag on main.
 
 ### Out of scope
@@ -77,7 +77,7 @@ The specialist review uses the local test-engineer and code-quality-reviewer bri
 - [x] **C2** Move real remote connection assembly and resource registration into RemoteConnectionRegistry and route UI and recovery through it.
 - [x] **C3** Add operation-specific native Undo execution results, integrate local and accepted Undo handlers and remove global callback interception from their tests.
 - [x] **C4** Make the approved Detour D artwork the sole bundled app icon and remove runtime icon selection, its settings and alternate asset bundling.
-- [ ] **C5** Prepare the approved 1.18.0 metadata and release workflow, refresh required public screenshots on Foundry and reconcile the maintained release documentation.
+- [x] **C5** Prepare the approved 1.18.0 metadata and release workflow, refresh required public screenshots on Foundry and reconcile the maintained release documentation.
 - [ ] **C6** Review the complete change, reconcile qualification traceability and complete final verification and delivery of the Foundry-signed app.
 
 ## Testing
@@ -96,7 +96,7 @@ All executable checks, fixtures and probes run on Foundry. Use existing tests wh
 - [ ] **T10** (C6) Verify the intact signed app on Foundry, install it on Enigma once and confirm the installed executable and signature.
 
 - [x] **T11** (C4) Verify the sole Detour D icon in the built catalog and installed app on Foundry. Run PreferencesTests/testRowBandingIgnoresRetiredIconSetting and guarded activation LOCAL_ROOT with QuietProUITests/testAppIconHasNoPreference and QuietProCaptureTests/testCaptureAppIcons individually. Confirm Appearance has no picker, old saved choices are ignored and the Dock and Finder show the approved artwork.
-- [ ] **T12** (C5) Run ReleaseScriptTests and the existing guarded release captures individually, using opening LOCAL_ROOT with QuietProCaptureTests/testCaptureReleaseScenes, activation LINUX_TARGET with ReleaseQuickOpenCaptureTests/testCaptureRecentPlacesAndRemoteSearch, and activation LOCAL_ROOT with QuietProCaptureTests/testCaptureReleaseHostSuggestions. Include a two-page sample PDF in the release-scene capture to show the new native reader and thumbnails. Inspect the exported screenshots and current public assets, prove the universal release binary contains arm64 and x86_64 and record the concrete release requirements.
+- [x] **T12** (C5) Run ReleaseScriptTests and the existing guarded release captures individually, using opening LOCAL_ROOT with QuietProCaptureTests/testCaptureReleaseScenes, activation LINUX_TARGET with ReleaseQuickOpenCaptureTests/testCaptureRecentPlacesAndRemoteSearch, and activation LOCAL_ROOT with QuietProCaptureTests/testCaptureReleaseHostSuggestions. Include a two-page sample PDF in the release-scene capture to show the new native reader and thumbnails. Inspect the exported screenshots and current public assets, prove the universal release binary contains arm64 and x86_64 and record the concrete release requirements.
 
 ## Delivery
 
@@ -108,7 +108,7 @@ All executable checks, fixtures and probes run on Foundry. Use existing tests wh
 
 - **C1 and T1** The signed Foundry build passed at a5e4a228 in 14.182 seconds. All 58 tab and pane cases passed with zero failures in 1.247 seconds, including the existing remote transfer, restore and drop contracts. SwiftLint and documentation lint passed.
 
-- **Scope update** Marco requested the approved Detour D icon as the only app icon, removal of icon selection and preparation for a public release, including new Foundry screenshots where required. Added C4 and C5 before final delivery.
+- **Scope update** Marco requested Detour D as the only app icon and removal of icon selection. Release preparation includes new Foundry screenshots where required. Added C4 and C5 before final delivery.
 
 - **C2 implementation** The registry now assembles both real transports and owns operation-provider registration and removal. UI connection and operation recovery use its saved-host lookup. Owner checks fence queued registration and removal against replacement. Existing live reconnect cases now call production assembly with private control directories and check provider binding, cached session identity and teardown.
 
@@ -120,7 +120,7 @@ All executable checks, fixtures and probes run on Foundry. Use existing tests wh
 
 - **C3 and T5** Both existing Windows reversal cases passed at 9d11062c through native execution results. Copy and move passed in 146.115 seconds and Trash in 32.174 seconds. Strengthened native failure and accepted-operation checks then passed all 16 cases at 96c03358. The final installed-app checks follow C4 so they exercise the sole-icon build too.
 
-- **C4 implementation** The approved Detour D artwork now supplies the bundle icon with its existing native rendering settings. Removed the icon picker, saved icon choice, runtime replacement and switch-only diagnostics. Old saved values are ignored without changing other settings. Alternate concept files remain historical references and are no longer bundled. README and guide branding use the same D artwork.
+- **C4 implementation** The approved Detour D artwork now supplies the bundle icon with its existing native rendering settings. Removed the icon picker, saved icon choice, runtime replacement and switch-only diagnostics. Old saved values are ignored without changing other settings. Alternate artwork files remain historical references and are no longer bundled. README and guide branding use the same D artwork.
 
 - **Windows verification correction** Recorded the required atticus-vm status/start rule in AGENTS.md. Repeated all three Windows cases after independently confirming the guest running and Foundry reaching DETOURS-WINDOWS at 10.10.1.24. Trash passed in 32.271 seconds, copy and move in 128.086 seconds and production reconnect in 11.498 seconds, all with zero failures or skips. Earlier runner output is retained with its missing VM-state check identified.
 
@@ -134,10 +134,12 @@ All executable checks, fixtures and probes run on Foundry. Use existing tests wh
 
 - **Release scope** Marco approved 1.18.0. The published GitHub download is still 1.16.0 while local development tags reach 1.17.4, so release notes need the pending public-facing changes across that range. Prepare metadata and assets on this branch. Tag creation and the release script require main, and the merge workflow requires explicit approval of this branch after its concrete result is verified.
 
-- **C5 preparation** Prepared VERSION and the 1.18.0 changelog entry, including the unpublished 1.17 user-facing improvements. The existing release command selected native-only builds, confirmed by the current arm64-only artifact despite documented Intel support. Changed its call to the established universal option and added actual dual-architecture artifact proof to T12. Updated the release screenshot and branding requirements.
+- **C5 preparation** Prepared VERSION and the 1.18.0 changelog entry, including the unpublished 1.17 user-facing improvements. The existing release command selected native-only builds, confirmed by the current arm64-only artifact despite documented Intel support. Changed its call to the established universal option and added dual-architecture artifact proof to T12. Updated the release screenshot and branding requirements.
 
 - **Release PDF capture** Extended the existing release-scene case with a two-page sample report using the established ASCII PDF fixture format. The capture checks the production PDF reader and thumbnail identifiers before retaining the image. This supplies visible evidence for the new 1.18.0 reader without adding a separate capture workflow.
 
 - **C5 capture repair** The PDF fixture parses as two pages and its native report text and thumbnails render. PDFKit accessibility objects omit the view identifiers used by the first capture query. The capture now checks the report text and both thumbnail images. Temporary diagnostic output is removed before the final rerun.
 
 - **C6 review repair** Restored the existing 60-second Windows Undo wait and five-second cancellation check around the new per-command execution result. The refactor had removed that bound. Repeat the two affected Windows cases before final verification.
+
+- **C5 and T12** All seven release-script checks and all three existing guarded capture cases passed. The universal binary contains both architectures and passes signature checks. Replaced seven public screenshots with current Foundry captures, including the two-page PDF reader. The approved mask changes only corner alpha. The README and regenerated guide load all eight images without external requests or overflow at desktop and mobile widths.
