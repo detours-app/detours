@@ -14,7 +14,7 @@ Quick Open now remembers your recent queries separately for your Mac and each re
 
 ### Open the whole selection
 
-Select several files and choose Open With to see apps that can open every selected item. Other remains available to choose an app yourself. Supported remote editors receive the full selection, including folders.
+Select several files and choose Open With to see apps that can open every selected item. Choose Other to use an app that isn't listed. Supported remote editors receive the full selection, including folders.
 
 ### More dependable file work
 
@@ -26,7 +26,7 @@ Git markers refresh after commits and overlapping checks. ZIP timestamps remain 
 
 ### A new icon
 
-The teal D is now the app icon throughout macOS. Appearance no longer includes an icon picker. Finder, the Dock and the app switcher use the same artwork.
+The teal "d" is now the app icon throughout macOS. Appearance no longer includes an icon picker. Finder, the Dock and the app switcher use the same artwork.
 
 ## 1.17.4 - 2026-11-04
 
