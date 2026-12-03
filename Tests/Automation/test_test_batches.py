@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "resources/scripts"))
-from test_batches import Batch, batch_command, execute_batches, make_plan, select_batches  # noqa: E402
+from test_batches import Batch, batch_command, execute_batches, make_plan, select_batches, validate_inputs  # noqa: E402
 
 
 class TestBatchPlanTests(unittest.TestCase):
@@ -60,8 +60,15 @@ class TestBatchPlanTests(unittest.TestCase):
         import re
         command = batch_command(Batch("swift-testing", [self.inventory[7]], "swift-testing"))
         self.assertIn("--enable-swift-testing", command)
-        self.assertRegex("DetoursTests/DirectoryLoaderTests/loadsDirectory()", command[-1])
-        self.assertIsNone(re.search(command[-1], "DetoursTests/DirectoryLoaderTests/anotherMethod()"))
+        self.assertRegex("DetoursTests.DirectoryLoaderTests/loadsDirectory()/Fixture.swift:12:3", command[-1])
+        self.assertIsNone(re.search(command[-1], "DetoursTests.DirectoryLoaderTests/anotherMethod()"))
+
+    def testMissingReferenceIsRefusedOnlyForTheSelectedFixtureCheck(self):
+        validate_inputs([Batch("core", [self.inventory[0]])], {})
+        required = Batch("core", ["DetoursTests.RarFixtureTests/testPinnedInputsMatchIndependentReferences"])
+        with self.assertRaisesRegex(ValueError, "DETOURS_RAR_REFERENCE_7ZZ"):
+            validate_inputs([required], {})
+        validate_inputs([required], {"DETOURS_RAR_REFERENCE_7ZZ": "/usr/bin/true"})
 
 
 class TestBatchExecutionTests(unittest.TestCase):
