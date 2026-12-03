@@ -2,6 +2,7 @@
 
 | Check | Commit | Result |
 | --- | --- | --- |
+| Ownership Windows Trash with bounded native completion, 2026-12-03 | `be005f48` | PASS on Foundry. atticus-vm confirmed the guest running and Foundry reached DETOURS-WINDOWS before the run. The existing Trash case passed in 31.789 seconds with zero failures or skips. Native execution completed within the restored 60-second wait. |
 | Ownership review and release documentation checks, 2026-12-03 | `01856c3f` | PASS. Reviewed requirements and conventions against 383656e4, with the Windows wait bound restored. SwiftLint and documentation lint pass. Foundry confirms the standalone guide is current and the matrix audit passes all 102 capability rows. Closed the browser session and stopped its Foundry process and Enigma tunnel. |
 | Release 1.18.0 public asset and guide verification, 2026-12-03 | Release preparation | PASS in the Foundry browser at 1440 and 390 pixels. README and regenerated guide load all eight images without external resources or horizontal overflow. Inspected all original captures and the approved D. Seven replacement screenshots preserve all RGB and non-corner values, with only corner alpha changed. The edges are clean on light and dark backgrounds. |
 | Ownership bounded Windows wait signed build, 2026-12-03 | `c6ef475f` | PASS on Foundry in 21.679 seconds through `build.sh --debug --no-install`. Both bundled helpers and the app signed successfully. Live reruns await atticus-vm access because macOS dismissed its Touch ID prompt. |
