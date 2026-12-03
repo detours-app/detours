@@ -13,7 +13,7 @@ final class RefreshArchitectureTests: XCTestCase {
         URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()   // Tests/
             .deletingLastPathComponent()   // repo root
-            .appendingPathComponent("src")
+            .appendingPathComponent("src/Detours")
     }
 
     private func swiftSources() throws -> [(path: String, contents: String)] {
