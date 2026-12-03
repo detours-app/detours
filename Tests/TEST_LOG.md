@@ -2,6 +2,11 @@
 
 | Check | Commit | Result |
 | --- | --- | --- |
+| Normal process-support batch, 2026-12-03 | `cddecdeb` | PASS on Foundry with all 21 tests in 5.582 seconds. Includes real terminal ownership, password prompts, cancellation and the short timeout. |
+| Normal Swift Testing batch, 2026-12-03 | `cddecdeb` | PASS on Foundry with all 47 cases in 2.815 seconds. The filtered batch took 4.272 seconds while core continued in parallel. |
+| PTY timeout after terminal-owner recovery, 2026-12-03 | `cddecdeb` | PASS on Foundry in a 0.426-second batch. Terminating the retained shell from the earlier wrapped run released every blocked process without rebooting. The existing typed timeout and child-reaping assertions pass with the short injected deadline. The production deadline remains 10 seconds. |
+| PTY repair focused rerun, 2026-12-03 | `cddecdeb` | FAIL after 38.882 seconds. The parent now passes replica lookup, but its child shell blocks in ttyname while scanning devices. Captured both samples and stopped the run. Investigating the retained terminal owner without rebooting Foundry after Marco rejected that recovery step. |
+| PTY replica lookup repair build, 2026-12-03 | `867b234f` | PASS on Foundry. Signed build and test discovery completed in 281.732 seconds after rebuilding the shared helpers. Linux retains its original terminal lookup and its process and archive checks pass. The complete rebuild included a container package-update delay. |
 | Relocated build and release contracts, 2026-12-03 | `f1b03c60` | PASS on Foundry with 15 tests and zero failures in a 7.514-second batch. Includes both cache invalidation and release preflight behavior. |
 | Short PTY timeout first run, 2026-12-03 | `f1b03c60` | FAIL. Stopped after 58.417 seconds. A sample shows ttyname scanning devices and blocked in lstat before the child or deadline starts. Replacing the macOS replica lookup with ptsname on the primary descriptor. Linux keeps its existing lookup. |
 | Client-only manifest helper-cache contract, 2026-12-03 | `f1b03c60` | PASS on Foundry. The focused batch took 1.184 seconds. Changing only the app-test exclusion leaves the helper hash unchanged. Source changes remain covered by the existing cache tests. |
