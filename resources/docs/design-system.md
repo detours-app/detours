@@ -2,7 +2,7 @@
 
 ## Application
 
-Quiet Pro is the implemented visual direction. [Theme](../../src/Utilities/Theme.swift) defines semantic colour and font roles; [ThemeManager](../../src/Utilities/ThemeManager.swift) resolves appearance and changes. Reuse those roles rather than adding local palette values.
+Quiet Pro is the implemented visual direction. [Theme](../../src/Detours/Utilities/Theme.swift) defines semantic colour and font roles; [ThemeManager](../../src/Detours/Utilities/ThemeManager.swift) resolves appearance and changes. Reuse those roles rather than adding local palette values.
 
 Use native system typography, with tabular digits for numeric columns. Keep file content visually primary, surfaces warm-neutral and chrome compact. Colour indicates selection, focus, Git state or a message. Inactive selections remain visible without dimming file content.
 
@@ -14,4 +14,4 @@ Open With application icons show the contours of the original artwork as accent-
 
 ## User guide
 
-The reader-facing guide is a standalone HTML page, generated from the maintained Markdown manual with the bundled Markdown renderer. Use the same dark surface, system typography and Detour D icon as the release preview. Keep a sticky contents column on desktop and a collapsible contents list on narrow screens. Screenshots retain their transparent corners; tables scroll within their own bounds. The HTML embeds its stylesheet and images so it also works offline. Regenerate with `node resources/scripts/render-user-guide.mjs`; `--check` rejects stale output. GitHub Pages serves the [published guide](https://detours-app.github.io/detours/USER_GUIDE.html); updating the local guide does not publish it.
+The reader-facing guide is a standalone HTML page, generated from the maintained Markdown manual with the bundled Markdown renderer. Use the same dark surface, system typography and teal "d" icon as the release preview. Keep a sticky contents column on desktop and a collapsible contents list on narrow screens. Screenshots retain their transparent corners; tables scroll within their own bounds. The HTML embeds its stylesheet and images so it also works offline. Regenerate with `node resources/scripts/render-user-guide.mjs`; `--check` rejects stale output. GitHub Pages serves the [published guide](https://detours-app.github.io/detours/USER_GUIDE.html); updating the local guide does not publish it.

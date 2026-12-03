@@ -6,7 +6,7 @@ import XCTest
 extension RemoteHostSessionLiveTests {
     func testPackagedDarwinHelperNegotiatesOnWraith() async throws {
         let bundle = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-            .appendingPathComponent("build/Detours.app/Contents/Resources/Servers")
+            .appendingPathComponent(".build/app/Detours.app/Contents/Resources/Servers")
         XCTAssertTrue(FileManager.default.isExecutableFile(atPath: bundle.appendingPathComponent("detours-server-x86_64-darwin").path))
         let deployer = ServerDeployer(client: SSHServerDeploymentClient(sshTarget: "wraith"), bundledBinaryDirectoryURL: bundle)
         _ = try await deployer.deployIfNeeded()

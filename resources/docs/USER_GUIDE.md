@@ -12,7 +12,7 @@ This guide covers Detours version 1.18.0, reviewed on 3 December 2026. Shortcuts
 
 Detours shows two file panes side-by-side, each with independent tabs. One pane is always "active" (indicated by the accent-colored tab underline). The active pane receives keyboard input.
 
-![Detours screenshot](screenshot.png)
+![Detours screenshot](assets/screenshot.png)
 
 ### Panes
 
@@ -113,7 +113,7 @@ Quick Open follows the active tab:
 
 Recent places take both frequency and recency into account. Each result shows its filename and path, with matching characters underlined only in the path. Remote results also name their host. Local recent places can include connected remote locations; use a tab on the relevant remote host to search that host.
 
-![Quick Open showing recent folders on the Mac and connected devtest host](quick-open.png)
+![Quick Open showing recent folders on the Mac and connected devtest host](assets/quick-open.png)
 
 Press **Ctrl-R** to search previous queries for the Mac or the current remote host. Type to filter them, choose one with the arrows and press Return to use it. The panel stays open so you can choose a destination. Escape cancels history and restores your original text, text selection and selected result; Escape from file results closes the panel. The latest twenty distinct queries are remembered separately for each context, including after restarting Detours.
 
@@ -123,7 +123,7 @@ Press **Cmd-C** with a collapsed caret to copy the selected destination's full, 
 
 Remote Quick Open keeps recent places scoped to the active host and searches names case-insensitively. On macOS and Linux helper hosts, it searches the remote home folder and `/opt` first, then the rest of the host with hidden folders, `node_modules`, pseudo filesystems and external mounts left out, and streams results as the helper finds them. On Windows hosts, it searches from the active folder through the PowerShell backend.
 
-![Remote Quick Open results with matching paths and devtest host badges](quick-open-remote.png)
+![Remote Quick Open results with matching paths and devtest host badges](assets/quick-open-remote.png)
 
 ### Selection
 
@@ -225,13 +225,13 @@ Text previews include syntax colouring for source code and specialist formats su
 
 Markdown and HTML offer **Rendered** and **Source** views. Rendered HTML keeps inline styling and self-contained images, but removes scripts, forms, navigation, external resources and other active content.
 
-![Rendered Markdown in the dark Detours preview](preview-markdown.png)
+![Rendered Markdown in the dark Detours preview](assets/preview-markdown.png)
 
 ### Tables and Office documents
 
 CSV, semicolon-separated and tab-separated data appear as tables with column names and row numbers held in place while scrolling.
 
-![Invoice data preview with column headings and readable amounts](preview-data.png)
+![Invoice data preview with column headings and readable amounts](assets/preview-data.png)
 
 Excel **.xlsx** previews show the first non-hidden worksheet, or the first sheet when all are hidden. Formula cells use their saved results; the preview does not recalculate formulas or edit the workbook. Word **.docx** previews show text, headings, lists and tables. Pictures and embedded objects are placeholders, and links are plain text. These are reading views, not full Office layouts. Older binary Office formats, presentations, encrypted documents and unsupported files use the system viewer.
 
@@ -239,7 +239,7 @@ Excel **.xlsx** previews show the first non-hidden worksheet, or the first sheet
 
 PDFs open at the top of the first page in a native reader with continuous scrolling and zoom. Multipage documents have a thumbnail sidebar. Notes and signatures scale with the page without changing the original file.
 
-![A two-page financial report in the native PDF reader with page thumbnails](preview-pdf.png)
+![A two-page financial report in the native PDF reader with page thumbnails](assets/preview-pdf.png)
 
 While the preview stays open, Detours keeps up to three recent PDFs ready within a combined 32 MiB source-file limit. Returning to one reuses its prepared pages, including after viewing a text file or image. Changed files reload, and closing the preview clears these retained documents. A first visit still needs to prepare the page.
 
@@ -351,7 +351,7 @@ Detours can browse supported remote machines directly over SSH without mounting 
 
 The Add Remote Host sheet suggests entries from `~/.ssh/config`. Adding a host saves it in the Remote hosts section and opens it in the active pane.
 
-![Cmd-K suggests hosts from SSH configuration](add-remote-host.png)
+![Cmd-K suggests hosts from SSH configuration](assets/add-remote-host.png)
 
 ### Supported Remote Hosts
 
@@ -415,7 +415,7 @@ When a remote change fails, the dialog names each affected item and shows its re
 
 ### Automatic Remote Updates
 
-Remote listings update automatically. On supported macOS and Linux hosts, native notifications normally trigger a refresh after a 100 ms quiet period; a once-per-second check catches missed changes and in-place edits. Network and listing time add to that delay. Reconnects restore watches and reload visible folders, and transient failures retry automatically. Persistent errors use a compact banner above the list. See [Automatic Remote Updates](remote-vm-browsing.md#automatic-remote-updates) for timing and platform details.
+Remote listings update automatically. On supported macOS and Linux hosts, native notifications normally trigger a refresh after a 100 ms quiet period; a once-per-second check catches missed changes and in-place edits. Network and listing time add to that delay. Reconnects restore watches and reload visible folders, and transient failures retry automatically. Persistent errors use a compact banner above the list. See [Automatic Remote Updates](architecture/remote-vm-browsing.md#automatic-remote-updates) for timing and platform details.
 
 An open remote tab keeps its connection active even when you are not interacting with it. This also applies to tabs restored when Detours starts, so the idle timeout does not silently stop their updates.
 

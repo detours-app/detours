@@ -63,7 +63,7 @@ final class FileOperationQueue {
 
     /// Windows subscribe here to reveal what a reversal restored. Forward
     /// operations reveal through their own caller, which knows the exact pane.
-    /// See `resources/docs/operation-result-reveal.md`.
+    /// See `resources/docs/architecture/operation-result-reveal.md`.
     func addRestoreObserver(_ observer: @escaping (RestoredItems) -> Void) -> UUID {
         let token = UUID()
         restoreObservers[token] = observer

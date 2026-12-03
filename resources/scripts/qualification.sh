@@ -10,7 +10,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
-export MATRIX_PATH="$PROJECT_DIR/resources/docs/260720-whole-app-stability-qualification-matrix.md"
+export MATRIX_PATH="$PROJECT_DIR/resources/docs/testing/260720-whole-app-stability-qualification-matrix.md"
 QUALIFICATION_ROOT="$PROJECT_DIR/.build/qualification"
 # shellcheck disable=SC2034 # Consumed by sourced qualification modules.
 # /Users/Shared, not the home directory: macOS 14 container data protection denies the
