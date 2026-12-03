@@ -14,7 +14,7 @@ Start only the single failing test or a run named in the active spec. Broader ru
 
 Use the existing tests through `resources/scripts/test_batches.py`. The normal profile runs core behavior, process support, Swift Testing and macOS/Linux provider batches. Independent batches share one build and run concurrently, with two workers by default. Shared host work remains serial. The GUI-only classes stay on their existing guarded console route.
 
-Live Windows tests have a separate profile and are excluded from normal runs. Cheap Windows path, protocol and script tests remain in the core batch. A mixed class's live Windows methods are assigned separately.
+Windows-specific tests run only when a change affects Windows functionality. The Windows profile contains separate unit and live batches, including Windows methods from mixed classes. Documentation, icons, macOS-only behavior and source-file relocation do not require those batches.
 
 Build once on Foundry, then select the checks named by the active spec. Broader selections still follow the approval rule above.
 

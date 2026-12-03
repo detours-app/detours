@@ -34,7 +34,7 @@ Marco can move between local and remote folders, restore tabs and undo file work
 - [x] **A6** Detour D is the only installed app icon and Appearance does not offer an icon setting.
 - [x] **A7** The approved 1.18.0 release metadata, requirements and refreshed public screenshots are ready, with native 2x captures and complete Quick Open rows.
 - [ ] **A8** The 1.18.0 release has a signed, notarized and stapled download built on Foundry and a local annotated tag on main.
-- [ ] **A9** Routine checks run in measured batches with independent work in parallel. Windows live checks run separately and do not delay the normal macOS and Linux work.
+- [ ] **A9** Routine checks run in measured batches with independent work in parallel. Windows-specific checks run only when a change affects Windows functionality.
 - [ ] **A10** The repository root contains source entry points and project configuration. Maintained documentation is grouped by purpose, with historical material archived and working links throughout.
 
 ### Out of scope
@@ -82,7 +82,7 @@ The specialist review uses the local test-engineer and code-quality-reviewer bri
 - [x] **C5** Prepare the approved 1.18.0 metadata and release workflow, refresh required public screenshots on Foundry and reconcile the maintained release documentation.
 - [ ] **C6** Review the complete change, reconcile qualification traceability and complete final verification and delivery of the Foundry-signed app.
 - [x] **C7** Replace the seven public screenshots with native 2x Foundry captures. Stage a small set of real recent folders and search results so Quick Open shows complete rows without changing its approved layout. Preserve Foundry's visit history and restore the display setup after capture.
-- [ ] **C8** Add prioritized batches around the existing tests, reuse one build and run independent batches concurrently. Separate live Windows coverage from routine checks. Stream failures and record batch and case timings without removing tests or assertions.
+- [ ] **C8** Add prioritized batches around the existing tests, reuse one build and run independent batches concurrently. Select Windows coverage only for affected functionality. Stream failures and record batch and case timings without removing tests or assertions.
 - [ ] **C9** Consolidate production sources, move generated root artifacts into ignored build storage and group maintained docs, assets and historical material. Repair package, build, release, qualification and documentation references.
 
 ## Testing

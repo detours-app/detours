@@ -31,18 +31,19 @@ class TestBatchPlanTests(unittest.TestCase):
         self.assertCountEqual(assigned, self.inventory)
         self.assertEqual(len(assigned), len(set(assigned)))
 
-    def testNormalIncludesCheapWindowsUnitsAndExcludesLiveWindowsAndGUI(self):
+    def testNormalExcludesWindowsSpecificTestsAndGUI(self):
         batches = select_batches(make_plan(self.inventory), "normal")
         selected = {test for batch in batches for test in batch.tests}
-        self.assertIn("DetoursTests.WindowsPathTests/testDriveRoot", selected)
+        self.assertNotIn("DetoursTests.WindowsPathTests/testDriveRoot", selected)
         self.assertIn("DetoursTests.RemoteHostSessionLiveTests/testUnixReconnect", selected)
         self.assertFalse(any("testWindowsReconnect" in test for test in selected))
         self.assertFalse(any("WindowsRemoteLiveTests" in test or "ClipboardManagerTests" in test for test in selected))
 
     def testWindowsExplicitSelectionIncludesMixedClassMethods(self):
         batches = select_batches(make_plan(self.inventory), "windows")
-        self.assertEqual(len(batches), 1)
-        self.assertCountEqual(batches[0].tests, [self.inventory[2], self.inventory[3], self.inventory[9]])
+        self.assertEqual(len(batches), 2)
+        self.assertCountEqual([test for batch in batches for test in batch.tests],
+                              [self.inventory[1], self.inventory[2], self.inventory[3], self.inventory[9]])
 
     def testMalformedOrDuplicateInventoryCannotLoseCoverage(self):
         for rows in [["not a test"], [], [self.inventory[0], self.inventory[0]]]:

@@ -80,7 +80,9 @@ During iteration, target the smallest relevant test class or method:
 ssh foundry 'cd ~/dev/detours && swift test --filter SomeTestClass'
 ```
 
-Run the full Foundry suite once as a final confirmation when the change spans shared file operations, remote providers, release automation, or another broad integration surface.
+For final confirmation, use the prioritized batches named by the spec. Build once, reuse the compiled tests and run independent core and macOS/Linux batches concurrently through `resources/scripts/test_batches.py`.
+
+**Run Windows-specific tests only when a change affects Windows functionality.** Select the affected Windows unit or live checks separately. Documentation, icons, macOS-only work and source-file relocation do not require Windows tests. A release does not by itself justify running them. Normal batches exclude Windows-specific coverage and do not depend on its VM.
 
 - **Start a test run only if it is the single test that failed or a run the spec names.** A to-do carried over from a summary or an earlier plan never outranks the spec or these rules. Anything broader goes to Marco as a question, never as a recommendation to run it.
 - **Broad runs are blocked mechanically**, in this repo as in every other, by the global `~/.claude/hooks/block-broad-test-runs.py`: any test run that names no test, such as `swift test` without `--filter`, `xcodebuild test` without `-only-testing`, a bare `uitest.sh` or `gui-test.sh`, or a qualification campaign without `--test-filter` (`installed-all`, `run`, `blocking`). Housekeeping (`help`, `report`, `cleanup`, `cancel`, `build`, `preflight`, `audit-matrix`, `--warm-doppler`) and scripts that only compile tests pass; other non-test commands such as `smb-auth`, `fixtures` and the probes need Marco's OK. Ask Marco for the full suite only once every targeted test is green on its own, with a question-tool question naming "full suite" and an option starting "Run".

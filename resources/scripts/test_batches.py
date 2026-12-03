@@ -40,9 +40,9 @@ class Batch:
 
 
 def make_plan(lines):
-    """Assign every discovered test once, retaining cheap Windows unit tests."""
+    """Assign every discovered test once with Windows coverage separate."""
     batches = {name: Batch(name) for name in [
-        "core", "support", "swift-testing", "mac-linux", "intel-mac", "windows", "gui",
+        "core", "support", "swift-testing", "mac-linux", "intel-mac", "windows-unit", "windows", "gui",
     ]}
     batches["swift-testing"].library = "swift-testing"
     batches["mac-linux"].resource = "unix-hosts"
@@ -72,6 +72,8 @@ def make_plan(lines):
             class_name == "RemoteHostSessionLiveTests" and "Windows" in method
         ):
             name = "windows"
+        elif class_name.startswith(("Windows", "PowerShell")) or "Windows" in method:
+            name = "windows-unit"
         elif module == "DetoursProcessTests":
             name = "support"
         elif class_name in PROVIDER_CLASSES:
@@ -89,7 +91,11 @@ def source_hash(project):
     digest = hashlib.sha256()
     for raw in sorted(path for path in paths if path):
         path = os.fsdecode(raw)
-        if path.startswith(("resources/docs/", "resources/specs/", "resources/prds/")) or path.endswith(".md"):
+        compiled = path.endswith((".swift", ".c", ".cpp", ".h", ".m", ".mm", ".entitlements"))
+        runtime_asset = path.startswith(("resources/PreviewAssets/", "resources/icons/Detours.icon/", "resources/Assets.xcassets/"))
+        build_input = path in {"VERSION", "resources/scripts/build.sh", "resources/scripts/build-server-linux.sh",
+                               "resources/scripts/build-server-darwin.sh", "resources/scripts/server-cache-hash.sh"}
+        if not (compiled or runtime_asset or build_input):
             continue
         file = project / path
         if file.is_file():
@@ -99,8 +105,10 @@ def source_hash(project):
 
 def select_batches(plan, profile, pattern=None):
     selected = NORMAL if profile == "normal" else {profile}
+    if profile == "windows":
+        selected = {"windows-unit", "windows"}
     if profile == "all":
-        selected = NORMAL | {"windows"}
+        selected = NORMAL | {"windows-unit", "windows"}
     matcher = re.compile(pattern) if pattern else None
     result = []
     for batch in plan:
@@ -220,8 +228,8 @@ async def execute_batches(batches, directory, jobs=2, command_factory=batch_comm
                 results.append(result)
                 emit(f"{'FAIL' if code or diagnostic else 'PASS'} {batch.name} {seconds:.3f}s", flush=True)
 
-    normal = [batch for batch in batches if batch.name != "windows"]
-    windows = [batch for batch in batches if batch.name == "windows"]
+    normal = [batch for batch in batches if not batch.name.startswith("windows")]
+    windows = [batch for batch in batches if batch.name.startswith("windows")]
     await asyncio.gather(*(execute(batch) for batch in normal))
     if not failed.is_set():
         await asyncio.gather(*(execute(batch) for batch in windows))
@@ -246,7 +254,7 @@ def prepare_build():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=["build", "plan", "run"])
-    parser.add_argument("--profile", choices=sorted(NORMAL | {"normal", "windows", "all"}), default="normal")
+    parser.add_argument("--profile", choices=sorted(NORMAL | {"normal", "windows-unit", "windows", "all"}), default="normal")
     parser.add_argument("--filter", help="Select existing tests by regular expression")
     parser.add_argument("--jobs", type=int, default=2, help="Maximum independent batches, default 2")
     args = parser.parse_args(None if len(sys.argv) > 1 else ["--help"])
