@@ -78,7 +78,7 @@ let package = Package(
             name: "DetoursTests",
             dependencies: ["Detours", "DetoursProcess", "RemoteOperationSupport", "QualificationSupport", "detours-server"],
             path: "Tests",
-            exclude: ["TEST_LOG.md", "UITests", "DetoursProcessTests"]
+            exclude: ["TEST_LOG.md", "UITests", "DetoursProcessTests", "Automation"]
         ),
         .testTarget(
             name: "DetoursProcessTests",
