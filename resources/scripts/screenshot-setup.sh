@@ -789,6 +789,24 @@ export { Button } from './Button';
 export { Modal } from './Modal';
 TSX
 
+# Widgets provide five complete file results in the release search capture.
+mkdir -p web/widgets
+cat > web/widgets/ActivityWidget.tsx << 'TSX'
+export function ActivityWidget() { return <section aria-label="Recent activity">No new activity</section>; }
+TSX
+cat > web/widgets/CalendarWidget.tsx << 'TSX'
+export function CalendarWidget() { return <section aria-label="Calendar">Upcoming deadlines</section>; }
+TSX
+cat > web/widgets/NotesWidget.tsx << 'TSX'
+export function NotesWidget() { return <section aria-label="Project notes">Team notes</section>; }
+TSX
+cat > web/widgets/StatusWidget.tsx << 'TSX'
+export function StatusWidget() { return <section aria-label="Project status">On track</section>; }
+TSX
+cat > web/widgets/TeamWidget.tsx << 'TSX'
+export function TeamWidget() { return <section aria-label="Team">Project members</section>; }
+TSX
+
 cat > web/hooks/useTasks.ts << 'TSX'
 import { useState, useEffect } from 'react';
 import { Task } from '../types';

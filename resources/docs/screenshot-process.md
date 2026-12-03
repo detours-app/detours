@@ -92,6 +92,10 @@ The legacy direct UI-test capture route is suspended. It bypasses the mandatory 
 
 Release captures now run through `qualification-foundry.sh installed-smoke`, with one repetition and an explicit test filter. `QuietProCaptureTests/testCaptureReleaseScenes` uses `opening LOCAL_ROOT` for the main workspace and document previews. `ReleaseQuickOpenCaptureTests/testCaptureRecentPlacesAndRemoteSearch` uses `activation LINUX_TARGET` for recent places and a real remote search. `QuietProCaptureTests/testCaptureReleaseHostSuggestions` captures Cmd-K without connecting. All inherit the qualification prompt sentries and cleanup contract. Export attachments from the completed result bundle and inspect them before replacing public images.
 
+Use a native 2x display on Foundry. A 1280 by 640 point window must produce a 2560 by 1280 pixel PNG. The capture helper checks this scale and retains the original PNG bytes. Inspect each final image at native pixel size as well as its README size.
+
+The Quick Open capture records five recent folders through real navigation and searches five widget files in the managed taskflow sample. It checks that every result fits above the status line. The fixture generator includes those files. Stage only missing sample files when refreshing captures. Release captures keep visit changes in memory and leave the stored visit history unchanged.
+
 The release samples use 2026 invoice, contract and report names, a Q3 2026 financial report, and `Budget-2027.xlsx`. Keep modification dates in the past. Update existing samples in place; do not rerun the destructive legacy setup merely to refresh names or dates. The older setup instructions above describe a full fixture rebuild, not the release refresh workflow.
 
 ## Manual Capture
