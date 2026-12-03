@@ -102,6 +102,12 @@ extension QuickNavView {
     }
 
     func applyUITestQuickNavCommand(_ command: UITestEnvironment.QuickNavCommand) async {
+        if command.action == "clearVisits",
+           ProcessInfo.processInfo.environment["DETOURS_UI_TEST_RELEASE_CAPTURE"] == "1" {
+            FrecencyStore.shared.clearAll()
+            onDismiss()
+            return
+        }
         session.editQuery(command.query)
         performSearch(command.query)
 

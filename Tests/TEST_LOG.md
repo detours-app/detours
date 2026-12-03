@@ -2,6 +2,7 @@
 
 | Check | Commit | Result |
 | --- | --- | --- |
+| Release screenshot native-size review, 2026-12-03 | `e89032b1` | FAIL visual acceptance. All seven final PNGs were inspected at native size. They were 1x captures, and both Quick Open scenes showed a partial bottom result. Replacing them with native 2x captures and five real results per Quick Open scene. The existing app layout is retained. |
 | Release-note generators and focused checks, 2026-12-03 | `a6965c87` | PASS on Foundry. All seven ReleaseScriptTests passed in 4.038 seconds with zero failures or skips. Executed the existing GitHub extraction step and the local release-note generation fragment. Their outputs are identical and match the reviewed draft text. The first draft comparison differed only by one blank line before the body. English checking reports zero errors and warnings. No public release was changed. |
 | Release-note signed build, 2026-12-03 | `a6965c87` | PASS on Foundry in 7.890 seconds through `build.sh --debug --no-install` after aligning the release-note templates. Both helpers and the app signed successfully. |
 | Ownership Windows copy and move with bounded native completion, 2026-12-03 | `be005f48` | PASS on Foundry. atticus-vm confirmed running and Foundry reached DETOURS-WINDOWS before launch. The existing copy, move and upload conflict case passed in 128.656 seconds with zero failures or skips. All restored-content, source and folder-merge assertions pass through the bounded per-command completion. |

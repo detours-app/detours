@@ -32,7 +32,7 @@ Marco can move between local and remote folders, restore tabs and undo file work
 - [ ] **A5** The signed app opens successfully on Foundry and its verified copy is installed on Enigma once.
 
 - [x] **A6** Detour D is the only installed app icon and Appearance does not offer an icon setting.
-- [x] **A7** The approved 1.18.0 release metadata, requirements and refreshed public screenshots are ready.
+- [ ] **A7** The approved 1.18.0 release metadata, requirements and refreshed public screenshots are ready, with native 2x captures and complete Quick Open rows.
 - [ ] **A8** The 1.18.0 release has a signed, notarized and stapled download built on Foundry and a local annotated tag on main.
 
 ### Out of scope
@@ -79,6 +79,7 @@ The specialist review uses the local test-engineer and code-quality-reviewer bri
 - [x] **C4** Make the approved Detour D artwork the sole bundled app icon and remove runtime icon selection, its settings and alternate asset bundling.
 - [x] **C5** Prepare the approved 1.18.0 metadata and release workflow, refresh required public screenshots on Foundry and reconcile the maintained release documentation.
 - [ ] **C6** Review the complete change, reconcile qualification traceability and complete final verification and delivery of the Foundry-signed app.
+- [ ] **C7** Replace the seven public screenshots with native 2x Foundry captures. Stage a small set of real recent folders and search results so Quick Open shows complete rows without changing its approved layout. Preserve Foundry's visit history and restore the display setup after capture.
 
 ## Testing
 
@@ -97,6 +98,7 @@ All executable checks, fixtures and probes run on Foundry. Use existing tests wh
 
 - [x] **T11** (C4) Verify the sole Detour D icon in the built catalog and installed app on Foundry. Run PreferencesTests/testRowBandingIgnoresRetiredIconSetting and guarded activation LOCAL_ROOT with QuietProUITests/testAppIconHasNoPreference and QuietProCaptureTests/testCaptureAppIcons individually. Confirm Appearance has no picker, old saved choices are ignored and the Dock and Finder show the approved artwork.
 - [x] **T12** (C5) Run ReleaseScriptTests and the existing guarded release captures individually, using opening LOCAL_ROOT with QuietProCaptureTests/testCaptureReleaseScenes, activation LINUX_TARGET with ReleaseQuickOpenCaptureTests/testCaptureRecentPlacesAndRemoteSearch, and activation LOCAL_ROOT with QuietProCaptureTests/testCaptureReleaseHostSuggestions. Include a two-page sample PDF in the release-scene capture to show the new native reader and thumbnails. Inspect the exported screenshots and current public assets, prove the universal release binary contains arm64 and x86_64 and record the concrete release requirements.
+- [ ] **T13** (C7) Repeat the three existing guarded release captures individually on the verified 2x display. Check original and final PNG dimensions, complete visible Quick Open rows, unchanged RGB values and corner-only alpha changes. Inspect all seven final images at native size and at README size, regenerate and inspect the guide, and verify history and display restoration.
 
 ## Delivery
 
@@ -149,3 +151,7 @@ All executable checks, fixtures and probes run on Foundry. Use existing tests wh
 - **Release note and approval** Marco approved the pending merge and local release work. Before publication, he requested a release note using writing-marco and writing-english. Rewrote the 1.18.0 entry around the PDF reader and user-visible changes since public 1.16.0. The draft passes the English checker without findings. Both release-note generators now use the same platform requirements without repeated promotional copy. Public publication remains separate.
 
 - **Final focused checks** With atticus-vm confirming the guest running and Foundry reaching DETOURS-WINDOWS, the bounded Trash case passed in 31.789 seconds. Copy and move passed in 128.656 seconds. Both have zero failures or skips. The release-note build passed, all seven release-script checks passed again, and both existing generators produce the reviewed text. Every focused check is green before requesting T8 authorization.
+
+- **Screenshot revision** Marco requested native 2x captures and cleaner framing after inspection found 1x images and partially visible Quick Open rows. Added C7 and T13 and reopened A7. The approved panel geometry remains unchanged. All staging and display changes stay on Foundry, with the original history and display configuration restored afterwards.
+
+- **C7 preparation** The capture helper now checks native 2x PNG dimensions and retains the raw screenshot bytes. The existing Quick Open capture stages five recent folders through real navigation and checks that all five result rows fit. A release-capture-only command clears the in-memory visit list before those visits. A task wrapper preserves and restores the stored history. Five real widget files provide the live remote search scene. Foundry now reports 1920 by 1200 logical pixels and 3840 by 2400 rendered pixels on the temporary display.
