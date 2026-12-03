@@ -89,6 +89,7 @@ Changing restoration and remote-drop routing can affect the selected Undo manage
 - [x] **C3** Return the existing typed incompatible-account reply when journal construction rejects its saved identity, preserving every identity check.
 - [x] **C4** Preserve historical daylight-saving offsets when creating ZIP DOS timestamps on Unix.
 - [ ] **C5** Correct the Windows live Undo failure found during T13, preserving restored-content, source and conflict assertions and awaiting completion before later mutations or fixture teardown.
+- [ ] **C6** Align the Windows live unwatch assertion with the established five-second worker shutdown contract, retaining the replacement-watch assertions.
 
 ## Testing
 
@@ -110,6 +111,8 @@ All executable checks run on Foundry. Add regressions next to existing tests and
 - [x] **T14** (C3) ServerOperationHomeTests rejects an owned temporary journal with a different saved account through the typed incompatible-account reply. Reproduce the raw error first, then pass the regression and the failed live Unix reconnect check.
 - [x] **T15** (C4) Reproduce ServerOperationArchiveTests/testAcceptedArchivePreparesPrivatelyAndCommitsOnceWithoutPersistingPassword with format context and testZIPTimestampRoundTripsAcrossWinterAndSummerDates. Pass both checks after the historical-time correction, preserving exact extracted timestamps, UTC extra fields and existing archive behaviour.
 - [ ] **T16** (C5) Diagnose and rerun WindowsRemoteLiveTests/testCopyMoveUploadConflictAndUndoOnExistingTarget on Foundry. Prove the failing asynchronous transition through the existing test and queue contract before completing the final full suite.
+- [ ] **T17** (C5) Run the failed WindowsRemoteLiveTests/testTrashRestoreBestEffort individually after applying the same Undo completion contract.
+- [ ] **T18** (C6) Run the failed WindowsRemoteLiveTests/testUnwatchCancelsIdleReadAndNextWatchAcceptsWork individually against the two-second graceful exit plus three-second termination contract in the completed reliability spec.
 
 Marco explicitly approved the full suite on 2 December after the targeted checks passed. He started the Windows VM before the run, and Foundry confirmed SSH access to Windows, Linux and the Intel Mac target. The official 7-Zip 23.01 fixture installer matched the previously recorded hash.
 
@@ -142,3 +145,5 @@ The refusal also exposes a separate error-classification defect. Journal constru
 - **T13 resumed** At 09:30 Marco resumed the work. Native Touch ID succeeded, the alcazar git server was available and Foundry synchronized cleanly to 9f1faccb. Ansible started Windows VM 707 and Foundry confirmed all three live targets reachable. The existing approved full suite is running as full-suite-04 with both established 26.02 fixtures. The unused Windows diagnostic file was removed through Foundry's existing SFTP access.
 
 - **C5 and T16** The existing Windows copy/move Undo case failed two 20-second waits in full-suite-04 and continued into later mutations. Fixture teardown then removed its endpoint while Undo remained active, producing the saved-host-unavailable error. The positive 20-family RAR corpus and its containment case both passed unchanged. Remaining full-suite cases are still being collected before the focused reproduction.
+
+- **C5 and C6 implementation** Full-suite-04 completed after 3131.585 seconds with five failed assertions across three Windows cases. The existing Undo checks now await the queue's completion callback, propagate its error and verify restored content afterward. A completion timeout drains the queued operation before fixture teardown. The watcher assertion now uses the completed reliability spec's two-second graceful exit plus three-second termination contract. The three failed methods are the next individual checks.
