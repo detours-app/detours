@@ -2,7 +2,7 @@
 
 ## Meta
 
-- Status: Draft
+- Status: In progress
 - Branch: cleanup/state-and-operation-ownership
 - Review base: 383656e4
 
@@ -25,7 +25,7 @@ Marco can move between local and remote folders, restore tabs and undo file work
 
 ### Acceptance Criteria
 
-- [ ] **A1** Local, iCloud, connected remote and reconnecting tabs retain their destination and history when moved, duplicated or restored.
+- [ ] **A1** Moved and restored local, iCloud and remote tabs show their original destination, new tabs open the selected destination, and Back and Forward retain their existing behavior.
 - [ ] **A2** Opening or recovering a remote connection reaches the correct host and folder on Unix and Windows.
 - [ ] **A3** Copy, move and Trash Undo restore the recorded files, and each tab keeps its own Undo and Redo history.
 - [ ] **A4** Each Undo finishes with its own success or failure, including grouped actions.
@@ -88,3 +88,5 @@ All executable checks, fixtures and probes run on Foundry. Use existing tests wh
 - [ ] **T10** (C4) Verify the intact signed app on Foundry, install it on Enigma once and confirm the installed executable and signature.
 
 ## Build Log
+
+- **C1 implementation** PaneTab now owns its remote destination and derives its saved target, title, path and reconnect state. Removed both pane-owned dictionaries and their manual transfer. Model navigation can retain state before a file-list view exists. Existing remote breadcrumb and transfer cases use the production transitions, and focused state cases cover view-free history, reconnect readiness and new tabs while connecting. Foundry verification is next.

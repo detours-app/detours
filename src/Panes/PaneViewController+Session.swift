@@ -9,43 +9,30 @@ extension PaneViewController {
 
     /// Per-tab remote target (host + path) for session persistence; nil for local tabs.
     var tabRemoteTargets: [RemoteTabSessionTarget?] {
-        tabs.map { tab -> RemoteTabSessionTarget? in
-            if let pending = pendingRemoteTabTargetsByTabID[tab.id] {
-                return pending
-            }
-            guard remoteBreadcrumbHostsByTabID[tab.id] != nil,
-                  case .remote(let hostID, let path)? = tab.fileListViewController.currentRemoteLocation else {
-                return nil
-            }
-            return RemoteTabSessionTarget(hostID: hostID, path: path)
-        }
+        tabs.map(\.remoteSessionTarget)
     }
 
     /// Hosts that restored tabs are waiting to reconnect to.
     var pendingRemoteHostIDs: Set<UUID> {
-        Set(pendingRemoteTabTargetsByTabID.values.map(\.hostID))
+        Set(tabs.compactMap { $0.pendingRemoteTarget?.hostID })
     }
 
     func selectedTabHasPendingRemoteTarget(hostID: UUID) -> Bool {
         guard let tab = selectedTab else { return false }
-        return pendingRemoteTabTargetsByTabID[tab.id]?.hostID == hostID
+        return tab.pendingRemoteTarget?.hostID == hostID
     }
 
     /// Loads the saved remote directory into every restored tab waiting on this host.
     func resumePendingRemoteTabs(for host: RemoteHost, provider: any FileProvider) {
         var didResume = false
         for tab in tabs {
-            guard let target = pendingRemoteTabTargetsByTabID[tab.id], target.hostID == host.id else { continue }
-            pendingRemoteTabTargetsByTabID.removeValue(forKey: tab.id)
-            remoteBreadcrumbHostsByTabID[tab.id] = host
-            tab.remoteTitle = remoteTabTitle(host: host, path: target.path)
-            tab.remoteFullPath = remoteTabFullPath(host: host, path: target.path)
-            tab.fileListViewController.loadRemoteDirectory(host: host, path: target.path, provider: provider)
+            guard let target = tab.pendingRemoteTarget, target.hostID == host.id else { continue }
+            tab.navigateRemote(host: host, path: target.path, provider: provider, addToHistory: false)
             didResume = true
         }
 
         guard didResume else { return }
-        if let selectedTab, remoteBreadcrumbHostsByTabID[selectedTab.id]?.id == host.id {
+        if selectedTab?.remoteHost?.id == host.id {
             hideReconnectBanner()
         }
         updateRemoteHostBadge()
@@ -93,8 +80,6 @@ extension PaneViewController {
 
         tabs.removeAll()
         selectedTabIndex = 0
-        remoteBreadcrumbHostsByTabID.removeAll()
-        pendingRemoteTabTargetsByTabID.removeAll()
 
         let clampedIndex = min(max(0, selectedIndex), urls.count - 1)
 
@@ -114,11 +99,7 @@ extension PaneViewController {
             let isRemoteTab: Bool
             if let target = remoteTarget,
                let host = RemoteHostStore.shared.host(id: target.hostID) {
-                pendingRemoteTabTargetsByTabID[tabs[index].id] = target
-                remoteBreadcrumbHostsByTabID[tabs[index].id] = host
-                tabs[index].remoteTitle = remoteTabTitle(host: host, path: target.path)
-                tabs[index].remoteFullPath = remoteTabFullPath(host: host, path: target.path)
-                tabs[index].fileListViewController.showPendingRemoteReconnect(host: host, path: target.path)
+                tabs[index].showPendingRemoteHost(host, path: target.path, addToHistory: false)
                 isRemoteTab = true
             } else {
                 isRemoteTab = false

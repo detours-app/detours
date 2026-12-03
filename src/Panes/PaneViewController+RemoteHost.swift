@@ -3,26 +3,12 @@ import AppKit
 // MARK: - Remote Host & Reconnect
 
 extension PaneViewController {
-    func setRemoteBreadcrumbHost(_ host: RemoteHost?) {
-        guard let tab = selectedTab else { return }
-        // The tab now has an explicit destination; any restore target is obsolete.
-        pendingRemoteTabTargetsByTabID.removeValue(forKey: tab.id)
-        if let host {
-            remoteBreadcrumbHostsByTabID[tab.id] = host
-        } else {
-            remoteBreadcrumbHostsByTabID.removeValue(forKey: tab.id)
-        }
-        updateRemoteHostBadge()
-        updatePathControl()
-    }
-
     func loadRemoteHost(
         _ host: RemoteHost,
         provider: any FileProvider,
         path: String = "/",
         addToHistory: Bool = true
     ) {
-        setRemoteBreadcrumbHost(host)
         if let tab = selectedTab {
             tab.navigateRemote(
                 host: host,
@@ -32,16 +18,19 @@ extension PaneViewController {
             )
             reloadTabBar()
         }
+        updateRemoteHostBadge()
+        updatePathControl()
         hideReconnectBanner()
         updateStatusBar()
     }
 
     func showConnectingRemoteHost(_ host: RemoteHost, path: String = "/") {
-        setRemoteBreadcrumbHost(host)
         if let tab = selectedTab {
             tab.showPendingRemoteHost(host, path: path)
             reloadTabBar()
         }
+        updateRemoteHostBadge()
+        updatePathControl()
         showConnectionBanner(for: host, state: .connecting)
         updateStatusBar()
     }
@@ -50,9 +39,7 @@ extension PaneViewController {
         var didChange = false
 
         for tab in tabs {
-            guard remoteBreadcrumbHostsByTabID[tab.id]?.id == hostID else { continue }
-            remoteBreadcrumbHostsByTabID.removeValue(forKey: tab.id)
-            pendingRemoteTabTargetsByTabID.removeValue(forKey: tab.id)
+            guard tab.remoteHost?.id == hostID else { continue }
             let fallback = localFallbackDirectory(for: tab)
             tab.navigate(to: fallback.url, iCloudListingMode: fallback.mode, addToHistory: false)
             didChange = true
@@ -78,23 +65,10 @@ extension PaneViewController {
         return (FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL, .normal)
     }
 
-    func clearRemoteBreadcrumbHostForSelectedTab() {
-        guard let tab = selectedTab else { return }
-        remoteBreadcrumbHostsByTabID.removeValue(forKey: tab.id)
-        pendingRemoteTabTargetsByTabID.removeValue(forKey: tab.id)
-        updateRemoteHostBadge()
-        updatePathControl()
-    }
-
-    func syncRemoteBreadcrumbHostForSelectedTab() {
-        let host = selectedTab?.fileListViewControllerIfLoaded?.currentRemoteHost
-        setRemoteBreadcrumbHost(host)
-    }
-
     /// On remote tabs the host is the first breadcrumb segment, so the local
     /// home/iCloud shortcuts hide and the path control takes their place.
     func updateRemoteHostBadge() {
-        let host = selectedTab.flatMap { remoteBreadcrumbHostsByTabID[$0.id] }
+        let host = selectedTab?.remoteHost
         let isRemote = host != nil
         homeButton.isHidden = isRemote
         iCloudButton.isHidden = isRemote
@@ -169,11 +143,7 @@ extension PaneViewController {
     }
 
     private func selectedReconnectHost() -> RemoteHost? {
-        if let host = selectedTab.flatMap({ remoteBreadcrumbHostsByTabID[$0.id] }) {
-            return host
-        }
-
-        return selectedTab?.fileListViewController.currentRemoteHost
+        selectedTab?.remoteHost
     }
 
     func performUITestRemoteFailureForSelectedHost() -> Bool {
@@ -201,7 +171,7 @@ extension PaneViewController {
 
         // Tabs restored from a previous session have no live connection yet;
         // they need the full connect flow, not a registry reconnect.
-        if pendingRemoteTabTargetsByTabID.values.contains(where: { $0.hostID == host.id }) {
+        if pendingRemoteHostIDs.contains(host.id) {
             hideReconnectBanner()
             splitCoordinator?.retryRemoteConnection(for: host)
             return

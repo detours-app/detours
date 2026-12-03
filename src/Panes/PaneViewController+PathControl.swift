@@ -12,8 +12,7 @@ extension PaneViewController {
 
         // Build path items manually to control truncation
         let components: [(String, URL)]
-        if let remoteLocation = tab.fileListViewController.currentRemoteLocation,
-           case .remote(_, let path) = remoteLocation {
+        if case .remote(_, let path) = tab.location {
             components = remoteBreadcrumbComponents(for: path)
         } else if tab.iCloudListingMode == .sharedTopLevel,
            let sharedComponents = sharedBreadcrumbComponents(for: tab) {
@@ -34,11 +33,10 @@ extension PaneViewController {
 
         // On a remote tab the host is the first breadcrumb segment, styled
         // like every other segment (server glyph, not clickable).
-        let breadcrumbHost = remoteBreadcrumbHostsByTabID[tab.id]
+        let breadcrumbHost = tab.remoteHost
         var titles: [String] = []
         var itemURLs: [URL?] = []
         let isRemoteBreadcrumb = breadcrumbHost != nil
-            && tab.fileListViewController.currentRemoteLocation != nil
         if let breadcrumbHost {
             titles.append(breadcrumbHost.displayName)
             itemURLs.append(isRemoteBreadcrumb ? URL(fileURLWithPath: "/") : nil)
@@ -207,10 +205,9 @@ extension PaneViewController {
 
         // On a remote tab the segment URLs carry remote paths; navigate on the host.
         if let tab = selectedTab,
-           let host = remoteBreadcrumbHostsByTabID[tab.id],
-           tab.fileListViewController.currentRemoteLocation != nil {
-            guard let provider = tab.fileListViewController.currentRemoteProvider else { return }
-            tab.fileListViewController.loadRemoteDirectory(host: host, path: url.path, provider: provider)
+           let host = tab.remoteHost {
+            guard let provider = tab.remoteProvider else { return }
+            tab.navigateRemote(host: host, path: url.path, provider: provider)
             updatePathControl()
             updateNavigationControls()
             scheduleSessionSave()
@@ -224,8 +221,7 @@ extension PaneViewController {
     /// breadcrumb URLs are remote paths and must not be used as local file URLs.
     var selectedTabIsRemote: Bool {
         guard let tab = selectedTab else { return false }
-        return remoteBreadcrumbHostsByTabID[tab.id] != nil
-            && tab.fileListViewController.currentRemoteLocation != nil
+        return tab.remoteHost != nil
     }
 
     @objc func homeClicked() {
