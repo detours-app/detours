@@ -15,14 +15,14 @@ final class OperationUndoManagerTests: XCTestCase {
         var drained = false
         manager.beginUndoGrouping()
         manager.registerUndo(withTarget: queue) { target in
-            target.performAsyncUndo(using: manager) { throw ReverseError.refused }
-        }
-        manager.registerUndo(withTarget: queue) { target in
             target.performAsyncUndo(using: manager) {
                 started.fulfill()
                 for await _ in stream { break }
                 drained = true
             }
+        }
+        manager.registerUndo(withTarget: queue) { target in
+            target.performAsyncUndo(using: manager) { throw ReverseError.refused }
         }
         manager.endUndoGrouping()
 
