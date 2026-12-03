@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "resources/scripts"))
-from test_batches import Batch, execute_batches, make_plan, select_batches  # noqa: E402
+from test_batches import Batch, batch_command, execute_batches, make_plan, select_batches  # noqa: E402
 
 
 class TestBatchPlanTests(unittest.TestCase):
@@ -55,6 +55,13 @@ class TestBatchPlanTests(unittest.TestCase):
         self.assertEqual([test for batch in batches for test in batch.tests], [self.inventory[0]])
         with self.assertRaises(ValueError):
             select_batches(make_plan(self.inventory), "core", "doesNotExist")
+
+    def testSwiftTestingSelectionUsesItsRuntimeIdentifier(self):
+        import re
+        command = batch_command(Batch("swift-testing", [self.inventory[7]], "swift-testing"))
+        self.assertIn("--enable-swift-testing", command)
+        self.assertRegex("DetoursTests/DirectoryLoaderTests/loadsDirectory()", command[-1])
+        self.assertIsNone(re.search(command[-1], "DetoursTests/DirectoryLoaderTests/anotherMethod()"))
 
 
 class TestBatchExecutionTests(unittest.TestCase):

@@ -124,8 +124,8 @@ def select_batches(plan, profile, pattern=None):
 
 def batch_command(batch, project=PROJECT):
     if batch.library == "swift-testing":
-        pattern = "^(?:" + "|".join(re.escape(test) for test in batch.tests) + ")$"
-        return ["swift", "test", "--skip-build", "--disable-xctest", "--filter", pattern]
+        pattern = "^(?:" + "|".join(re.escape(test.replace(".", "/", 1)) for test in batch.tests) + ")$"
+        return ["swift", "test", "--skip-build", "--disable-xctest", "--enable-swift-testing", "--filter", pattern]
     modules = {test.split(".", 1)[0] for test in batch.tests}
     if len(modules) != 1:
         raise ValueError(f"Mixed XCTest products in {batch.name}")
