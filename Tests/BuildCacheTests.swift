@@ -38,10 +38,10 @@ final class BuildCacheTests: XCTestCase {
     func testHashTriggersRebuildWhenSourceChanges() throws {
         let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
         let serverProbe = root
-            .appendingPathComponent("Server", isDirectory: true)
+            .appendingPathComponent("src/Server", isDirectory: true)
             .appendingPathComponent(".build-cache-test-\(UUID().uuidString).swift")
         let unrelatedProbe = root
-            .appendingPathComponent("src", isDirectory: true)
+            .appendingPathComponent("src/Detours", isDirectory: true)
             .appendingPathComponent(".build-cache-test-\(UUID().uuidString).swift")
         defer {
             try? FileManager.default.removeItem(at: serverProbe)
@@ -71,6 +71,32 @@ final class BuildCacheTests: XCTestCase {
         XCTAssertTrue(script.contains("build-server-linux.sh"))
         XCTAssertTrue(script.contains("build-server-darwin.sh"))
         XCTAssertTrue(script.contains("Contents/Resources/Servers"))
+    }
+
+    func testClientOnlyTestManifestChangeKeepsHelperCache() throws {
+        let source = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+        let fixture = try createTempDirectory()
+        defer { cleanupTempDirectory(fixture) }
+        for relative in ["src", "Tests", "resources/fixtures/rar"] {
+            let destination = fixture.appendingPathComponent(relative)
+            try FileManager.default.createDirectory(at: destination.deletingLastPathComponent(),
+                                                    withIntermediateDirectories: true)
+            try FileManager.default.copyItem(at: source.appendingPathComponent(relative), to: destination)
+        }
+        let scripts = fixture.appendingPathComponent("resources/scripts")
+        try FileManager.default.createDirectory(at: scripts, withIntermediateDirectories: true)
+        for script in ["server-cache-hash.sh", "build-server-linux.sh", "build-server-darwin.sh"] {
+            try FileManager.default.copyItem(at: source.appendingPathComponent("resources/scripts/" + script),
+                                             to: scripts.appendingPathComponent(script))
+        }
+        let manifest = try String(contentsOf: source.appendingPathComponent("Package.swift"), encoding: .utf8)
+        let fixtureManifest = fixture.appendingPathComponent("Package.swift")
+        try manifest.write(to: fixtureManifest, atomically: true, encoding: .utf8)
+        let before = try serverCacheHash(in: fixture)
+        let clientOnly = manifest.replacingOccurrences(of: "\"Automation\"", with: "\"AutomationClientOnly\"")
+        XCTAssertNotEqual(manifest, clientOnly)
+        try clientOnly.write(to: fixtureManifest, atomically: true, encoding: .utf8)
+        XCTAssertEqual(before, try serverCacheHash(in: fixture))
     }
 
     func testBuildScriptCopiesPreviewAssetsAndChecksRequiredFiles() throws {
@@ -113,12 +139,13 @@ final class BuildCacheTests: XCTestCase {
         XCTAssertTrue(try isIgnored("resources/Servers/.cache-hash-darwin"))
     }
 
-    private func serverCacheHash() throws -> String {
+    private func serverCacheHash(in directory: URL? = nil) throws -> String {
         let process = Process()
         let output = Pipe()
         let error = Pipe()
         process.executableURL = URL(fileURLWithPath: "/bin/bash")
         process.arguments = ["resources/scripts/server-cache-hash.sh"]
+        process.currentDirectoryURL = directory
         process.standardOutput = output
         process.standardError = error
 

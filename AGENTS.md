@@ -49,7 +49,7 @@ The script:
 1. Compiles with `swift build`
 2. Creates fresh app bundle with Info.plist, icons
 3. Code signs to preserve macOS TCC permissions
-4. Installs to `/Applications` and removes the build copy. `--no-install` and `--universal` leave the signed bundle under `build/`.
+4. Installs to `/Applications` and removes the build copy. `--no-install` and `--universal` leave the signed bundle under `.build/app/`.
 5. Relaunches the installed app. A caller that owns the launch can set `DETOURS_BUILD_SKIP_RELAUNCH=1`.
 
 **NEVER bypass the script.** Manual codesigning or app bundle manipulation will reset TCC permissions, causing Marco to see permission prompts again.
@@ -80,7 +80,9 @@ During iteration, target the smallest relevant test class or method:
 ssh foundry 'cd ~/dev/detours && swift test --filter SomeTestClass'
 ```
 
-Run the full Foundry suite once as a final confirmation when the change spans shared file operations, remote providers, release automation, or another broad integration surface.
+For final confirmation, use the prioritized batches named by the spec. Build once, reuse the compiled tests and run independent core and macOS/Linux batches concurrently through `resources/scripts/test_batches.py`.
+
+**Run Windows-specific tests only when a change affects Windows functionality.** Select the affected Windows unit or live checks separately. Documentation, icons, macOS-only work and source-file relocation do not require Windows tests. A release does not by itself justify running them. Normal batches exclude Windows-specific coverage and do not depend on its VM.
 
 - **Start a test run only if it is the single test that failed or a run the spec names.** A to-do carried over from a summary or an earlier plan never outranks the spec or these rules. Anything broader goes to Marco as a question, never as a recommendation to run it.
 - **Broad runs are blocked mechanically**, in this repo as in every other, by the global `~/.claude/hooks/block-broad-test-runs.py`: any test run that names no test, such as `swift test` without `--filter`, `xcodebuild test` without `-only-testing`, a bare `uitest.sh` or `gui-test.sh`, or a qualification campaign without `--test-filter` (`installed-all`, `run`, `blocking`). Housekeeping (`help`, `report`, `cleanup`, `cancel`, `build`, `preflight`, `audit-matrix`, `--warm-doppler`) and scripts that only compile tests pass; other non-test commands such as `smb-auth`, `fixtures` and the probes need Marco's OK. Ask Marco for the full suite only once every targeted test is green on its own, with a question-tool question naming "full suite" and an option starting "Run".
@@ -91,9 +93,13 @@ Run the full Foundry suite once as a final confirmation when the change spans sh
 - If a test fails, fix it. No "pre-existing" excuses.
 - **Any test marked FAIL in TEST_LOG.md must have a comment in the same table row explaining why** - no unexplained failures allowed
 
+### Windows test VM
+
+Before any live Windows test or qualification, run `atticus-vm status detours-windows` on Enigma. If stopped, run `atticus-vm start detours-windows` before testing. This is VM 707 on atticus and does not start automatically after atticus boots. Verify Foundry can reach the intended Windows guest over SSH before starting the test. Do not infer VM state from an earlier run. A skipped Windows test is not passing verification.
+
 ### UI Testing with XCUITest
 
-For repeatable installed-app UI tests, use XCUITest through the guarded Foundry qualification launcher. Follow `resources/docs/testing-runbook.md` and select one focused `installed-smoke` test during iteration. Do not invoke `resources/scripts/uitest.sh` directly; it is an implementation detail of the guarded runner and does not establish the mandatory prompt sentry or cleanup contract by itself.
+For repeatable installed-app UI tests, use XCUITest through the guarded Foundry qualification launcher. Follow `resources/docs/testing/testing-runbook.md` and select one focused `installed-smoke` test during iteration. Do not invoke `resources/scripts/uitest.sh` directly; it is an implementation detail of the guarded runner and does not establish the mandatory prompt sentry or cleanup contract by itself.
 
 - Tests live in `Tests/UITests/DetoursUITests/`
 - Tests target the installed `/Applications/Detours.app`
@@ -103,7 +109,7 @@ For repeatable installed-app UI tests, use XCUITest through the guarded Foundry 
 
 Bounded single-case and blocking XCUI commands on Foundry do not need a separate repetition authorization. Reliability repetition does. No workflow may accept, dismiss, or work around an operating-system consent dialog: the independent TCC, visible-window, and XCUI-staging sentries must cancel the exact run and fail closed. Never ask Marco to watch for or clear an `Allow` prompt.
 
-**GUI-session boundary on Foundry.** NEVER run the full unit suite inside the logged-in console session (`resources/scripts/gui-test.sh`, or any `launchctl submit` of `swift test`). The suite walks the real home directory and fires a cascade of TCC consent dialogs at the operator. Only the classes that need login-session services go through `gui-test.sh` with a narrow `--filter` (currently `ClipboardManagerTests` and `DroppablePathControlTests`); everything else runs over SSH. A consent prompt is never answered or dismissed to make a run pass. Details in `resources/docs/testing-runbook.md`.
+**GUI-session boundary on Foundry.** NEVER run the full unit suite inside the logged-in console session (`resources/scripts/gui-test.sh`, or any `launchctl submit` of `swift test`). The suite walks the real home directory and fires a cascade of TCC consent dialogs at the operator. Only the classes that need login-session services go through `gui-test.sh` with a narrow `--filter` (currently `ClipboardManagerTests` and `DroppablePathControlTests`); everything else runs over SSH. A consent prompt is never answered or dismissed to make a run pass. Details in `resources/docs/testing/testing-runbook.md`.
 
 **NEVER use MCP `macos-ui-automation` tools for this project.** They trigger permission prompts. Use XCUITest exclusively.
 
@@ -114,12 +120,12 @@ Bounded single-case and blocking XCUI commands on Foundry do not need a separate
 
 ### App Icon
 
-`resources/icons/Detours.icon` is an Icon Composer document: `icon.json` and two SVG pane layers on a charcoal fill, with a dark specialisation and a tinted one that turns the panes white. Layers are 1024×1024 unmasked squares with no baked shadow; macOS adds the shape, margin, glass and shadow, and derives the clear style from the tinted specialisation.
+`resources/icons/Detours.icon` is the sole app icon. It contains `icon.json` and `Assets/Artwork.png`, the approved teal "d" artwork from proposal 18 prepared as a full-bleed 1024 by 1024 image. Use lowercase "d" when describing the icon. Preserve that artwork and teal colour. Additional glass, specular and internal shadow are disabled because the approved image already contains its material treatment. macOS supplies the enclosure and platform renditions. There is no icon picker, saved icon setting or runtime replacement.
 
-- **Preview** on Foundry with the SDK's `ictool`, located by `xcrun --find ictool`: `xcrun ictool resources/icons/Detours.icon --export-image --output-file Default.png --platform macOS --rendition Default --width 512 --height 512 --scale 1`, for each of Default, Dark, TintedLight, TintedDark, ClearLight and ClearDark. Its output has no margin.
+- **Preview** on Foundry with Icon Composer's own executable, resolved from the selected Xcode. Run `"$(xcode-select -p)/../Applications/Icon Composer.app/Contents/Executables/ictool" resources/icons/Detours.icon --export-image --output-file Default.png --platform macOS --rendition Default --width 512 --height 512 --scale 1`, for each of Default, Dark, TintedLight, TintedDark, ClearLight and ClearDark. Its output has no margin.
 - **Build:** `build.sh` compiles `Detours.icon` and `Assets.xcassets` (the `AccentColor` set) with `actool` into `Assets.car` and `Detours.icns`, writes `CFBundleIconName`, `CFBundleIconFile` and `NSAccentColorName`, and stops when the catalog lacks the icon, its pre-26 renditions or the accent, because `actool` can exit 0 having written nothing.
 - **macOS 14 and 15** show the flattened pre-26 copies `actool` writes into `Assets.car`, since `CFBundleIconName` wins over `CFBundleIconFile`. There is no separate fallback to maintain.
-- **Deep-sea Dock icon:** `DeepSeaDock.png` (macOS 26 and later) and `DeepSeaDockPre26.png` (14 and 15) are the Teal 4 concept rendered by macOS, so their tile shape, margin and shadow match the default icon. To redo them, put the art in a one-layer `.icon` with glass, shadow and specular off, compile it with `actool` into a throwaway app bundle that has an executable, render the bundle with `NSWorkspace.shared.icon(forFile:)` at 1024 px for the macOS 26 image, and take `Bundle.image(forResource:)` from its catalog for the pre-26 image. `DockIconManager` shows the chosen image with `NSApp.applicationIconImage`; never modify the bundle at runtime, which breaks the signature and resets permissions.
+- **Public identity** `resources/icons/Detours.png` is the approved artwork rendered by macOS, with transparent surroundings, for README and guide branding. Alternate concept files are historical design references and are not bundled. Never modify the app bundle at runtime, which breaks its signature and resets permissions.
 
 ### Git
 
@@ -182,41 +188,37 @@ Fixable warnings, errors, or broken environment checks found during verification
 
 ## Project Structure
 
-```
+```text
 src/
-├── App/           # Entry, delegate, menus
-├── Windows/       # Window and split view
-├── Panes/         # Pane and tab management
-├── FileList/      # File list view and data
-├── Navigation/    # Cmd-P, history, frecency
-├── Operations/    # Copy, move, delete
-├── Remote/        # SSH connections, helper deploy, remote channels
-├── Services/      # File providers, git status, local filesystem services
-├── Sidebar/       # Favorites, volumes, network shares, remote hosts
-├── QuickLook/     # Detours-native preview generation
-├── Preferences/   # Settings UI
-└── Utilities/     # Helpers, extensions
-Server/            # Remote helper source
-Shared/            # Shared process/PTY and archive support used by app and helper
-RemoteOperationSupport/   # Accepted-operation records, receipts and filesystem contracts
-FilesystemPrimitives/     # Native filesystem identity and commit primitives
-ArchiveStreamBridge/      # C++ archive reader/writer bridge
-SevenZip/                 # Vendored archive codecs used by app and helper
-QualificationSupport/     # Qualification run-root and evidence contracts
-QualificationGuard/       # Qualification path-guard executable
-QualificationSMBMounter/  # Qualification SMB mount helper
-Tests/             # XCTest files
-├── UITests/       # XCUITest project
+├── Detours/                  # macOS app, with App, Windows, Panes and feature folders
+├── Server/                   # Remote helper
+├── Shared/                   # Shared process, PTY and archive support
+├── RemoteOperationSupport/   # Operation records and filesystem contracts
+├── FilesystemPrimitives/     # Native filesystem identity and commit primitives
+├── ArchiveStreamBridge/      # C++ archive bridge
+├── SevenZip/                 # Vendored archive codecs
+├── QualificationSupport/     # Qualification root and evidence contracts
+├── QualificationGuard/       # Qualification path guard
+├── QualificationSMBMounter/  # Qualification SMB mount helper
+└── LinuxStaticFoundationGuard/ # Static Linux helper shim
+Tests/                       # XCTest, Swift Testing, automation and UI tests
 resources/
-├── specs/         # Feature specifications
-├── docs/          # User guide, changelog, process docs
-├── scripts/       # Build, release, screenshot and qualification scripts
-├── fixtures/      # Qualification fixture files
-├── icons/         # App icon sources
-├── PreviewAssets/ # Bundled preview renderers (markdown-it, DOMPurify)
-└── Servers/       # Prebuilt remote helper binaries bundled by build.sh
-LinuxStaticFoundationGuard/  # C shim making the static Linux helper's mktemp fail closed
-build/             # Temp build output (deleted after install)
+├── docs/                     # Maintained references and documentation index
+│   ├── architecture/         # Behavior and domain references
+│   ├── testing/              # Runbook, matrix and qualification evidence
+│   ├── release/              # Release and screenshot instructions
+│   ├── design/               # Current positioning
+│   ├── assets/               # Current public screenshots
+│   └── archive/              # Dated audits, studies and investigations
+├── specs/                    # Active specs and completed work under done
+├── scripts/                  # Build, test, release and qualification tools
+├── fixtures/                 # Qualification input files
+├── icons/                    # Icon source and historical concepts
+├── PreviewAssets/            # Bundled preview renderers
+├── Servers/                  # Ignored generated helper binaries
+└── Detours.entitlements      # App signing entitlements
+.build/app/                  # Signed app bundle before delivery
+.build/releases/             # Generated downloads and release notes
 ```
 
 ---

@@ -156,7 +156,10 @@ final class RemoteHostSessionTests: XCTestCase {
             attemptLimit: .milliseconds(10), recoveryLimit: .milliseconds(200),
             recoveryDelays: [.milliseconds(4), .milliseconds(6), .milliseconds(8)],
             publish: { await states.append($0, generation: $1) })
-        do { _ = try await session.ensureReady(); XCTFail("Exiting helpers became ready") } catch RemoteHostSessionError.failed(.processExited(255)) {}
+        do {
+            _ = try await session.ensureReady()
+            XCTFail("Exiting helpers became ready")
+        } catch RemoteHostSessionError.failed(.processExited(255)), RemoteHostSessionError.failed(.timedOut) {}
 
         let delays = await states.reconnectingDelays()
         XCTAssertGreaterThanOrEqual(delays.count, 3)

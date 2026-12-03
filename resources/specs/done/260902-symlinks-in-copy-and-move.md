@@ -117,7 +117,7 @@ Two failure modes shape the design. Links that loop, such as a folder containing
 
 **Phase 4: Documentation**
 
-- [x] **C13** Describe the rule in `resources/docs/USER_GUIDE.md` under file operations and in `resources/docs/remote-vm-browsing.md` under transfers, and add one feature entry to `resources/docs/CHANGELOG.md`.
+- [x] **C13** Describe the rule in `resources/docs/USER_GUIDE.md` under file operations and in `resources/docs/architecture/remote-vm-browsing.md` under transfers, and add one feature entry to `resources/docs/CHANGELOG.md`.
 
 ---
 

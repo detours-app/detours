@@ -47,36 +47,19 @@ final class QuietProUITests: BaseUITest {
         try assertSelection(inRowNamed: previewFileName, fill: dark ? "#696969" : "#808080", label: "Graphite")
     }
 
-    func testDockIconPreference() throws {
-        XCTAssertTrue(
-            dockIconIs("standard", deepSeaImage: false),
-            "The app should start with the default icon; the app reported \(dockIconReport())"
-        )
-
-        for (name, choice, deepSea) in [
-            ("Deep sea", "deepSea", true),
-            ("Switchback", "switchback", false),
-            ("Detour D", "detourD", false)
-        ] {
-            choosePreference(inPicker: "dockIconPicker", option: name)
-            XCTAssertTrue(
-                waitForCondition(timeout: 3) { self.dockIconIs(choice, deepSeaImage: deepSea) },
-                "Choosing \(name) should change the application icon; the app reported \(self.dockIconReport())"
-            )
-            attachScreenshot("dock-\(choice)", of: nil)
-
-            try relaunchApp()
-            XCTAssertTrue(
-                waitForCondition(timeout: 5) { self.dockIconIs(choice, deepSeaImage: deepSea) },
-                "\(name) should come back after relaunch; the app reported \(self.dockIconReport())"
-            )
-        }
-
-        choosePreference(inPicker: "dockIconPicker", option: "Default")
-        XCTAssertTrue(
-            waitForCondition(timeout: 3) { self.dockIconIs("standard", deepSeaImage: false) },
-            "Default should restore the application icon; the app reported \(self.dockIconReport())"
-        )
+    func testAppIconHasNoPreference() throws {
+        let preferences = openPreferencesAppearance()
+        XCTAssertTrue(preferences.waitForExistence(timeout: 3))
+        XCTAssertFalse(preferences.popUpButtons["dockIconPicker"].exists)
+        XCTAssertFalse(preferences.staticTexts["Dock Icon"].exists)
+        app.typeKey("w", modifierFlags: .command)
+        try relaunchApp()
+        let reopened = openPreferencesAppearance()
+        XCTAssertTrue(reopened.waitForExistence(timeout: 3))
+        XCTAssertFalse(reopened.popUpButtons["dockIconPicker"].exists)
+        XCTAssertFalse(reopened.staticTexts["Dock Icon"].exists)
+        attachScreenshot("appearance-sole-d-icon", of: reopened)
+        app.typeKey("w", modifierFlags: .command)
     }
 
     // MARK: - Appearance checks
@@ -312,16 +295,4 @@ final class QuietProUITests: BaseUITest {
 
     // MARK: - App control
 
-    private func dockIconReport() -> String {
-        guard let state = try? appAppearanceState() else { return "nothing" }
-        let format = { (difference: Double?) in difference.map { String(format: "%.3f", $0) } ?? "none" }
-        return "dockIcon=\(state.dockIcon ?? "nil") displayed=\(state.dockImageChoice ?? "nil")"
-            + " differenceFromDeepSea=\(format(state.dockImageDeepSeaDifference))"
-            + " differenceFromDefault=\(format(state.dockImageStandardDifference))"
-    }
-
-    private func dockIconIs(_ choice: String, deepSeaImage: Bool) -> Bool {
-        guard let state = try? appAppearanceState() else { return false }
-        return state.dockIcon == choice && state.dockImageChoice == choice && state.dockImageIsDeepSea == deepSeaImage
-    }
 }

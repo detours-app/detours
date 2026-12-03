@@ -54,7 +54,6 @@ func resetSettingsForTests() {
     manager.fontSize = defaultsSettings.fontSize
     manager.fileListRowDensity = defaultsSettings.fileListRowDensity
     manager.fileListBanding = defaultsSettings.fileListBanding
-    manager.dockIcon = defaultsSettings.dockIcon
     manager.dateFormatCurrentYear = defaultsSettings.dateFormatCurrentYear
     manager.dateFormatOtherYears = defaultsSettings.dateFormatOtherYears
     manager.showStatusBar = defaultsSettings.showStatusBar

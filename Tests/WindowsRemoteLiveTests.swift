@@ -1,3 +1,4 @@
+// lint-ignore: max-lines -- Keep the live Windows cases with their shared real-provider fixture and cleanup.
 import XCTest
 @testable import Detours
 
@@ -69,19 +70,13 @@ final class WindowsRemoteLiveTests: XCTestCase {
             let file = fixture.root.appendingPathComponent("restore-me.txt")
             try await fixture.upload(Data("restore".utf8), to: file)
 
-            let undoManager = UndoManager()
+            let undoManager = OperationUndoManager()
             try await FileOperationQueue.shared.delete(items: [file], undoManager: undoManager)
             await XCTAssertThrowsErrorAsync(try await fixture.provider.stat(file))
 
-            undoManager.undo()
-            var entry: LoadedFileEntry?
-            let deadline = Date().addingTimeInterval(20)
-            while Date() < deadline {
-                entry = try? await fixture.provider.stat(file)
-                if entry != nil { break }
-                try await Task.sleep(nanoseconds: 200_000_000)
-            }
-            XCTAssertEqual(entry?.name, "restore-me.txt")
+            try await undoAndWait(undoManager, operationName: "Trash")
+            let entry = try await fixture.provider.stat(file)
+            XCTAssertEqual(entry.name, "restore-me.txt")
         }
     }
 
@@ -195,7 +190,8 @@ final class WindowsRemoteLiveTests: XCTestCase {
 
             await fixture.provider.unwatch(idleWatch)
 
-            XCTAssertLessThan(Date().timeIntervalSince(cancellationStarted), 3)
+            // The worker contract allows two seconds to exit and three to terminate and reap.
+            XCTAssertLessThan(Date().timeIntervalSince(cancellationStarted), 5)
 
             let changeReceived = expectation(description: "replacement Windows watch change")
             let recorder = LiveWatchRecorder()
@@ -301,22 +297,21 @@ final class WindowsRemoteLiveTests: XCTestCase {
             try await fixture.upload(Data("new".utf8), to: src.appendingPathComponent("A.txt"))
 
             // Replace then undo restores the displaced original (A1, A2).
-            let copyUndoManager = UndoManager()
+            let copyUndoManager = OperationUndoManager()
             let sourceFile = src.appendingPathComponent("A.txt")
             let destinationFile = dst.appendingPathComponent("A.txt")
             _ = try await queue.copy(items: [sourceFile], to: dst, undoManager: copyUndoManager)
             let copiedData = try await fixture.read(destinationFile)
             XCTAssertEqual(copiedData, Data("new".utf8))
-            copyUndoManager.undo()
-            try await waitUntilLiveOnMainActor(timeout: 20) {
-                (try? await fixture.read(destinationFile)) == Data("original".utf8)
-            }
+            try await undoAndWait(copyUndoManager, operationName: "Copy")
+            let destinationAfterCopyUndo = try await fixture.read(destinationFile)
+            XCTAssertEqual(destinationAfterCopyUndo, Data("original".utf8))
             let sourceAfterCopyUndo = try await fixture.read(sourceFile)
             XCTAssertEqual(sourceAfterCopyUndo, Data("new".utf8))
 
             // Move plus Replace crosses the real PowerShell scripts. Undo must restore both the
             // moved source and the displaced destination, not merely remove the replacement.
-            let moveUndoManager = UndoManager()
+            let moveUndoManager = OperationUndoManager()
             _ = try await queue.move(items: [sourceFile], to: dst, undoManager: moveUndoManager)
             let movedData = try await fixture.read(destinationFile)
             XCTAssertEqual(movedData, Data("new".utf8))
@@ -325,12 +320,7 @@ final class WindowsRemoteLiveTests: XCTestCase {
                 XCTFail("Move must remove the source before undo")
             } catch {}
 
-            moveUndoManager.undo()
-            try await waitUntilLiveOnMainActor(timeout: 20) {
-                let sourceData = try? await fixture.read(sourceFile)
-                let destinationData = try? await fixture.read(destinationFile)
-                return sourceData == Data("new".utf8) && destinationData == Data("original".utf8)
-            }
+            try await undoAndWait(moveUndoManager, operationName: "Move")
             let sourceAfterMoveUndo = try await fixture.read(sourceFile)
             let destinationAfterMoveUndo = try await fixture.read(destinationFile)
             XCTAssertEqual(sourceAfterMoveUndo, Data("new".utf8))
@@ -409,6 +399,34 @@ final class WindowsRemoteLiveTests: XCTestCase {
         }
     }
 
+    private func undoAndWait(_ undoManager: OperationUndoManager, operationName: String) async throws {
+        undoManager.undo()
+        let execution = try XCTUnwrap(undoManager.lastExecution, "\(operationName) Undo did not start")
+        let finished = expectation(description: "\(operationName) Undo completes")
+        var result: Result<Void, Error>?
+        let observer = Task { @MainActor in
+            do {
+                try await execution.value
+                result = .success(())
+            } catch {
+                result = .failure(error)
+            }
+            finished.fulfill()
+        }
+        defer { observer.cancel() }
+        await fulfillment(of: [finished], timeout: 60)
+        if result == nil {
+            let queue = FileOperationQueue.shared
+            queue.cancelCurrentOperation()
+            let deadline = ContinuousClock.now.advanced(by: .seconds(5))
+            while queue.isRunning && ContinuousClock.now < deadline {
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            XCTAssertFalse(queue.isRunning, "\(operationName) Undo did not stop after cancellation")
+        }
+        try XCTUnwrap(result, "\(operationName) Undo did not finish").get()
+    }
+
     private func waitUntilLive(timeout: TimeInterval, _ condition: () async -> Bool) async throws {
         let deadline = Date().addingTimeInterval(timeout)
         while Date() < deadline {
@@ -475,19 +493,6 @@ final class WindowsRemoteLiveTests: XCTestCase {
         process.waitUntilExit()
         return process.terminationStatus == 0
     }
-}
-
-@MainActor
-private func waitUntilLiveOnMainActor(
-    timeout: TimeInterval,
-    _ condition: () async -> Bool
-) async throws {
-    let deadline = Date().addingTimeInterval(timeout)
-    while Date() < deadline {
-        if await condition() { return }
-        try await Task.sleep(nanoseconds: 100_000_000)
-    }
-    XCTFail("Live condition not met within \(timeout)s")
 }
 
 private actor LiveWatchRecorder {

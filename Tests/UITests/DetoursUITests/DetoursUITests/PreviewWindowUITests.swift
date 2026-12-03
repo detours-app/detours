@@ -44,6 +44,8 @@ final class PreviewWindowUITests: BaseUITest {
             "The installed preview must expose the heading rendered by markdown-it"
         )
 
+        attachScreenshot("Verified Markdown preview", of: app.windows[name])
+
         pressKey(.escape)
     }
 

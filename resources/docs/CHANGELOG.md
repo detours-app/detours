@@ -1,5 +1,33 @@
 # Changelog
 
+## 1.18.0 - 2026-12-03
+
+Detours 1.18.0 adds a native PDF reader, improves Quick Open and makes file restoration and remote tabs more reliable.
+
+### Read PDFs without leaving Detours
+
+Press Space on a PDF to read it in place, with page thumbnails, continuous scrolling and zoom. Notes and signatures remain sharp when enlarged, and scanned pages retain their full resolution. Move between PDFs and other previews without changing the window's position or size. Recently viewed PDFs stay ready while the preview is open, and the original file is unchanged.
+
+### Return to a search
+
+Quick Open now remembers your recent queries separately for your Mac and each remote host. Press Ctrl-R to find an earlier query and use it again. Cmd-C copies the selected destination's full path while keeping the panel open. Results show matching text underlined in their paths, with host badges for remote files.
+
+### Open the whole selection
+
+Select several files and choose Open With to see apps that can open every selected item. Choose Other to use an app that isn't listed. Supported remote editors receive the full selection, including folders.
+
+### More dependable file work
+
+Restoring a trashed file when its old name is occupied now chooses an unused name. Redo acts on that restored file and preserves the competing item. On Mac and Linux hosts, deleted files use recoverable Trash on their own volume, including separate mounted filesystems.
+
+Remote tabs keep their host and folder when moved between panes or restored after a restart. Copies to the other pane use the selected file's containing folder. Installing an app through a disk image's Applications link works without a false read-only error.
+
+Git markers refresh after commits and overlapping checks. ZIP timestamps remain correct across daylight saving changes. Document previews apply stricter size and path checks.
+
+### A new icon
+
+The teal "d" is now the app icon throughout macOS. Appearance no longer includes an icon picker. Finder, the Dock and the app switcher use the same artwork.
+
 ## 1.17.4 - 2026-11-04
 
 ### Fixes
@@ -1481,7 +1509,7 @@ Session state now saves continuously instead of only on quit, protecting against
 - Added: Conflict resolution dialog (Skip/Replace/Keep Both)
 - Added: Error alerts for failed operations
 - Added: Test infrastructure with 53 unit tests
-- Added: `src/Operations/` module with ClipboardManager, FileOperationQueue,
+- Added: `src/Detours/Operations/` module with ClipboardManager, FileOperationQueue,
   RenameController
 - Added: `Tests/` directory with test suite
 - Changed: Edit menu now has file operation items

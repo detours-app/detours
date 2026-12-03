@@ -200,7 +200,7 @@ run_cancel() {
         IFS= read -r label < "$active_job_file"
         [[ "$label" =~ ^com\.detours\.qualification\.[A-F0-9-]+$ ]] || \
             fail "active GUI qualification job label is invalid"
-        launchctl remove "$label" 2>/dev/null || true
+        launchctl bootout "gui/$(id -u)/$label" 2>/dev/null || true
         rm -f -- "$active_job_file"
     fi
     active_deadline_file="$(run_dir)/active-deadline"

@@ -8,7 +8,7 @@ VERSION=$(cat VERSION)
 
 APP_NAME="Detours"
 APP_BUNDLE_ID="com.detours.app"
-APP_DIR="build/Detours.app"
+APP_DIR=".build/app/Detours.app"
 SERVER_DIR="resources/Servers"
 LINUX_SERVER_HASH_FILE="$SERVER_DIR/.cache-hash-linux"
 DARWIN_SERVER_HASH_FILE="$SERVER_DIR/.cache-hash-darwin"
@@ -139,7 +139,7 @@ check_preview_assets
 log_ok "Preview assets ready"
 
 # Build helper binaries when server sources changed.
-if [ -d Server ]; then
+if [ -d src/Server ]; then
     log_info "Check remote helper cache"
     SERVER_HASH="$(resources/scripts/server-cache-hash.sh)"
     CACHED_LINUX_SERVER_HASH=""
@@ -178,7 +178,7 @@ if [ -d Server ]; then
     log_ok "Remote helpers ready"
 fi
 
-if [ -d Server ]; then
+if [ -d src/Server ]; then
     for helper in "$LINUX_SERVER_BINARY" "$DARWIN_SERVER_BINARY"; do
         if [ ! -f "$helper" ]; then
             log_error "Missing $helper"
@@ -248,21 +248,18 @@ mkdir -p "$APP_DIR/Contents/MacOS"
 mkdir -p "$APP_DIR/Contents/Resources"
 mkdir -p "$APP_DIR/Contents/Resources/Servers"
 cp "$BUILT_BINARY" "$APP_DIR/Contents/MacOS/Detours"
-cp resources/icons/DeepSeaDock.png resources/icons/DeepSeaDockPre26.png "$APP_DIR/Contents/Resources/"
-cp resources/icons/SwitchbackDock.png resources/icons/SwitchbackDockPre26.png \
-    resources/icons/DetourDDock.png resources/icons/DetourDDockPre26.png "$APP_DIR/Contents/Resources/"
 cp "$LINUX_SERVER_BINARY" "$APP_DIR/Contents/Resources/Servers/"
 cp "$DARWIN_SERVER_BINARY" "$APP_DIR/Contents/Resources/Servers/"
 cp -R "$PREVIEW_ASSETS_DIR" "$APP_DIR/Contents/Resources/PreviewAssets"
 mkdir -p "$APP_DIR/Contents/Resources/SevenZip"
-cp SevenZip/README.md SevenZip/License.txt SevenZip/copying.txt SevenZip/unRarLicense.txt "$APP_DIR/Contents/Resources/SevenZip/"
+cp src/SevenZip/README.md src/SevenZip/License.txt src/SevenZip/copying.txt src/SevenZip/unRarLicense.txt "$APP_DIR/Contents/Resources/SevenZip/"
 
 # actool writes the icon and accent keys into a partial Info.plist, merged below, and it
 # can exit 0 having written nothing, so check that the asset catalog really holds the icon,
 # its pre-26 renditions and the accent, and that the fallback .icns was written.
 log_info "Compile app icon and accent colour"
-ACTOOL_PARTIAL_PLIST="build/actool-partial-info.plist"
-rm -f build/actool-partial-info.plist
+ACTOOL_PARTIAL_PLIST=".build/app/actool-partial-info.plist"
+rm -f .build/app/actool-partial-info.plist
 xcrun actool resources/icons/Assets.xcassets "resources/icons/$APP_ICON_NAME.icon" \
     --compile "$APP_DIR/Contents/Resources" \
     --platform macosx \
@@ -346,7 +343,7 @@ CODESIGN_IDENTITY="${CODESIGN_IDENTITY:-Developer ID Application: Marco Fruh (AH
 CODESIGN_KEYCHAIN="${CODESIGN_KEYCHAIN:-}"
 CODESIGN_KEYCHAIN_PASSWORD="${CODESIGN_KEYCHAIN_PASSWORD:-}"
 CODESIGN_KEYCHAIN_PASSWORD_FILE="${CODESIGN_KEYCHAIN_PASSWORD_FILE:-}"
-ENTITLEMENTS="Detours.entitlements"
+ENTITLEMENTS="resources/Detours.entitlements"
 
 if [ -n "$CODESIGN_KEYCHAIN_PASSWORD_FILE" ]; then
     CODESIGN_KEYCHAIN_PASSWORD="$(cat "$CODESIGN_KEYCHAIN_PASSWORD_FILE")"
@@ -371,9 +368,9 @@ log_ok "Codesigned"
 if [ "$UNIVERSAL" = true ] || [ "$NO_INSTALL" = true ]; then
     if [ "$UNIVERSAL" = true ]; then
         log_ok "Universal bundle ready ($(lipo -archs "$APP_DIR/Contents/MacOS/Detours"))"
-        log_info "Copy build/Detours.app to wraith, e.g.: scp -r build/Detours.app wraith:/Applications/"
+        log_info "Copy .build/app/Detours.app to wraith, e.g.: scp -r .build/app/Detours.app wraith:/Applications/"
     else
-        log_ok "Done (app bundle at build/Detours.app)"
+        log_ok "Done (app bundle at .build/app/Detours.app)"
     fi
     exit 0
 fi
@@ -403,7 +400,7 @@ fi
 # Install
 log_info "Install to /Applications"
 rm -rf /Applications/Detours.app
-mv build/Detours.app /Applications/Detours.app
+mv .build/app/Detours.app /Applications/Detours.app
 log_ok "Installed"
 
 # Always relaunch after successful build unless a caller explicitly owns launch.

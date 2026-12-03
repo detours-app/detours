@@ -85,7 +85,7 @@ final class RefreshArchitectureTests: XCTestCase {
         )
 
         let rootWrites = try violations(
-            matching: #"\.items\s*=(?!=)|setDisplayedItems\("#,
+            matching: #"\bdisplayedItems\s*=(?!=)|setDisplayedItems\("#,
             allowedFiles: ["PaneOutlineApplier.swift", "FileListDataSource.swift"],
             in: sources
         )

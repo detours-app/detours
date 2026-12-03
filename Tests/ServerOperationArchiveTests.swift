@@ -1,9 +1,32 @@
 import Foundation
+import DetoursProcess
 import RemoteOperationSupport
 import XCTest
 @testable import detours_server
 
 final class ServerOperationArchiveTests: XCTestCase {
+    func testZIPTimestampRoundTripsAcrossWinterAndSummerDates() async throws {
+        let dates = [Date(timeIntervalSince1970: 1_577_880_000), Date(timeIntervalSince1970: 1_600_000_000)]
+        for modified in dates {
+            let fixture = try await Fixture(format: .zip, modified: modified)
+            defer { fixture.cleanup() }
+            _ = try await fixture.service.accept(fixture.identity, intent: fixture.intent)
+            _ = try await fixture.service.prepareArchive(fixture.identity, password: nil)
+            _ = try await fixture.service.commit(fixture.identity)
+
+            let input = try FileHandle(forReadingFrom: fixture.destination)
+            defer { try? input.close() }
+            let members = try SevenZipArchiveReader.read(input: input, format: .zip, password: nil, progress: { _ in })
+            let member = try XCTUnwrap(members.first { $0.name == "first/nested/émoji 📁.txt" })
+            XCTAssertEqual(member.modified, modified, "ZIP UTC metadata for \(modified)")
+
+            let extracted = URL(fileURLWithPath: try ArchiveOperations().extractArchive(archive: fixture.destination.path, password: nil))
+            let attributes = try FileManager.default.attributesOfItem(atPath: extracted.appendingPathComponent("first/nested/émoji 📁.txt").path)
+            XCTAssertEqual(attributes[.modificationDate] as? Date, modified, "External ZIP extraction for \(modified)")
+            try fixture.assertSourcesUnchanged()
+        }
+    }
+
     func testAcceptedArchivePreparesPrivatelyAndCommitsOnceWithoutPersistingPassword() async throws {
         let cases: [(ServerArchiveFormat, Bool)] = [(.sevenZ, false), (.sevenZ, true), (.zip, false), (.zip, true),
                                                     (.tarGz, false), (.tarBz2, false), (.tarXz, false)]
@@ -55,7 +78,8 @@ final class ServerOperationArchiveTests: XCTestCase {
                            try parent.manifest(Data(legacyExtracted.lastPathComponent.utf8), progress: { _ in }).proof)
             let attributes = try FileManager.default.attributesOfItem(atPath: extracted.appendingPathComponent("first/nested/émoji 📁.txt").path)
             XCTAssertEqual((attributes[.posixPermissions] as? NSNumber)?.intValue, 0o640)
-            XCTAssertEqual(attributes[.modificationDate] as? Date, fixture.modified)
+            XCTAssertEqual(attributes[.modificationDate] as? Date, fixture.modified,
+                           "Archive timestamp round trip for \(format.rawValue), encrypted=\(encrypted)")
             if encrypted {
                 XCTAssertThrowsError(try ArchiveOperations().extractArchive(archive: fixture.destination.path, password: "wrong fixture password")) {
                     XCTAssertEqual($0 as? ArchiveOperationsError, .wrongPassword)
@@ -295,10 +319,12 @@ final class ServerOperationArchiveTests: XCTestCase {
         let originals: [(URL, OperationManifest)]
         let password: String?
         let contents = Data(repeating: 42, count: 131_073)
-        let modified = Date(timeIntervalSince1970: 1_600_000_000)
+        let modified: Date
 
         init(encrypted: Bool = false, overlap: Bool = false, replace: Bool = false, inside: Bool = false,
-             format: ServerArchiveFormat = .sevenZ, hardLink: Bool = false) async throws {
+             format: ServerArchiveFormat = .sevenZ, hardLink: Bool = false,
+             modified: Date = Date(timeIntervalSince1970: 1_600_000_000)) async throws {
+            self.modified = modified
             root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
             file = root.appendingPathComponent("first/nested/émoji 📁.txt")
             destination = root.appendingPathComponent((inside ? "first/result." : "result.") + format.fileExtension)

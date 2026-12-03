@@ -52,7 +52,7 @@ final class RemoteSessionRPCWorkerTests: XCTestCase {
 
     func testStalledOperationProgressStopsActualWorker() async throws {
         let worker = makeWorker("/bin/cat >/dev/null; exec /bin/sleep 60")
-        let progress = RemoteMeasuredProgress(startedAt: ContinuousClock.now.advanced(by: .seconds(-31)))
+        let progress = RemoteMeasuredProgress(timeout: .milliseconds(50))
         let started = ContinuousClock.now
         do {
             _ = try await worker.perform {
@@ -60,7 +60,7 @@ final class RemoteSessionRPCWorkerTests: XCTestCase {
             }
             XCTFail("Stalled operation returned success")
         } catch RemoteProcessWorkerError.timedOut {}
-        XCTAssertLessThan(started.duration(to: .now), .seconds(35))
+        XCTAssertLessThan(started.duration(to: .now), .seconds(5))
         XCTAssertFalse(worker.process.isRunning)
     }
 

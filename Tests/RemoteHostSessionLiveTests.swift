@@ -142,21 +142,18 @@ final class RemoteHostSessionLiveTests: XCTestCase {
         let control = try makeControlDirectory()
         defer { try? FileManager.default.removeItem(at: control) }
         let target = "devtest"
-        let deployer = ServerDeployer(client: SSHServerDeploymentClient(sshTarget: target),
-            bundledBinaryDirectoryURL: URL(fileURLWithPath: "resources/Servers"))
-        _ = try await deployer.deployIfNeeded()
-        let host = UUID()
-        let connection = SSHConnection(configuration: .init(hostID: host, sshTarget: target), controlDirectory: control)
-        let raw = SSHRemoteRPCClient(connection: connection)
-        let client = RemoteSessionRPCClient(connection: connection, client: raw)
-        let watcher = RemoteWatcherClient(hostID: host, rpcClient: client)
-        let session = RemoteHostSession(transport: client, publish: { _, _ in })
-        await client.bind(session: session, watcher: watcher)
-        let provider = RemoteFileProvider(hostID: host, rpcClient: client,
-            transferChannel: RemoteTransferChannel(sshTarget: target), watcherClient: watcher)
+        let registry = RemoteConnectionRegistry(controlDirectory: control)
+        let host = RemoteHost(displayName: "Unix session fixture", sshTarget: target, kind: .unix)
+        let resources = try await registry.resources(for: host)
+        let session = resources.session
+        let provider = resources.provider
+        let cached = try await registry.resources(for: host)
+        XCTAssertTrue(cached.session === session)
+        let bound = await MainActor.run { FileOperationQueue.shared.remoteFileProviders[host.id] != nil }
+        XCTAssertTrue(bound, "Production assembly must register its operation provider")
         do {
             let first = try await session.ensureReady()
-            let location = Location.remote(hostID: host, path: "/etc")
+            let location = Location.remote(hostID: host.id, path: "/etc")
             let watch = try await provider.watch(location) { _ in }
             let entries = try await provider.list(location, showHidden: false)
             XCTAssertTrue(entries.contains { $0.name == "hosts" })
@@ -173,8 +170,7 @@ final class RemoteHostSessionLiveTests: XCTestCase {
             }
             XCTAssertFalse(matches.isEmpty, "Search did not find a visible hosts entry")
             let size = try XCTUnwrap(refreshed.first { $0.name == "hosts" }?.fileSize)
-            let observed = try await client.send(.operation(.lookup(.init(account: second.handshake.account, path: .unix(Data("/etc/hosts".utf8))))))
-            let lookup = try OperationReply.decode(XCTUnwrap(observed.first))
+            let lookup = try await provider.operationRequest(.lookup(.init(account: second.handshake.account, path: .unix(Data("/etc/hosts".utf8)))))
             guard case .lookup(.found(let observation)) = lookup else { throw RemoteHostSessionError.invalidHandshake }
             XCTAssertEqual(observation.byteCount, UInt64(size))
             let transfer = RemoteTransferChannel(sshTarget: target, controlDirectory: control, session: session)
@@ -193,9 +189,11 @@ final class RemoteHostSessionLiveTests: XCTestCase {
             let remaining = try FileManager.default.contentsOfDirectory(atPath: control.path)
             XCTAssertFalse(remaining.contains { $0.hasPrefix(".detours-partial-") })
             await provider.unwatch(watch)
-            await session.disconnect()
+            await registry.unregister(hostID: host.id)
+            let cleared = await MainActor.run { FileOperationQueue.shared.remoteFileProviders[host.id] == nil }
+            XCTAssertTrue(cleared, "Teardown must remove its operation provider")
         } catch {
-            await session.disconnect()
+            await registry.unregister(hostID: host.id)
             throw error
         }
     }
@@ -203,19 +201,19 @@ final class RemoteHostSessionLiveTests: XCTestCase {
     func testWindowsSessionNegotiatesAndListsAfterReconnect() async throws {
         let control = try makeControlDirectory()
         defer { try? FileManager.default.removeItem(at: control) }
-        let host = UUID()
-        let channel = PowerShellChannel(hostID: host, sshTarget: "detours-windows", controlDirectory: control)
-        let transport = WindowsHostSessionTransport(channel: channel)
-        let session = RemoteHostSession(transport: transport, publish: { _, _ in })
-        await channel.bind(session: session)
-        let provider = WindowsRemoteProvider(hostID: host, channel: channel,
-            transferChannel: WindowsTransferChannel(sshTarget: "detours-windows", powerShellChannel: channel, controlDirectory: control),
-            watchChannel: WindowsWatchChannel(hostID: host, sshTarget: "detours-windows", controlDirectory: control))
-        await transport.bind(provider: provider)
+        let registry = RemoteConnectionRegistry(controlDirectory: control)
+        let host = RemoteHost(displayName: "Windows session fixture", sshTarget: "detours-windows", kind: .windows)
+        let resources = try await registry.resources(for: host)
+        let session = resources.session
+        let provider = resources.provider
+        let cached = try await registry.resources(for: host)
+        XCTAssertTrue(cached.session === session)
+        let bound = await MainActor.run { FileOperationQueue.shared.remoteFileProviders[host.id] != nil }
+        XCTAssertTrue(bound, "Production assembly must register its operation provider")
         do {
             let first = try await session.ensureReady()
-            let home = try await provider.homeDirectory()
-            let location = Location.remote(hostID: host, path: home)
+            let home = resources.homePath
+            let location = Location.remote(hostID: host.id, path: home)
             let watch = try await provider.watch(location) { _ in }
             _ = try await provider.list(location, showHidden: false)
             try await session.forceReconnect()
@@ -224,11 +222,11 @@ final class RemoteHostSessionLiveTests: XCTestCase {
             XCTAssertEqual(second.handshake, first.handshake)
             _ = try await provider.list(location, showHidden: false)
             await provider.unwatch(watch)
-            await session.disconnect()
-            await provider.stopWatching()
+            await registry.unregister(hostID: host.id)
+            let cleared = await MainActor.run { FileOperationQueue.shared.remoteFileProviders[host.id] == nil }
+            XCTAssertTrue(cleared, "Teardown must remove its operation provider")
         } catch {
-            await session.disconnect()
-            await provider.stopWatching()
+            await registry.unregister(hostID: host.id)
             throw error
         }
     }

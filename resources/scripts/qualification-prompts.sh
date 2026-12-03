@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# Prompt-safety lifecycle sourced only by qualification.sh.
+# Prompt-safety lifecycle shared by qualification and narrow GUI unit tests.
 
 prompt_log_predicate() {
     printf '%s\n' 'process == "tccd" && eventMessage CONTAINS "display_prompt"'
@@ -16,8 +16,13 @@ start_prompt_guard() {
         fail "prompt sentry evidence already exists"
     # macOS `log show` accepts this local-time format for --start/--end.
     QUALIFICATION_PROMPT_AUDIT_START="$(date '+%Y-%m-%d %H:%M:%S')"
-    "$SCRIPT_DIR/qualification-prompt-guard.sh" live \
-        "$$" "$PROJECT_DIR" "$(canonical_commit)" "$QUALIFICATION_RUN_ID" "$evidence_dir" &
+    if [[ -n "${GUI_TEST_JOB_LABEL:-}" ]]; then
+        "$SCRIPT_DIR/qualification-prompt-guard.sh" gui-test \
+            "$$" "$PROJECT_DIR" "$GUI_TEST_JOB_LABEL" "$evidence_dir" &
+    else
+        "$SCRIPT_DIR/qualification-prompt-guard.sh" live \
+            "$$" "$PROJECT_DIR" "$(canonical_commit)" "$QUALIFICATION_RUN_ID" "$evidence_dir" &
+    fi
     QUALIFICATION_PROMPT_GUARD_PID=$!
     for (( attempt = 1; attempt <= 50; attempt++ )); do
         if [[ -f "$ready_file" ]]; then
@@ -51,7 +56,11 @@ assert_prompt_guard_healthy() {
 
 stop_prompt_guard() {
     local attempt
+    local GUARD_RESULT=0
+    local GUARD_EVIDENCE
     [[ -n "${QUALIFICATION_PROMPT_GUARD_PID:-}" ]] || return 0
+    GUARD_EVIDENCE="$(run_dir)/prompt-guard"
+    printf 'status=requested\n' > "$GUARD_EVIDENCE/stop-requested.env"
     if kill -0 "$QUALIFICATION_PROMPT_GUARD_PID" 2>/dev/null; then
         kill -TERM "$QUALIFICATION_PROMPT_GUARD_PID" 2>/dev/null || true
         for (( attempt = 1; attempt <= 50; attempt++ )); do
@@ -59,15 +68,27 @@ stop_prompt_guard() {
             sleep 0.1
         done
     fi
-    wait "$QUALIFICATION_PROMPT_GUARD_PID" 2>/dev/null || true
+    if kill -0 "$QUALIFICATION_PROMPT_GUARD_PID" 2>/dev/null; then
+        kill -KILL "$QUALIFICATION_PROMPT_GUARD_PID" 2>/dev/null || true
+    fi
+    wait "$QUALIFICATION_PROMPT_GUARD_PID" 2>/dev/null || GUARD_RESULT=$?
     QUALIFICATION_PROMPT_GUARD_PID=""
+    (( GUARD_RESULT == 0 )) || fail "prompt sentry did not stop cleanly"
+    [[ -f "$GUARD_EVIDENCE/stopped.env" ]] || fail "prompt sentry shutdown acknowledgement is missing"
+    grep -Fx 'status=passed' "$GUARD_EVIDENCE/stopped.env" >/dev/null || \
+        fail "prompt sentry shutdown acknowledgement failed"
+    [[ ! -f "$GUARD_EVIDENCE/incident.env" ]] || fail "prompt sentry recorded an incident"
 }
 
 finish_prompt_guard() {
     local evidence_dir audit_end audit_log status visible_prompt xcui_prompt
     evidence_dir="$(run_dir)/prompt-guard"
-    audit_end="$(date '+%Y-%m-%d %H:%M:%S')"
+    assert_prompt_guard_healthy
     stop_prompt_guard
+    [[ ! -f "$evidence_dir/visible-incident.log" ]] || fail "prompt sentry recorded a visible incident"
+    # log show accepts whole seconds. Round its upper bound beyond shutdown so
+    # the final fractional second of the monitored job is included.
+    audit_end="$(date -v+1S '+%Y-%m-%d %H:%M:%S')"
     [[ -n "${QUALIFICATION_PROMPT_AUDIT_START:-}" ]] || fail "prompt audit start time is missing"
     audit_log="$evidence_dir/post-run-audit.log"
     set +e

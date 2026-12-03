@@ -2,7 +2,7 @@ import XCTest
 @testable import Detours
 
 /// Undo and redo have no calling pane, so the queue announces what a reversal
-/// restored. See `resources/docs/operation-result-reveal.md`.
+/// restored. See `resources/docs/architecture/operation-result-reveal.md`.
 @MainActor
 final class OperationRestoreRevealTests: XCTestCase {
     func testAnnouncementGroupsRestoredItemsByDirectory() {

@@ -116,11 +116,11 @@ audit_matrix() {
 
     local source
     for source in \
-        src/App/MainMenu.swift \
-        src/FileList/FileListViewController+ContextMenu.swift \
-        src/FileList/FileListViewController+Keyboard.swift \
-        src/FileList/FileListViewController+DragDrop.swift \
-        src/Preferences/Settings.swift \
+        src/Detours/App/MainMenu.swift \
+        src/Detours/FileList/FileListViewController+ContextMenu.swift \
+        src/Detours/FileList/FileListViewController+Keyboard.swift \
+        src/Detours/FileList/FileListViewController+DragDrop.swift \
+        src/Detours/Preferences/Settings.swift \
         resources/docs/USER_GUIDE.md; do
         grep -F "$source" "$MATRIX_PATH" >/dev/null || fail "matrix source census is missing $source"
     done
