@@ -2,7 +2,7 @@
 
 ## 1.18.0 - 2026-12-03
 
-I've added a native PDF reader to Detours, improved Quick Open and made file restoration and remote tabs more reliable.
+Detours 1.18.0 adds a native PDF reader, improves Quick Open and makes file restoration and remote tabs more reliable.
 
 ### Read PDFs without leaving Detours
 
@@ -22,11 +22,11 @@ Restoring a trashed file when its old name is occupied now chooses an unused nam
 
 Remote tabs keep their host and folder when moved between panes or restored after a restart. Copies to the other pane use the selected file's containing folder. Installing an app through a disk image's Applications link works without a false read-only error.
 
-Git markers refresh after commits and overlapping checks. I've also fixed ZIP timestamps around daylight saving changes and tightened size and path checks in document previews.
+Git markers refresh after commits and overlapping checks. ZIP timestamps remain correct across daylight saving changes. Document previews apply stricter size and path checks.
 
 ### A new icon
 
-The teal D is now the app icon throughout macOS. I've removed the icon picker, so Finder, the Dock and the app switcher use the same artwork.
+The teal D is now the app icon throughout macOS. Appearance no longer includes an icon picker. Finder, the Dock and the app switcher use the same artwork.
 
 ## 1.17.4 - 2026-11-04
 
