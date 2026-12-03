@@ -397,6 +397,8 @@ final class FrecencyStore {
     }
 
     func save() {
+        guard !(UITestEnvironment.isEnabled
+            && ProcessInfo.processInfo.environment["DETOURS_UI_TEST_RELEASE_CAPTURE"] == "1") else { return }
         do {
             let encoder = JSONEncoder()
             encoder.dateEncodingStrategy = .iso8601

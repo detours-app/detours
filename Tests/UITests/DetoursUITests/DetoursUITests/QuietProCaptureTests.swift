@@ -6,7 +6,7 @@ import PDFKit
 /// by eye against the mockup board; the assertions only prove each scene was really on screen.
 final class QuietProCaptureTests: BaseUITest {
     override func configureLaunchEnvironment(_ environment: inout [String: String]) {
-        if name.contains("testCaptureReleaseScenes") {
+        if name.contains("testCaptureRelease") {
             environment["DETOURS_UI_TEST_RELEASE_CAPTURE"] = "1"
         }
     }
