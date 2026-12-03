@@ -88,8 +88,8 @@ Changing restoration and remote-drop routing can affect the selected Undo manage
 - [ ] **C2** Reconcile the audit report and maintained behaviour docs, review the complete change and deliver the verified signed app.
 - [x] **C3** Return the existing typed incompatible-account reply when journal construction rejects its saved identity, preserving every identity check.
 - [x] **C4** Preserve historical daylight-saving offsets when creating ZIP DOS timestamps on Unix.
-- [ ] **C5** Correct the Windows live Undo failure found during T13, preserving restored-content, source and conflict assertions and awaiting completion before later mutations or fixture teardown.
-- [ ] **C6** Align the Windows live unwatch assertion with the established five-second worker shutdown contract, retaining the replacement-watch assertions.
+- [x] **C5** Correct the Windows live Undo failure found during T13, preserving restored-content, source and conflict assertions and awaiting completion before later mutations or fixture teardown.
+- [x] **C6** Align the Windows live unwatch assertion with the established five-second worker shutdown contract, retaining the replacement-watch assertions.
 
 ## Testing
 
@@ -110,9 +110,9 @@ All executable checks run on Foundry. Add regressions next to existing tests and
 - [ ] **T13** (C2) Run the approved full unit suite over SSH on Foundry with the live Windows target available and both Windows 7-Zip and full macOS RAR-reference fixtures supplied. Exclude only ClipboardManagerTests and DroppablePathControlTests, already proven through their required GUI launcher under T2.
 - [x] **T14** (C3) ServerOperationHomeTests rejects an owned temporary journal with a different saved account through the typed incompatible-account reply. Reproduce the raw error first, then pass the regression and the failed live Unix reconnect check.
 - [x] **T15** (C4) Reproduce ServerOperationArchiveTests/testAcceptedArchivePreparesPrivatelyAndCommitsOnceWithoutPersistingPassword with format context and testZIPTimestampRoundTripsAcrossWinterAndSummerDates. Pass both checks after the historical-time correction, preserving exact extracted timestamps, UTC extra fields and existing archive behaviour.
-- [ ] **T16** (C5) Diagnose and rerun WindowsRemoteLiveTests/testCopyMoveUploadConflictAndUndoOnExistingTarget on Foundry. Prove the failing asynchronous transition through the existing test and queue contract before completing the final full suite.
-- [ ] **T17** (C5) Run the failed WindowsRemoteLiveTests/testTrashRestoreBestEffort individually after applying the same Undo completion contract.
-- [ ] **T18** (C6) Run the failed WindowsRemoteLiveTests/testUnwatchCancelsIdleReadAndNextWatchAcceptsWork individually against the two-second graceful exit plus three-second termination contract in the completed reliability spec.
+- [x] **T16** (C5) Diagnose and rerun WindowsRemoteLiveTests/testCopyMoveUploadConflictAndUndoOnExistingTarget on Foundry. Prove the failing asynchronous transition through the existing test and queue contract before completing the final full suite.
+- [x] **T17** (C5) Run the failed WindowsRemoteLiveTests/testTrashRestoreBestEffort individually after applying the same Undo completion contract.
+- [x] **T18** (C6) Run the failed WindowsRemoteLiveTests/testUnwatchCancelsIdleReadAndNextWatchAcceptsWork individually against the two-second graceful exit plus three-second termination contract in the completed reliability spec.
 
 Marco explicitly approved the full suite on 2 December after the targeted checks passed. He started the Windows VM before the run, and Foundry confirmed SSH access to Windows, Linux and the Intel Mac target. The official 7-Zip 23.01 fixture installer matched the previously recorded hash.
 
@@ -147,3 +147,9 @@ The refusal also exposes a separate error-classification defect. Journal constru
 - **C5 and T16** The existing Windows copy/move Undo case failed two 20-second waits in full-suite-04 and continued into later mutations. Fixture teardown then removed its endpoint while Undo remained active, producing the saved-host-unavailable error. The positive 20-family RAR corpus and its containment case both passed unchanged. Remaining full-suite cases are still being collected before the focused reproduction.
 
 - **C5 and C6 implementation** Full-suite-04 completed after 3131.585 seconds with five failed assertions across three Windows cases. The existing Undo checks now await the queue's completion callback, propagate its error and verify restored content afterward. A completion timeout cancels the queued operation and bounds the shutdown wait to five seconds before failing. The watcher assertion now uses the completed reliability spec's two-second graceful exit plus three-second termination contract. The three failed methods are the next individual checks.
+
+- **T16** The existing copy/move Undo case passed at 7c997e0a in 128.642 seconds, preserving exact restored destination contents, sources and both merged children. The signed build passed and no new test method was added.
+
+- **T17 and C5** The existing Trash Undo case passed at 7c997e0a in 32.118 seconds. Both failed Undo cases are corrected and individually verified through the existing completion callback and restored-file assertions.
+
+- **T18 and C6** The existing unwatch case passed at 7c997e0a in 10.084 seconds, meeting the established shutdown bound and receiving a change through the replacement watch. All three failed methods now pass individually. The final full-suite confirmation remains under the existing T13 approval.
