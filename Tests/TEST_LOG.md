@@ -2,6 +2,8 @@
 
 | Check | Commit | Result |
 | --- | --- | --- |
+| Ownership C2 production Windows reconnect with VM confirmed, 2026-12-03 | `3b3d3b6c` | PASS on Foundry. atticus-vm confirmed running immediately before the run and Foundry reached DETOURS-WINDOWS. The existing production reconnect case passed with zero failures or skips in 11.498 seconds, including operation-provider binding, cached identity and teardown. |
+| Ownership C3 Windows copy and move Undo with VM confirmed, 2026-12-03 | `3b3d3b6c` | PASS on Foundry. atticus-vm confirmed the guest running immediately before this run and Foundry reached DETOURS-WINDOWS. The existing copy/move/upload conflict case passed with zero failures or skips in 128.086 seconds, including exact-content native Undo restoration. Supersedes the earlier run without an independent VM-state check. |
 | Ownership C3 Windows Trash Undo with VM confirmed, 2026-12-03 | `3b3d3b6c` | PASS on Foundry. atticus-vm confirmed running before the run and Foundry resolved 10.10.1.24 and reached DETOURS-WINDOWS. The existing Trash restoration case passed with zero failures or skips in 32.271 seconds. Supersedes the earlier run whose VM state was not independently checked. |
 | Ownership C3 strengthened native failure checks, 2026-12-03 | `96c03358` | PASS on Foundry. All 16 accepted-operation and native manager cases passed with zero failures in 0.577 seconds. Changed contents and occupied names now report through native execution, and the grouped test starts the failure before the pending reversal. |
 | Ownership C3 native failure coverage signed build, 2026-12-03 | `96c03358` | PASS on Foundry through build.sh --debug --no-install in 7.636 seconds after strengthening the existing native failure checks. |
