@@ -1,5 +1,6 @@
 import AppKit
 import XCTest
+import PDFKit
 
 /// Screenshots for the Quiet Pro visual checks, kept in the run's result bundle. They are judged
 /// by eye against the mockup board; the assertions only prove each scene was really on screen.
@@ -147,13 +148,15 @@ final class QuietProCaptureTests: BaseUITest {
         document += "xref\n0 \(offsets.count)\n0000000000 65535 f \n"
         for offset in offsets.dropFirst() { document += String(format: "%010d 00000 n \n", offset) }
         document += "trailer\n<< /Size \(offsets.count) /Root 1 0 R >>\nstartxref\n\(crossReference)\n%%EOF\n"
+        let parsed = try XCTUnwrap(PDFDocument(data: Data(document.utf8)), "The sample PDF must be readable")
+        XCTAssertEqual(parsed.pageCount, 2)
         try performFixtureMutation(action: "write", relativePath: name, contents: document)
         try navigatePaneToFixtureRoot(paneIndex: 0, pane: "left")
         clickRow(name, in: app.leftPaneOutlineView)
         pressKey(.space)
         let preview = app.windows[name]
         XCTAssertTrue(preview.waitForExistence(timeout: 10))
-        print("PDF_CAPTURE_ACCESSIBILITY=\(preview.debugDescription)")
+        print("PDF_CAPTURE_ACCESSIBILITY=\(app.debugDescription)")
         XCTAssertTrue(preview.descendants(matching: .any).matching(identifier: "pdfPreview").firstMatch.waitForExistence(timeout: 10))
         XCTAssertTrue(preview.descendants(matching: .any).matching(identifier: "pdfPageThumbnails").firstMatch.waitForExistence(timeout: 10))
         attachScreenshot("release-dark-pdf", of: preview)
