@@ -31,9 +31,7 @@ jobs:
 
           ---
 
-          Dual-pane file manager with tabs, folder expansion, Quick Open, and git status. Keyboard-first, fully themeable.
-
-          **Requirements:** macOS 14.0 (Sonoma) or later
+          Requires macOS 14 Sonoma or later. Supports Apple Silicon and Intel Macs.
           EOF
 
       - name: Create Release

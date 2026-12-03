@@ -172,9 +172,7 @@ $ENTRY_BODY
 
 ---
 
-Detours is a fast, keyboard-driven file manager for macOS with dual-pane layout, Quick Open, and full keyboard control.
-
-**Requirements:** macOS 14.0 (Sonoma) or later
+Requires macOS 14 Sonoma or later. Supports Apple Silicon and Intel Macs.
 EOF
 
 echo "==> Tagging v$VERSION..."

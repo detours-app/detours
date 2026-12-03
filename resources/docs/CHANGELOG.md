@@ -2,26 +2,31 @@
 
 ## 1.18.0 - 2026-12-03
 
-This public release includes the Quick Open and Open With improvements from the 1.17 series.
+I've added a native PDF reader to Detours, improved Quick Open and made file restoration and remote tabs more reliable.
 
-### Features
+### Read PDFs without leaving Detours
 
-- **A native PDF reader** - Preview PDFs with page thumbnails, zoom and keyboard navigation. Recent documents stay ready when moving between files, and scanned pages retain their full resolution.
-- **Reuse Quick Open searches** - Ctrl-R searches the latest twenty queries, remembered separately for the Mac and each remote host. Cmd-C copies a selected destination's full path.
-- **Open complete selections in another app** - Open With offers applications shared by all selected local items and sends complete remote selections to supported editors.
+Press Space on a PDF to read it in place, with page thumbnails, continuous scrolling and zoom. Notes and signatures remain sharp when enlarged, and scanned pages retain their full resolution. Move between PDFs and other previews without changing the window's position or size. Recently viewed PDFs stay ready while the preview is open, and the original file is unchanged.
 
-### Changes
+### Return to a search
 
-- **One teal D icon throughout** - The approved Detour D artwork is the app icon in Finder, Launchpad, Spotlight, the Dock and the app switcher. Appearance no longer offers alternate icons.
+Quick Open now remembers your recent queries separately for your Mac and each remote host. Press Ctrl-R to find an earlier query and use it again. Cmd-C copies the selected destination's full path while keeping the panel open. Results show matching text underlined in their paths, with host badges for remote files.
 
-### Fixes
+### Open the whole selection
 
-- **Undo preserves files at competing destinations** - Restoring from Trash chooses an unused name when the original name is occupied. Redo acts on the restored item and keeps the competing file. Remote copy, move and Trash reversals finish before their result is reported.
-- **Remote tabs retain their destination** - Moved and restored tabs retain their remote host and folder. Pending tabs reconnect to their saved path. Header drops use the target pane's destination.
-- **Git status refreshes correctly** - Overlapping and cancelled checks cannot publish stale badges, and refresh no longer crashes while retaining a file entry.
-- **Preview files are bounded and checked** - Large Markdown and HTML inputs respect preview limits. Office previews reject unsafe archive paths and invalid worksheet references.
-- **ZIP timestamps survive daylight saving changes** - Archive timestamps retain the recorded date in both daylight saving offsets.
-- **Open With icons remain visible** - Application choices use readable accent-coloured outlines, including on macOS versions that hide menu images by default.
+Select several files and choose Open With to see apps that can open every selected item. Other remains available to choose an app yourself. Supported remote editors receive the full selection, including folders.
+
+### More dependable file work
+
+Restoring a trashed file when its old name is occupied now chooses an unused name. Redo acts on that restored file and preserves the competing item. On Mac and Linux hosts, deleted files use recoverable Trash on their own volume, including separate mounted filesystems.
+
+Remote tabs keep their host and folder when moved between panes or restored after a restart. Copies to the other pane use the selected file's containing folder. Installing an app through a disk image's Applications link works without a false read-only error.
+
+Git markers refresh after commits and overlapping checks. I've also fixed ZIP timestamps around daylight saving changes and tightened size and path checks in document previews.
+
+### A new icon
+
+The teal D is now the app icon throughout macOS. I've removed the icon picker, so Finder, the Dock and the app switcher use the same artwork.
 
 ## 1.17.4 - 2026-11-04
 
