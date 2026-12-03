@@ -3,6 +3,44 @@ import XCTest
 
 @MainActor
 final class PaneTabTests: XCTestCase {
+    func testPendingRemoteDestinationAndHistoryDoNotLoadAView() {
+        let local = URL(fileURLWithPath: "/tmp")
+        let tab = PaneTab(directory: local)
+        let host = RemoteHost(displayName: "Server", sshTarget: "unused")
+
+        tab.showPendingRemoteHost(host, path: "/projects")
+
+        XCTAssertEqual(tab.location, .remote(hostID: host.id, path: "/projects"))
+        XCTAssertEqual(tab.title, "projects")
+        XCTAssertEqual(tab.displayPath, "Server:/projects")
+        XCTAssertEqual(tab.pendingRemoteTarget, tab.remoteSessionTarget)
+        XCTAssertNil(tab.fileListViewControllerIfLoaded)
+
+        XCTAssertTrue(tab.goBack())
+        XCTAssertEqual(tab.location, .local(local))
+        XCTAssertNil(tab.remoteHost)
+        XCTAssertNil(tab.pendingRemoteTarget)
+        XCTAssertTrue(tab.goForward())
+        XCTAssertEqual(tab.remoteSessionTarget, .init(hostID: host.id, path: "/projects"))
+        XCTAssertNil(tab.fileListViewControllerIfLoaded)
+    }
+
+    func testRemoteReadinessKeepsSavedSelectionWithoutLoadingAView() {
+        let tab = PaneTab(directory: URL(fileURLWithPath: "/tmp"))
+        let host = RemoteHost(displayName: "Server", sshTarget: "unused")
+        let selection = URL(fileURLWithPath: "/projects/selected.txt")
+        tab.storePendingRestore(expansions: nil, selections: [selection])
+        tab.showPendingRemoteHost(host, path: "/projects", addToHistory: false)
+
+        tab.navigateRemote(host: host, path: "/projects", provider: PaneRemoteProvider(), addToHistory: false)
+
+        XCTAssertNil(tab.pendingRemoteTarget)
+        XCTAssertEqual(tab.remoteSessionTarget, .init(hostID: host.id, path: "/projects"))
+        XCTAssertEqual(tab.pendingSelections, [selection])
+        XCTAssertNil(tab.fileListViewControllerIfLoaded)
+        XCTAssertFalse(tab.canGoBack)
+    }
+
     func testInitialState() throws {
         let temp = try createTempDirectory()
         defer { cleanupTempDirectory(temp) }

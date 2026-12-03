@@ -1,3 +1,4 @@
+// lint-ignore: max-lines -- Keep pane control and restoration cases with their shared view fixtures.
 import XCTest
 @testable import Detours
 
@@ -259,12 +260,29 @@ final class PaneViewControllerTests: XCTestCase {
         pane.loadViewIfNeeded()
 
         let host = RemoteHost(displayName: "Dev VM", sshTarget: "devtest")
-        pane.setRemoteBreadcrumbHost(host)
+        pane.showConnectingRemoteHost(host)
 
         let control = breadcrumbControl(in: pane.view)
         XCTAssertEqual(control?.pathItems.first?.title, "Dev VM")
         XCTAssertNotNil(control?.pathItems.first?.image)
         XCTAssertEqual(control?.toolTip, "devtest")
+    }
+
+    func testNewTabInheritsPendingRemoteDestination() throws {
+        let pane = PaneViewController()
+        pane.loadViewIfNeeded()
+        let host = RemoteHost(displayName: "Server", sshTarget: "unused")
+        pane.showConnectingRemoteHost(host, path: "/projects")
+        let original = try XCTUnwrap(pane.selectedTab)
+
+        pane.tabBarDidRequestNewTab()
+
+        let duplicate = try XCTUnwrap(pane.selectedTab)
+        XCTAssertFalse(duplicate === original)
+        XCTAssertEqual(duplicate.pendingRemoteTarget, original.pendingRemoteTarget)
+        XCTAssertEqual(duplicate.location, .remote(hostID: host.id, path: "/projects"))
+        XCTAssertEqual(pane.tabRemoteTargets.compactMap { $0 }.count, 2)
+        XCTAssertTrue(breadcrumbTitles(in: pane.view).contains("Server"))
     }
 
     func testRemoteHostBreadcrumbSegmentIsPerTab() throws {
@@ -276,7 +294,7 @@ final class PaneViewControllerTests: XCTestCase {
         defer { cleanupTempDirectory(temp) }
 
         _ = pane.createTab(at: temp, select: true)
-        pane.setRemoteBreadcrumbHost(RemoteHost(displayName: "Dev VM", sshTarget: "devtest"))
+        pane.showConnectingRemoteHost(RemoteHost(displayName: "Dev VM", sshTarget: "devtest"))
         _ = pane.createTab(at: other, select: true)
 
         XCTAssertNotEqual(breadcrumbTitles(in: pane.view).first, "Dev VM")
@@ -292,7 +310,7 @@ final class PaneViewControllerTests: XCTestCase {
         let temp = try createTempDirectory()
         defer { cleanupTempDirectory(temp) }
 
-        pane.setRemoteBreadcrumbHost(RemoteHost(displayName: "Dev VM", sshTarget: "devtest"))
+        pane.showConnectingRemoteHost(RemoteHost(displayName: "Dev VM", sshTarget: "devtest"))
         pane.navigate(to: temp)
 
         XCTAssertNotEqual(breadcrumbTitles(in: pane.view).first, "Dev VM")
@@ -531,9 +549,9 @@ final class PaneViewControllerTests: XCTestCase {
 
         pane.tabBarDidReceiveFileDrop(
             urls: [source],
-            to: destinationDirectory,
+            to: .local(destinationDirectory),
             at: destinationIndex,
-            isCopy: false
+            operation: .move
         )
 
         waitUntil(

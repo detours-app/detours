@@ -4,12 +4,127 @@ import XCTest
 extension FileOperationQueueTests {
     // MARK: - Undo Tests
 
+    func testConflictRestoreRedoKeepsCompetingFileFastLane() async throws {
+        try await assertConflictRestoreRedoKeepsCompetingFile(heavy: false)
+    }
+
+    func testConflictRestoreRedoKeepsCompetingFileQueued() async throws {
+        try await assertConflictRestoreRedoKeepsCompetingFile(heavy: true)
+    }
+
+    private func assertConflictRestoreRedoKeepsCompetingFile(heavy: Bool) async throws {
+        let temp = try createTempDirectory()
+        defer { cleanupTempDirectory(temp) }
+        let prefix = "detours-undo-\(UUID().uuidString)"
+        defer { cleanUpOwnedTrashEntries(prefix: prefix) }
+        let file = try createTestFile(in: temp, name: "\(prefix).txt", content: "deleted item")
+        let manager = OperationUndoManager()
+        manager.groupsByEvent = false
+        manager.beginUndoGrouping()
+        if heavy {
+            try await FileOperationQueue.shared.performDelete(items: [file], undoManager: manager)
+        } else {
+            try await FileOperationQueue.shared.performFastDelete(items: [file], undoManager: manager)
+        }
+        manager.endUndoGrouping()
+        try Data("competing item".utf8).write(to: file)
+
+        manager.undo()
+        try await XCTUnwrap(manager.lastExecution).value
+        let restored = temp.appendingPathComponent("\(prefix) 2.txt")
+        XCTAssertEqual(try String(contentsOf: restored, encoding: .utf8), "deleted item")
+        XCTAssertTrue(manager.canRedo)
+        manager.redo()
+        try await XCTUnwrap(manager.lastExecution).value
+
+        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), "competing item")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: restored.path))
+    }
+
+    func testRestoreRelativeLinkFromTrashPreservesItsTargetText() throws {
+        let temp = try createTempDirectory()
+        defer { cleanupTempDirectory(temp) }
+        let prefix = "detours-link-\(UUID().uuidString)"
+        defer { cleanUpOwnedTrashEntries(prefix: prefix) }
+        let target = try createTestFile(in: temp, name: "target.txt", content: "target stays")
+        let link = temp.appendingPathComponent(prefix)
+        try FileManager.default.createSymbolicLink(atPath: link.path, withDestinationPath: "target.txt")
+        var trashed: NSURL?
+        try FileManager.default.trashItem(at: link, resultingItemURL: &trashed)
+        let trashURL = try XCTUnwrap(trashed as URL?)
+
+        XCTAssertNoThrow(try FileOperationQueue.shared.restoreFromTrashSync(items: [(link, trashURL)]))
+
+        XCTAssertEqual(try FileManager.default.destinationOfSymbolicLink(atPath: link.path), "target.txt")
+        XCTAssertEqual(try String(contentsOf: target, encoding: .utf8), "target stays")
+    }
+
+    func testTrashRestoreKeepsDanglingDestinationLinksAndFindsUnusedName() throws {
+        let temp = try createTempDirectory()
+        defer { cleanupTempDirectory(temp) }
+        let file = try createTestFile(in: temp, name: "restored.txt", content: "deleted item")
+        var trashed: NSURL?
+        try FileManager.default.trashItem(at: file, resultingItemURL: &trashed)
+        let trashURL = try XCTUnwrap(trashed as URL?)
+        defer {
+            if FileManager.default.fileExists(atPath: trashURL.path) {
+                XCTAssertNoThrow(try FileManager.default.removeItem(at: trashURL))
+            }
+        }
+        let numbered = temp.appendingPathComponent("restored 2.txt")
+        try FileManager.default.createSymbolicLink(atPath: file.path, withDestinationPath: "missing-original")
+        try FileManager.default.createSymbolicLink(atPath: numbered.path, withDestinationPath: "missing-numbered")
+
+        let restored = try FileOperationQueue.shared.restoreFromTrashSync(items: [(file, trashURL)])
+
+        XCTAssertEqual(restored, [temp.appendingPathComponent("restored 3.txt")])
+        XCTAssertEqual(try FileManager.default.destinationOfSymbolicLink(atPath: file.path), "missing-original")
+        XCTAssertEqual(try FileManager.default.destinationOfSymbolicLink(atPath: numbered.path), "missing-numbered")
+        XCTAssertEqual(try String(contentsOf: restored[0], encoding: .utf8), "deleted item")
+    }
+
+    func testPartialTrashRestoreReportsActualRestoredDestination() throws {
+        let temp = try createTempDirectory()
+        defer { cleanupTempDirectory(temp) }
+        let file = try createTestFile(in: temp, name: "restored.txt", content: "deleted item")
+        var trashed: NSURL?
+        try FileManager.default.trashItem(at: file, resultingItemURL: &trashed)
+        let trashURL = try XCTUnwrap(trashed as URL?)
+        defer {
+            if FileManager.default.fileExists(atPath: trashURL.path) {
+                XCTAssertNoThrow(try FileManager.default.removeItem(at: trashURL))
+            }
+        }
+        try Data("competing item".utf8).write(to: file)
+        let missing = temp.appendingPathComponent("missing")
+
+        XCTAssertThrowsError(try FileOperationQueue.shared.restoreFromTrashSync(items: [(file, trashURL), (missing, missing)])) { error in
+            guard case FileOperationError.partialFailure(let restored, _) = error else {
+                return XCTFail("Expected a partial restoration result, got \(error)")
+            }
+            XCTAssertEqual(restored, [temp.appendingPathComponent("restored 2.txt")])
+        }
+        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), "competing item")
+    }
+
+    private func cleanUpOwnedTrashEntries(prefix: String) {
+        let trash = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".Trash")
+        do {
+            let entries = try FileManager.default.contentsOfDirectory(at: trash, includingPropertiesForKeys: nil)
+            for entry in entries where entry.lastPathComponent.hasPrefix(prefix) {
+                try FileManager.default.removeItem(at: entry)
+            }
+        } catch {
+            XCTFail("Could not clean up this test's Trash entries: \(error)")
+        }
+    }
+
     func testDeleteUndo() async throws {
         let temp = try createTempDirectory()
         defer { cleanupTempDirectory(temp) }
 
         let file = try createTestFile(in: temp, name: "a.txt")
-        let undoManager = UndoManager()
+        let undoManager = OperationUndoManager()
 
         try await FileOperationQueue.shared.delete(items: [file], undoManager: undoManager)
 
@@ -31,7 +146,7 @@ extension FileOperationQueueTests {
         let file1 = try createTestFile(in: temp, name: "a.txt")
         let file2 = try createTestFile(in: temp, name: "b.txt")
         let file3 = try createTestFile(in: temp, name: "c.txt")
-        let undoManager = UndoManager()
+        let undoManager = OperationUndoManager()
 
         try await FileOperationQueue.shared.delete(items: [file1, file2, file3], undoManager: undoManager)
 
@@ -55,7 +170,7 @@ extension FileOperationQueueTests {
 
         let file = try createTestFile(in: temp, name: "a.txt")
         let dest = try createTestFolder(in: temp, name: "Dest")
-        let undoManager = UndoManager()
+        let undoManager = OperationUndoManager()
 
         let copied = try await FileOperationQueue.shared.copy(items: [file], to: dest, undoManager: undoManager)
 
@@ -77,7 +192,7 @@ extension FileOperationQueueTests {
 
         let file = try createTestFile(in: temp, name: "a.txt")
         let dest = try createTestFolder(in: temp, name: "Dest")
-        let undoManager = UndoManager()
+        let undoManager = OperationUndoManager()
 
         let moved = try await FileOperationQueue.shared.move(items: [file], to: dest, undoManager: undoManager)
 
@@ -101,7 +216,7 @@ extension FileOperationQueueTests {
         let source = try createTestFile(in: sourceDirectory, name: "same.txt", content: "new")
         let destination = try createTestFile(in: destinationDirectory, name: "same.txt", content: "original")
         let queue = FileOperationQueue.shared
-        let undoManager = UndoManager()
+        let undoManager = OperationUndoManager()
         queue.conflictChoiceOverrideForTesting = .replace
         defer { queue.conflictChoiceOverrideForTesting = nil }
 
@@ -177,7 +292,7 @@ extension FileOperationQueueTests {
         XCTAssertTrue(try replacementFallbacks(in: destinationDirectory).isEmpty)
 
         queue.moveReplacementCancellationProbeForTesting = nil
-        let undoManager = UndoManager()
+        let undoManager = OperationUndoManager()
         _ = try await queue.move(items: [source], to: destinationDirectory, undoManager: undoManager)
         XCTAssertFalse(FileManager.default.fileExists(atPath: source.path))
         XCTAssertEqual(try String(contentsOf: destination, encoding: .utf8), "new")
@@ -231,7 +346,7 @@ extension FileOperationQueueTests {
         XCTAssertEqual(try String(contentsOf: destination, encoding: .utf8), "original")
 
         queue.moveReplacementCancellationProbeForTesting = nil
-        let undoManager = UndoManager()
+        let undoManager = OperationUndoManager()
         _ = try await queue.move(items: [source], to: destinationDirectory, undoManager: undoManager)
         XCTAssertFalse(FileManager.default.fileExists(atPath: source.path))
         XCTAssertEqual(try Data(contentsOf: destination), newPayload)
@@ -248,7 +363,7 @@ extension FileOperationQueueTests {
         defer { cleanupTempDirectory(temp) }
 
         let file = try createTestFile(in: temp, name: "a.txt")
-        let undoManager = UndoManager()
+        let undoManager = OperationUndoManager()
 
         let duplicates = try await FileOperationQueue.shared.duplicate(items: [file], undoManager: undoManager)
 
@@ -268,7 +383,7 @@ extension FileOperationQueueTests {
         let temp = try createTempDirectory()
         defer { cleanupTempDirectory(temp) }
 
-        let undoManager = UndoManager()
+        let undoManager = OperationUndoManager()
         let folder = try await FileOperationQueue.shared.createFolder(in: temp, name: "NewFolder", undoManager: undoManager)
 
         XCTAssertTrue(FileManager.default.fileExists(atPath: folder.path))
@@ -285,7 +400,7 @@ extension FileOperationQueueTests {
         defer { cleanupTempDirectory(temp) }
 
         let file = try createTestFile(in: temp, name: "a.txt", content: "original")
-        let undoManager = UndoManager()
+        let undoManager = OperationUndoManager()
 
         try await FileOperationQueue.shared.delete(items: [file], undoManager: undoManager)
         XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
@@ -308,7 +423,7 @@ extension FileOperationQueueTests {
 
         let fileA = try createTestFile(in: temp, name: "a.txt")
         let fileB = try createTestFile(in: temp, name: "b.txt")
-        let undoManager = UndoManager()
+        let undoManager = OperationUndoManager()
 
         // Delete A, then B
         try await FileOperationQueue.shared.delete(items: [fileA], undoManager: undoManager)
@@ -333,8 +448,8 @@ extension FileOperationQueueTests {
         defer { cleanupTempDirectory(temp) }
 
         let file = try createTestFile(in: temp, name: "a.txt")
-        let undoManager1 = UndoManager()
-        let undoManager2 = UndoManager()
+        let undoManager1 = OperationUndoManager()
+        let undoManager2 = OperationUndoManager()
 
         // Register undo on undoManager1
         try await FileOperationQueue.shared.delete(items: [file], undoManager: undoManager1)
@@ -351,7 +466,7 @@ extension FileOperationQueueTests {
         defer { cleanupTempDirectory(temp) }
 
         let file = try createTestFile(in: temp, name: "a.txt")
-        let undoManager = UndoManager()
+        let undoManager = OperationUndoManager()
 
         try await FileOperationQueue.shared.delete(items: [file], undoManager: undoManager)
         XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
@@ -370,7 +485,7 @@ extension FileOperationQueueTests {
         let file1 = try createTestFile(in: temp, name: "a.txt")
         let file2 = try createTestFile(in: temp, name: "b.txt")
         let file3 = try createTestFile(in: temp, name: "c.txt")
-        let undoManager = UndoManager()
+        let undoManager = OperationUndoManager()
 
         // Delete all three files
         try await FileOperationQueue.shared.delete(items: [file1], undoManager: undoManager)
@@ -396,7 +511,7 @@ extension FileOperationQueueTests {
         let temp = try createTempDirectory()
         defer { cleanupTempDirectory(temp) }
 
-        let undoManager = UndoManager()
+        let undoManager = OperationUndoManager()
 
         // Create folder without passing undoManager
         let folder = try await FileOperationQueue.shared.createFolder(in: temp, name: "NewFolder", undoManager: nil)

@@ -33,13 +33,17 @@ final class ReleaseQuickOpenCaptureTests: BaseUITest {
         }, "The configured host must have a real connected provider")
         try enter("Projects", pane: "left", outline: app.leftPaneOutlineView)
         try enter("taskflow", pane: "left", outline: app.leftPaneOutlineView)
-        try visitChildren(["api", "config", "docs"], pane: "left", outline: app.leftPaneOutlineView)
 
         app.rightPaneOutlineView.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
-        try openLocalProject("taskflow")
-        try visitChildren(["api", "web", "scripts"], pane: "right", outline: app.rightPaneOutlineView)
         try openLocalProject("acme-corp")
-        try visitChildren(["contracts", "reports", "team"], pane: "right", outline: app.rightPaneOutlineView)
+        openQuickNavForKeyboardInput()
+        sendQuickNavCommand(query: "", action: "clearVisits")
+        XCTAssertTrue(waitForCondition { !self.app.textFields["quickNavSearchField"].exists })
+        app.leftPaneOutlineView.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
+        try visitChildren(["api"], pane: "left", outline: app.leftPaneOutlineView)
+        app.rightPaneOutlineView.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
+        try visitChildren(["contracts"], pane: "right", outline: app.rightPaneOutlineView)
+        try enter("reports", pane: "right", outline: app.rightPaneOutlineView)
 
         openQuickNavForKeyboardInput()
         XCTAssertEqual(app.textFields["quickNavSearchField"].value as? String, "")
@@ -47,30 +51,41 @@ final class ReleaseQuickOpenCaptureTests: BaseUITest {
         XCTAssertTrue(app.staticTexts["~/Projects/acme-corp/contracts"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", testFolderName)).firstMatch.exists,
                        "The visible recent places must not contain qualification paths")
-        attachScreenshot("release-dark-quick-open-recent", of: app.windows.firstMatch)
+        let recentPanel = app.windows.containing(.textField, identifier: "quickNavSearchField").firstMatch
+        assertCompleteRows(in: recentPanel)
+        attachScreenshot("release-dark-quick-open-recent", of: recentPanel)
         pressKey(.escape)
 
         app.leftPaneOutlineView.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
         openQuickNavForKeyboardInput()
-        app.textFields["quickNavSearchField"].typeText(".tsx")
+        app.textFields["quickNavSearchField"].typeText("Widget.tsx")
         XCTAssertFalse(app.staticTexts["quickNavScopeHeader"].exists)
         XCTAssertTrue(waitForCondition(timeout: 30) { !self.app.descendants(matching: .any)["quickNavSearchSpinner"].exists },
                       "Capture completed results, not a loading state")
         let searchPanel = app.windows.containing(.textField, identifier: "quickNavSearchField").firstMatch
         XCTAssertTrue(searchPanel.exists)
-        for text in searchPanel.staticTexts.allElementsBoundByIndex {
-            print("RELEASE_CAPTURE_TEXT label=\(text.label) value=\(text.value as? String ?? "")")
-        }
         let filePattern = "^[^/]+\\.[A-Za-z0-9]+$"
         let matchingFile = searchPanel.staticTexts.matching(
             NSPredicate(format: "label MATCHES %@ OR value MATCHES %@", filePattern, filePattern)
         ).firstMatch
         XCTAssertTrue(matchingFile.exists, "The remote search must display a matching file, not just recent folders")
-        XCTAssertTrue(searchPanel.staticTexts["TaskCard.tsx"].exists, "The sample project must be visible in the captured results")
+        XCTAssertTrue(searchPanel.staticTexts["ActivityWidget.tsx"].exists, "The sample project must be visible in the captured results")
         XCTAssertTrue(searchPanel.staticTexts.matching(identifier: "quickNavHostBadge").firstMatch.exists,
                       "The remote results must name their host")
+        assertCompleteRows(in: searchPanel)
         attachScreenshot("release-dark-quick-open-remote", of: searchPanel)
         pressKey(.escape)
+    }
+
+    private func assertCompleteRows(in panel: XCUIElement) {
+        let rows = panel.descendants(matching: .any).matching(identifier: "quickNavResultRow")
+        XCTAssertTrue(waitForCondition { rows.count == 5 }, "The release scene should contain five real results")
+        let heading = panel.staticTexts["quickNavListHeading"].frame
+        let status = panel.staticTexts["quickNavMatchCount"].frame
+        for row in rows.allElementsBoundByIndex {
+            XCTAssertGreaterThanOrEqual(row.frame.minY, heading.maxY)
+            XCTAssertLessThanOrEqual(row.frame.maxY, status.minY, "The complete result must fit above the status line")
+        }
     }
 
     private func openLocalProject(_ name: String) throws {

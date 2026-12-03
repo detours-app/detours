@@ -4,6 +4,24 @@ import XCTest
 @testable import detours_server
 
 final class ServerOperationExtractionTests: XCTestCase {
+    func testAcceptedExtractionStripsPrivilegeBitsAndKeepsOrdinaryPermissions() async throws {
+        let fixture = try await Fixture(format: .tarGz, mode: 0o6755)
+        defer { fixture.cleanup() }
+        _ = try await fixture.service.accept(fixture.identity, intent: fixture.intent)
+        _ = try await fixture.service.prepareArchive(fixture.identity, password: nil)
+
+        let receipt = try await fixture.service.commit(fixture.identity)
+
+        XCTAssertEqual(receipt.outcome, .committed)
+        let file = fixture.destination.appendingPathComponent("nested/émoji 📁.txt")
+        let attributes = try FileManager.default.attributesOfItem(atPath: file.path)
+        let mode = try XCTUnwrap(attributes[.posixPermissions] as? NSNumber).intValue
+        XCTAssertEqual(mode & 0o6000, 0)
+        XCTAssertEqual(mode & 0o777, 0o755)
+        XCTAssertEqual(try Data(contentsOf: file), Data(repeating: 42, count: 131_073))
+        try fixture.assertSourceUnchanged()
+    }
+
     func testAcceptedExtractionMatchesExistingOutputAndCommitsOnce() async throws {
         let cases: [(ServerArchiveFormat, Bool)] = [(.sevenZ, false), (.sevenZ, true), (.zip, false), (.zip, true),
                                                    (.tarGz, false), (.tarBz2, false), (.tarXz, false)]
@@ -122,7 +140,7 @@ final class ServerOperationExtractionTests: XCTestCase {
         let password: String?
         let modified = Date(timeIntervalSince1970: 1_600_000_000)
 
-        init(format: ServerArchiveFormat = .sevenZ, encrypted: Bool = false, wrapped: Bool = false) async throws {
+        init(format: ServerArchiveFormat = .sevenZ, encrypted: Bool = false, wrapped: Bool = false, mode: Int = 0o640) async throws {
             root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
             destination = root.appendingPathComponent("accepted-output")
             password = encrypted ? "transient extraction password" : nil
@@ -131,7 +149,7 @@ final class ServerOperationExtractionTests: XCTestCase {
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
             try FileManager.default.createDirectory(at: folder.appendingPathComponent("empty"), withIntermediateDirectories: false)
             try Data(repeating: 42, count: 131_073).write(to: file)
-            try FileManager.default.setAttributes([.posixPermissions: 0o640, .modificationDate: modified], ofItemAtPath: file.path)
+            try FileManager.default.setAttributes([.posixPermissions: mode, .modificationDate: modified], ofItemAtPath: file.path)
             try FileManager.default.linkItem(at: file, to: folder.appendingPathComponent("hard"))
             try FileManager.default.createSymbolicLink(atPath: folder.appendingPathComponent("link").path, withDestinationPath: "nested/émoji 📁.txt")
             var sources = [folder.path]

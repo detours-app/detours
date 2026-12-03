@@ -1,3 +1,4 @@
+// lint-ignore: max-lines -- Keep the runner-side state contract and its request helpers together.
 import XCTest
 import CoreGraphics
 import AppKit
@@ -127,18 +128,13 @@ extension BaseUITest {
         let appAppearance: AppAppearanceState
     }
 
-    /// App-wide appearance, accent and Dock icon as the app reports them.
+    /// App-wide appearance and accent as the app reports them.
     struct AppAppearanceState: Decodable {
         let appearance: String?
         let effectiveAppearance: String
         let windowAppearances: [String]
         let usesDetoursAccent: Bool
         let selectionFill: String
-        let dockIcon: String?
-        let dockImageChoice: String?
-        let dockImageIsDeepSea: Bool
-        let dockImageDeepSeaDifference: Double?
-        let dockImageStandardDifference: Double?
         let increaseContrast: Bool
         let differentiateWithoutColor: Bool
         let reduceMotion: Bool

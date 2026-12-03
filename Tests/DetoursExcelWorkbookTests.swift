@@ -152,6 +152,83 @@ final class DetoursExcelWorkbookTests: XCTestCase {
         }
     }
 
+    func testWorksheetBeyondPreviewColumnLimitIsRejected() {
+        XCTAssertThrowsError(try read(sheets: [("Sheet1", Self.row(1, [("AAA", "", "1")]), false)]))
+    }
+
+    func testMalformedCellReferenceIsRejected() {
+        let rows = "<row r=\"1\"><c r=\"A1junk\"><v>1</v></c></row>"
+
+        XCTAssertThrowsError(try read(sheets: [("Sheet1", rows, false)]))
+    }
+
+    func testEmptyFormattedFarColumnDoesNotExpandThePreview() throws {
+        let rows = "<row r=\"1\"><c r=\"A1\"><v>1</v></c><c r=\"XFD1\" s=\"0\"></c></row>"
+
+        let workbook = try read(sheets: [("Sheet1", rows, false)])
+
+        XCTAssertEqual(workbook.columnCount, 1)
+        XCTAssertEqual(workbook.rows.first?.values, ["1"])
+    }
+
+    func testOverflowingCellReferenceIsRejected() {
+        let rows = "<row r=\"1\"><c r=\"ZZZZZZZZZZZZZZ1\"><v>1</v></c></row>"
+
+        XCTAssertThrowsError(try read(sheets: [("Sheet1", rows, false)]))
+    }
+
+    func testWorksheetDenseCellBudgetIsAppliedBeforeExpansion() {
+        let rows = (1...1_954).map { Self.row($0, [("SR", "", "1")]) }.joined()
+
+        XCTAssertThrowsError(try read(sheets: [("Sheet1", rows, false)]))
+    }
+
+    func testOutOfCalendarDateSerialRemainsVerbatim() throws {
+        let rows = "<row r=\"1\"><c r=\"A1\" s=\"0\"><v>3000000</v></c></row>"
+        let workbook = try read(
+            sheets: [("Sheet1", rows, false)],
+            styles: "<cellXfs><xf numFmtId=\"14\"/></cellXfs>"
+        )
+
+        XCTAssertEqual(workbook.rows.first?.values.first, "3000000")
+    }
+
+    func testExcessiveDateSerialRemainsVerbatim() throws {
+        let rows = "<row r=\"1\"><c r=\"A1\" s=\"0\"><v>1e30</v></c></row>"
+        let workbook = try read(
+            sheets: [("Sheet1", rows, false)],
+            styles: "<cellXfs><xf numFmtId=\"14\"/></cellXfs>"
+        )
+
+        XCTAssertEqual(workbook.rows.first?.values.first, "1e30")
+    }
+
+    func testNonfiniteDateSerialRemainsVerbatim() throws {
+        let rows = "<row r=\"1\"><c r=\"A1\" s=\"0\"><v>inf</v></c></row>"
+        let workbook = try read(
+            sheets: [("Sheet1", rows, false)],
+            styles: "<cellXfs><xf numFmtId=\"14\"/></cellXfs>"
+        )
+
+        XCTAssertEqual(workbook.rows.first?.values.first, "inf")
+    }
+
+    func testLastSupportedDateRemainsReadableInBothDateSystems() throws {
+        let styles = "<cellXfs><xf numFmtId=\"14\"/></cellXfs>"
+        let standard = try read(
+            sheets: [("Sheet1", "<row r=\"1\"><c r=\"A1\" s=\"0\"><v>2958465</v></c></row>", false)],
+            styles: styles
+        )
+        let mac = try read(
+            sheets: [("Sheet1", "<row r=\"1\"><c r=\"A1\" s=\"0\"><v>2957003</v></c></row>", false)],
+            styles: styles,
+            uses1904: true
+        )
+
+        XCTAssertEqual(standard.rows.first?.values.first, "9999-12-31")
+        XCTAssertEqual(mac.rows.first?.values.first, "9999-12-31")
+    }
+
     // MARK: - Helpers
 
     private func read(

@@ -24,21 +24,22 @@ jobs:
             | perl -CSDA -Mutf8 -pe 's/\x{2014}/-/g; s/\x{2013}/-/g')
 
           # Write to file for the release action
-          cat > RELEASE_NOTES.md << EOF
+          RELEASE_DIR=".build/releases/$VERSION"
+          mkdir -p "$RELEASE_DIR"
+          echo "notes_path=$RELEASE_DIR/RELEASE_NOTES.md" >> "$GITHUB_OUTPUT"
+          cat > "$RELEASE_DIR/RELEASE_NOTES.md" << EOF
           ## What's New in $VERSION
 
           $BODY
 
           ---
 
-          Dual-pane file manager with tabs, folder expansion, Quick Open, and git status. Keyboard-first, fully themeable.
-
-          **Requirements:** macOS 14.0 (Sonoma) or later
+          Requires macOS 14 Sonoma or later. Supports Apple Silicon and Intel Macs.
           EOF
 
       - name: Create Release
         uses: softprops/action-gh-release@v3
         with:
           name: Detours ${{ github.ref_name }}
-          body_path: RELEASE_NOTES.md
+          body_path: ${{ steps.release_notes.outputs.notes_path }}
           draft: false

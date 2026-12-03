@@ -521,6 +521,138 @@ final class DetoursPreviewGeneratorTests: XCTestCase {
         XCTAssertTrue(html.contains("[... middle omitted by Detours preview guard ...]"))
     }
 
+    func testLongFallbackPublishesEveryChunkIncludingTheFinalExcerpt() async throws {
+        let contents = (0..<2_200).map { "line-\($0)" }.joined(separator: "\n") + "\nFINAL-EXCERPT-MARKER"
+        let source = try write("fallback.txt", contents)
+        let guarded = generator(limits: DetoursPreviewLimits(
+            richRenderInputBytes: 4,
+            generatedOutputBytes: 200 * 1_024 * 1_024,
+            fallbackEdgeBytes: contents.utf8.count,
+            timeoutSeconds: 5
+        ))
+
+        let url = try await guarded.previewURL(for: request(source, displayName: "fallback.txt"))
+        let firstChunk = url.deletingLastPathComponent().appendingPathComponent("chunk-1.html")
+        let finalChunk = url.deletingLastPathComponent().appendingPathComponent("chunk-2.html")
+
+        XCTAssertTrue(FileManager.default.fileExists(atPath: firstChunk.path))
+        XCTAssertTrue(try String(contentsOf: finalChunk, encoding: .utf8).contains("FINAL-EXCERPT-MARKER"))
+    }
+
+    func testMetadataSizeSelectsFallbackBeforeRichInput() async throws {
+        let source = try write("reported-large.txt", "ab")
+        let guarded = DetoursPreviewGenerator(
+            cacheRoot: tempRoot.appendingPathComponent("cache"),
+            assetRoot: URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+                .appendingPathComponent("resources/PreviewAssets"),
+            limits: DetoursPreviewLimits(
+                richRenderInputBytes: 4,
+                generatedOutputBytes: 200 * 1_024 * 1_024,
+                fallbackEdgeBytes: 1,
+                timeoutSeconds: 5
+            ),
+            fileManager: PreviewReportedSizeFileManager(source: source, size: 100)
+        )
+
+        let url = try await guarded.previewURL(for: request(source, displayName: "reported-large.txt"))
+
+        XCTAssertTrue(try String(contentsOf: url, encoding: .utf8).contains("too large for a rich Detours preview"))
+    }
+
+    func testRichInputReadLeavesBytesBeyondTheLimitUnread() throws {
+        let source = try write("growing.txt", "0123456789")
+        let handle = try FileHandle(forReadingFrom: source)
+        defer { try? handle.close() }
+
+        let data = try DetoursPreviewSource.richInput(from: handle, byteLimit: 4)
+
+        XCTAssertNil(data)
+        XCTAssertEqual(try handle.offset(), 5)
+        XCTAssertEqual(try handle.read(upToCount: 1), Data("5".utf8))
+    }
+
+    func testSparseGigabyteFileUsesOnlyItsSmallExcerpts() async throws {
+        let source = try write("sparse.txt", String(repeating: "A", count: 8_192))
+        let tail = Data("FINAL-SPARSE-EXCERPT".utf8)
+        let handle = try FileHandle(forWritingTo: source)
+        try handle.truncate(atOffset: 1_024 * 1_024 * 1_024)
+        try handle.seek(toOffset: 1_024 * 1_024 * 1_024 - UInt64(tail.count))
+        try handle.write(contentsOf: tail)
+        try handle.close()
+        let guarded = generator(limits: DetoursPreviewLimits(
+            richRenderInputBytes: 20 * 1_024 * 1_024,
+            generatedOutputBytes: 200 * 1_024 * 1_024,
+            fallbackEdgeBytes: 64,
+            timeoutSeconds: 5
+        ))
+
+        let url = try await guarded.previewURL(for: request(source, displayName: "sparse.txt"))
+        let html = try String(contentsOf: url, encoding: .utf8)
+
+        XCTAssertTrue(html.contains(String(repeating: "A", count: 64)))
+        XCTAssertTrue(html.contains("FINAL-SPARSE-EXCERPT"))
+        XCTAssertTrue(html.contains("middle omitted"))
+        XCTAssertLessThan(html.utf8.count, 16_384)
+    }
+
+    func testLargeUTF8ExcerptKeepsCompleteCharactersAtBothEdges() async throws {
+        let source = try write("unicode.txt", String(repeating: "🧭", count: 100))
+        let guarded = generator(limits: DetoursPreviewLimits(
+            richRenderInputBytes: 8,
+            generatedOutputBytes: 200 * 1_024 * 1_024,
+            fallbackEdgeBytes: 9,
+            timeoutSeconds: 5
+        ))
+
+        let url = try await guarded.previewURL(for: request(source, displayName: "unicode.txt"))
+        let html = try String(contentsOf: url, encoding: .utf8)
+
+        XCTAssertTrue(html.contains("middle omitted"))
+        XCTAssertTrue(html.contains("🧭🧭"))
+        XCTAssertFalse(html.contains("\u{FFFD}"))
+        XCTAssertFalse(html.contains("decoded lossily"))
+    }
+
+    func testLargeUTF16ExcerptKeepsSurrogatePairsAtBothEdges() async throws {
+        let text = "HEAD-🧭" + String(repeating: "x", count: 100) + "🧭-TAIL"
+        let source = try writeData("unicode.reg", try XCTUnwrap(text.data(using: .utf16)))
+        let guarded = generator(limits: DetoursPreviewLimits(
+            richRenderInputBytes: 8,
+            generatedOutputBytes: 200 * 1_024 * 1_024,
+            fallbackEdgeBytes: 17,
+            timeoutSeconds: 5
+        ))
+
+        let url = try await guarded.previewURL(for: request(source, displayName: "unicode.reg"))
+        let html = try String(contentsOf: url, encoding: .utf8)
+
+        XCTAssertTrue(html.contains("HEAD-🧭"))
+        XCTAssertTrue(html.contains("🧭-TAIL"))
+        XCTAssertTrue(html.contains("middle omitted"))
+        XCTAssertFalse(html.contains("\u{FFFD}"))
+        XCTAssertFalse(html.contains("decoded lossily"))
+    }
+
+    func testLargeBigEndianUTF16ExcerptKeepsItsOriginalByteOrder() async throws {
+        let text = "HEAD-🧭" + String(repeating: "x", count: 100) + "🧭-TAIL"
+        var bytes = Data([0xFE, 0xFF])
+        bytes.append(try XCTUnwrap(text.data(using: .utf16BigEndian)))
+        let source = try writeData("big-endian.reg", bytes)
+        let guarded = generator(limits: DetoursPreviewLimits(
+            richRenderInputBytes: 8,
+            generatedOutputBytes: 200 * 1_024 * 1_024,
+            fallbackEdgeBytes: 17,
+            timeoutSeconds: 5
+        ))
+
+        let url = try await guarded.previewURL(for: request(source, displayName: "big-endian.reg"))
+        let html = try String(contentsOf: url, encoding: .utf8)
+
+        XCTAssertTrue(html.contains("HEAD-🧭"))
+        XCTAssertTrue(html.contains("🧭-TAIL"))
+        XCTAssertFalse(html.contains("\u{FFFD}"))
+    }
+
     func testCacheKeyIncludesThemeFontAssetAndSourceMetadata() throws {
         let source = try write("main.swift", "let a = 1")
         var requestA = request(source, displayName: "main.swift", theme: .light, fontSize: 13)
@@ -991,5 +1123,24 @@ final class DetoursPreviewGeneratorTests: XCTestCase {
         let url = tempRoot.appendingPathComponent(name)
         try contents.write(to: url, atomically: true, encoding: .utf8)
         return url
+    }
+}
+
+private final class PreviewReportedSizeFileManager: FileManager, @unchecked Sendable {
+    private let source: URL
+    private let size: Int64
+
+    init(source: URL, size: Int64) {
+        self.source = source
+        self.size = size
+        super.init()
+    }
+
+    override func attributesOfItem(atPath path: String) throws -> [FileAttributeKey: Any] {
+        var attributes = try super.attributesOfItem(atPath: path)
+        if path == source.path {
+            attributes[.size] = NSNumber(value: size)
+        }
+        return attributes
     }
 }
