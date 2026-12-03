@@ -2,6 +2,7 @@
 
 | Check | Commit | Result |
 | --- | --- | --- |
+| Relocated normal-profile attempt, 2026-12-03 | `cddecdeb` | FAIL. Core stops at RefreshArchitectureTests/testOnlyTheApplierWritesDisplayedTreeState because its old src scan now includes companion modules. Its narrower app boundary must move to src/Detours. Process support and Swift Testing passed. The macOS/Linux batch passed all 50 cases in 110.543 seconds. The run stopped in 120.400 seconds and withheld Intel. Retain passing batches and repeat the affected core checks. |
 | Normal process-support batch, 2026-12-03 | `cddecdeb` | PASS on Foundry with all 21 tests in 5.582 seconds. Includes real terminal ownership, password prompts, cancellation and the short timeout. |
 | Normal Swift Testing batch, 2026-12-03 | `cddecdeb` | PASS on Foundry with all 47 cases in 2.815 seconds. The filtered batch took 4.272 seconds while core continued in parallel. |
 | PTY timeout after terminal-owner recovery, 2026-12-03 | `cddecdeb` | PASS on Foundry in a 0.426-second batch. Terminating the retained shell from the earlier wrapped run released every blocked process without rebooting. The existing typed timeout and child-reaping assertions pass with the short injected deadline. The production deadline remains 10 seconds. |
