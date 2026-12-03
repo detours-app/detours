@@ -13,6 +13,10 @@ final class RemoteConnectionStateStore {
         states[hostID]
     }
 
+    func isOwner(hostID: UUID, owner: UUID) -> Bool {
+        owners[hostID]?.id == owner
+    }
+
     func snapshot() -> [UUID: SSHConnectionState] {
         states
     }

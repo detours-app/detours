@@ -13,6 +13,8 @@ final class RemoteConnectionStateStoreTests: XCTestCase {
         store.claim(hostID: host, owner: old)
         store.setState(.connected, for: host, owner: old, generation: 3)
         store.claim(hostID: host, owner: current)
+        XCTAssertFalse(store.isOwner(hostID: host, owner: old))
+        XCTAssertTrue(store.isOwner(hostID: host, owner: current))
         store.setState(.connected, for: host, owner: old, generation: 4)
         store.setState(.connected, for: host)
         store.release(hostID: host, owner: old)
@@ -25,6 +27,7 @@ final class RemoteConnectionStateStoreTests: XCTestCase {
         store.release(hostID: host, owner: current)
         store.setState(.connected, for: host, owner: current, generation: 4)
         XCTAssertNil(store.state(for: host))
+        XCTAssertFalse(store.isOwner(hostID: host, owner: current))
     }
 
     func testSnapshotIncludesStateRecordedBeforeReaderStarts() {

@@ -27,9 +27,7 @@ extension FileOperationQueue {
         guard let host = RemoteHostStore.shared.host(id: hostID) ?? (fixtureHost?.id == hostID ? fixtureHost : nil) else {
             throw FileProviderError.unsupportedOperation("The saved host is unavailable. Its operation results remain recorded.")
         }
-        let resources = try await RemoteConnectionRegistry.shared.resources(for: hostID) { owner in
-            try await MainSplitViewController.createRemoteSession(for: host, owner: owner)
-        }
+        let resources = try await RemoteConnectionRegistry.shared.resources(for: host)
         return resources.operationEndpoint
     }
 
