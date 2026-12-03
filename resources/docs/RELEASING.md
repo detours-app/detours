@@ -68,9 +68,9 @@ The script prompts once to push `main` and the tag to `public`, then upload the 
 
 ## Release screenshots
 
-Review the public images against the current interface before cutting the release. Use the existing guarded captures in [the screenshot process](screenshot-process.md). Capture the workspace and document previews with the release-scene case. Use the live Linux Quick Open case for recent places and remote search. Capture host suggestions without connecting. Export the completed result attachments and inspect every image at its README size before replacing the public assets. Keep the original captures and apply only the approved corner-alpha mask.
+Review the public images against the current interface before cutting the release. Use the existing guarded captures in [the screenshot process](screenshot-process.md) on a native 2x Foundry display. Capture the workspace and document previews with the release-scene case. Use the live Linux Quick Open case for recent places and remote search. Capture host suggestions without connecting. Export the completed result attachments and inspect every image at native pixel size and README size before replacing the public assets. Keep the original captures and apply only the approved corner-alpha mask.
 
-The README and standalone guide use `resources/icons/Detours.png`, the approved D artwork. Regenerate the guide after updating its source images. Compare release notes with the latest published GitHub download as well as local tags so unpublished development versions are included.
+The README and standalone guide use `resources/icons/Detours.png`, the approved lowercase "d" artwork. Regenerate the guide after updating its source images. Compare release notes with the latest published GitHub download as well as local tags so unpublished development versions are included.
 
 ## Version Numbering
 
