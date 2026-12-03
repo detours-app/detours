@@ -416,7 +416,12 @@ final class WindowsRemoteLiveTests: XCTestCase {
         let completed = completionResult
         queue.onOperationFinish = previousFinish
         if completed == nil {
-            try await queue.enqueue { () async throws in }
+            queue.cancelCurrentOperation()
+            let deadline = ContinuousClock.now.advanced(by: .seconds(5))
+            while queue.isRunning && ContinuousClock.now < deadline {
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            XCTAssertFalse(queue.isRunning, "\(operationName) Undo did not stop after cancellation")
         }
         try XCTUnwrap(completed, "\(operationName) Undo did not finish").get()
     }
