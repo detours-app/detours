@@ -2,6 +2,8 @@
 
 | Check | Commit | Result |
 | --- | --- | --- |
+| Ownership C3 native Undo and file operations, 2026-12-03 | `9d11062c` | PASS on Foundry. All 98 OperationUndoManagerTests, AcceptedUndoTests, RemoteTrashUndoTests and FileOperationQueueTests passed with zero failures in 1.233 seconds. Covers grouped failure draining, per-tab results, native Redo, independent progress observation and conflict-safe restoration. |
+| Ownership C3 signed build, 2026-12-03 | `9d11062c` | PASS on Foundry through build.sh --debug --no-install in 13.799 seconds. Native command execution tracking and all Undo integrations compiled and signed successfully. |
 | Ownership C2 production Windows reconnect, 2026-12-03 | `25611a55` | PASS on Foundry. The existing Windows reconnect case passed with zero failures in 11.642 seconds through registry-owned production assembly, retaining listing and watch checks and proving cached session identity, operation binding and teardown. |
 | Ownership C2 production Unix reconnect, 2026-12-03 | `25611a55` | PASS on Foundry. The existing Unix persistent session reconnect case passed with zero failures in 2.410 seconds through registry-owned production assembly, including list, watch, search, download, binding and teardown. |
 | Ownership C2 connection lifecycle checks, 2026-12-03 | `25611a55` | PASS on Foundry. All 19 RemoteHostSessionTests, RemoteConnectionStateStoreTests, RemoteConnectionTeardownTests, RemoteSessionRegistryTests and RestoredRemoteConnectionTests passed with zero failures in 0.738 seconds. |

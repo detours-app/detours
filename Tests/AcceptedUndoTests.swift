@@ -50,15 +50,11 @@ final class AcceptedUndoTests: XCTestCase {
         let original = try XCTUnwrap(queue.remoteOperationResults.values.first)
         if scenario == .changedCopy { try Data("later contents".utf8).write(to: target) }
         if scenario == .occupiedSource { try Data("new occupant".utf8).write(to: fixture.source) }
-        if scenario == .copy {
-            undo.undo()
+        undo.undo()
+        do {
             try await XCTUnwrap(undo.lastExecution).value
-        } else {
-            do {
-                _ = try await queue.undoAcceptedOperation(original)
-                if scenario == .changedCopy || scenario == .occupiedSource { XCTFail("Unsafe undo succeeded") }
-            } catch { if scenario != .changedCopy && scenario != .occupiedSource { throw error } }
-        }
+            if scenario == .changedCopy || scenario == .occupiedSource { XCTFail("Unsafe undo succeeded") }
+        } catch { if scenario != .changedCopy && scenario != .occupiedSource { throw error } }
         let reverse = try XCTUnwrap(queue.remoteOperationResults.values.first(where: { $0.record.operation != original.record.operation }))
         XCTAssertTrue(reverse.items.allSatisfy { $0.result.intent.reverses != nil })
         if scenario == .changedCopy {
