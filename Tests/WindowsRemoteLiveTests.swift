@@ -70,7 +70,7 @@ final class WindowsRemoteLiveTests: XCTestCase {
             let file = fixture.root.appendingPathComponent("restore-me.txt")
             try await fixture.upload(Data("restore".utf8), to: file)
 
-            let undoManager = UndoManager()
+            let undoManager = OperationUndoManager()
             try await FileOperationQueue.shared.delete(items: [file], undoManager: undoManager)
             await XCTAssertThrowsErrorAsync(try await fixture.provider.stat(file))
 
@@ -297,7 +297,7 @@ final class WindowsRemoteLiveTests: XCTestCase {
             try await fixture.upload(Data("new".utf8), to: src.appendingPathComponent("A.txt"))
 
             // Replace then undo restores the displaced original (A1, A2).
-            let copyUndoManager = UndoManager()
+            let copyUndoManager = OperationUndoManager()
             let sourceFile = src.appendingPathComponent("A.txt")
             let destinationFile = dst.appendingPathComponent("A.txt")
             _ = try await queue.copy(items: [sourceFile], to: dst, undoManager: copyUndoManager)
@@ -311,7 +311,7 @@ final class WindowsRemoteLiveTests: XCTestCase {
 
             // Move plus Replace crosses the real PowerShell scripts. Undo must restore both the
             // moved source and the displaced destination, not merely remove the replacement.
-            let moveUndoManager = UndoManager()
+            let moveUndoManager = OperationUndoManager()
             _ = try await queue.move(items: [sourceFile], to: dst, undoManager: moveUndoManager)
             let movedData = try await fixture.read(destinationFile)
             XCTAssertEqual(movedData, Data("new".utf8))
@@ -399,31 +399,10 @@ final class WindowsRemoteLiveTests: XCTestCase {
         }
     }
 
-    private func undoAndWait(_ undoManager: UndoManager, operationName: String) async throws {
-        let queue = FileOperationQueue.shared
-        let finished = expectation(description: "\(operationName) Undo completes")
-        let previousFinish = queue.onOperationFinish
-        var completionResult: Result<Void, Error>?
-        queue.onOperationFinish = { operation, error in
-            previousFinish?(operation, error)
-            completionResult = error.map { .failure($0) } ?? .success(())
-            finished.fulfill()
-        }
-        defer { queue.onOperationFinish = previousFinish }
-
+    private func undoAndWait(_ undoManager: OperationUndoManager, operationName: String) async throws {
         undoManager.undo()
-        await fulfillment(of: [finished], timeout: 60)
-        let completed = completionResult
-        queue.onOperationFinish = previousFinish
-        if completed == nil {
-            queue.cancelCurrentOperation()
-            let deadline = ContinuousClock.now.advanced(by: .seconds(5))
-            while queue.isRunning && ContinuousClock.now < deadline {
-                try await Task.sleep(for: .milliseconds(10))
-            }
-            XCTAssertFalse(queue.isRunning, "\(operationName) Undo did not stop after cancellation")
-        }
-        try XCTUnwrap(completed, "\(operationName) Undo did not finish").get()
+        let execution = try XCTUnwrap(undoManager.lastExecution, "\(operationName) Undo did not start")
+        try await execution.value
     }
 
     private func waitUntilLive(timeout: TimeInterval, _ condition: () async -> Bool) async throws {

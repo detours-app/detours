@@ -33,7 +33,7 @@ final class AcceptedUndoTests: XCTestCase {
         let source = Location.remote(hostID: fixture.hostID, path: fixture.source.path)
         let destination = Location.remote(hostID: fixture.hostID, path: output.path)
         let target = output.appendingPathComponent("source")
-        let undo = UndoManager()
+        let undo = OperationUndoManager()
         undo.groupsByEvent = false
         undo.beginUndoGrouping()
         do {
@@ -52,11 +52,7 @@ final class AcceptedUndoTests: XCTestCase {
         if scenario == .occupiedSource { try Data("new occupant".utf8).write(to: fixture.source) }
         if scenario == .copy {
             undo.undo()
-            let deadline = ContinuousClock.now.advanced(by: .seconds(5))
-            while queue.remoteOperationResults.count < 2 || queue.isRunning {
-                guard ContinuousClock.now < deadline else { throw OperationContractError.invalidReceipt }
-                try await Task.sleep(for: .milliseconds(10))
-            }
+            try await XCTUnwrap(undo.lastExecution).value
         } else {
             do {
                 _ = try await queue.undoAcceptedOperation(original)
@@ -133,7 +129,7 @@ final class AcceptedUndoTests: XCTestCase {
             let queue = configure(fixture)
             let directory = Location.remote(hostID: fixture.hostID, path: fixture.root.path)
             let source = Location.remote(hostID: fixture.hostID, path: fixture.source.path)
-            let undo = UndoManager()
+            let undo = OperationUndoManager()
             undo.groupsByEvent = false
             undo.beginUndoGrouping()
             let created: Location
@@ -152,13 +148,8 @@ final class AcceptedUndoTests: XCTestCase {
             }
             undo.endUndoGrouping()
             XCTAssertTrue(undo.canUndo, kind)
-            let count = queue.remoteOperationResults.count
             undo.undo()
-            let deadline = ContinuousClock.now.advanced(by: .seconds(5))
-            while queue.remoteOperationResults.count == count || queue.isRunning {
-                guard ContinuousClock.now < deadline else { throw OperationContractError.invalidReceipt }
-                try await Task.sleep(for: .milliseconds(10))
-            }
+            try await XCTUnwrap(undo.lastExecution).value
             XCTAssertFalse(FileManager.default.fileExists(atPath: created.path), kind)
             XCTAssertEqual(try Data(contentsOf: fixture.source), fixture.bytes, kind)
             XCTAssertTrue(queue.remoteOperationResults.values.contains { snapshot in
