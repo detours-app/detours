@@ -96,12 +96,13 @@ extension PaneViewController: FileListNavigationDelegate {
         // A remote tab's title comes from the remote path, which only changes
         // when the directory actually loads; rebuild the tab bar only when it does.
         if let tab = tabs.first(where: { $0.fileListViewControllerIfLoaded === controller }) {
-            let newRemoteTitle = remoteTabTitle(for: tab, controller: controller)
-            let newRemoteFullPath = remoteTabFullPath(for: tab, controller: controller)
-            if newRemoteTitle != tab.remoteTitle || newRemoteFullPath != tab.remoteFullPath {
-                tab.remoteTitle = newRemoteTitle
-                tab.remoteFullPath = newRemoteFullPath
+            let previousTitle = tab.remoteTitle
+            let previousPath = tab.remoteFullPath
+            tab.synchronizeDestination(from: controller)
+            if previousTitle != tab.remoteTitle || previousPath != tab.remoteFullPath {
                 reloadTabBar()
+                updateRemoteHostBadge()
+                updatePathControl()
                 updateStatusBar()
                 return
             }
@@ -110,30 +111,4 @@ extension PaneViewController: FileListNavigationDelegate {
         updateStatusBar()
     }
 
-    /// The folder name to show in the tab for a remote location, or nil when the
-    /// tab is local. At the remote root the host name stands in for the folder.
-    private func remoteTabTitle(for tab: PaneTab, controller: FileListViewController) -> String? {
-        guard case .remote(_, let path)? = controller.currentRemoteLocation else { return nil }
-        return remoteTabTitle(host: remoteBreadcrumbHostsByTabID[tab.id], path: path)
-    }
-
-    private func remoteTabFullPath(for tab: PaneTab, controller: FileListViewController) -> String? {
-        guard let host = remoteBreadcrumbHostsByTabID[tab.id],
-              case .remote(_, let path)? = controller.currentRemoteLocation else {
-            return nil
-        }
-        return remoteTabFullPath(host: host, path: path)
-    }
-
-    func remoteTabTitle(host: RemoteHost?, path: String) -> String? {
-        if let last = path.split(separator: "/").map(String.init).last {
-            return last
-        }
-        return host?.displayName
-    }
-
-    func remoteTabFullPath(host: RemoteHost, path: String) -> String {
-        let normalizedPath = path.hasPrefix("/") ? path : "/" + path
-        return "\(host.displayName):\(normalizedPath)"
-    }
 }

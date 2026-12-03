@@ -69,9 +69,7 @@ final class PaneViewController: NSViewController {
     var pathControlLeadingToViewConstraint: NSLayoutConstraint?
     private var pathControlTrailingConstraint: NSLayoutConstraint?
     var reconnectBannerHeightConstraint: NSLayoutConstraint?
-    var remoteBreadcrumbHostsByTabID: [UUID: RemoteHost] = [:]
     var dismissedReconnectHostID: UUID?
-    var pendingRemoteTabTargetsByTabID: [UUID: RemoteTabSessionTarget] = [:]
     var statusMetadataTask: Task<Void, Never>?
     var statusMetadataDirectory: URL?
     var cachedHiddenFileCount = 0

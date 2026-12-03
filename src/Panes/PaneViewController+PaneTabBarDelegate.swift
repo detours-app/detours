@@ -24,12 +24,15 @@ extension PaneViewController: PaneTabBarDelegate {
         // tab on the same remote host and path instead, reusing the existing
         // connection so the new tab lands where the user already was.
         if let tab = selectedTab,
-           selectedTabIsRemote,
-           let host = remoteBreadcrumbHostsByTabID[tab.id],
-           case .remote(_, let path)? = tab.fileListViewController.currentRemoteLocation,
-           let provider = tab.fileListViewController.currentRemoteProvider {
+           let host = tab.remoteHost,
+           case .remote(_, let path) = tab.location {
+            let provider = tab.remoteProvider
             createTab(at: FileManager.default.homeDirectoryForCurrentUser, iCloudListingMode: .normal, select: true)
-            loadRemoteHost(host, provider: provider, path: path)
+            if let provider {
+                loadRemoteHost(host, provider: provider, path: path)
+            } else {
+                showConnectingRemoteHost(host, path: path)
+            }
             return
         }
         let currentDir = selectedTab?.currentDirectory ?? FileManager.default.homeDirectoryForCurrentUser
@@ -79,8 +82,8 @@ extension PaneViewController: PaneTabBarDelegate {
 
     func tabBarCurrentLocation(forTabAt index: Int) -> Location? {
         guard tabs.indices.contains(index) else { return nil }
-        let controller = tabs[index].fileListViewController
-        if controller.currentRemoteLocation != nil, controller.currentRemoteProvider == nil { return nil }
-        return controller.currentDirectoryLocation
+        let tab = tabs[index]
+        guard tab.pendingRemoteTarget == nil else { return nil }
+        return tab.location
     }
 }

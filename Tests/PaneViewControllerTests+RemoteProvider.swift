@@ -1,3 +1,4 @@
+// lint-ignore: max-lines -- Keep remote pane cases with their shared provider fixture.
 import XCTest
 import RemoteOperationSupport
 @testable import Detours
@@ -20,7 +21,7 @@ extension PaneViewControllerTests {
         let index = try XCTUnwrap(split.rightPane.tabs.firstIndex { $0 === moved })
         XCTAssertEqual(split.rightPane.tabRemoteTargets[index], RemoteTabSessionTarget(hostID: host.id, path: "/remote/projects"))
         XCTAssertTrue(breadcrumbTitles(in: split.rightPane.view).contains("Transferred host"))
-        XCTAssertNil(split.leftPane.remoteBreadcrumbHostsByTabID[moved.id])
+        XCTAssertFalse(split.leftPane.tabRemoteTargets.contains { $0?.hostID == host.id })
     }
 
     func testTransferredPendingRemoteTabResumesInReceivingPane() throws {
@@ -465,7 +466,7 @@ extension PaneViewControllerTests {
     }
 }
 
-private final class PaneRemoteProvider: FileProvider, @unchecked Sendable {
+final class PaneRemoteProvider: FileProvider, @unchecked Sendable {
     private let lock = NSLock()
     private var listings: [String: [LoadedFileEntry]]
     private var listCallCounts: [String: Int] = [:]

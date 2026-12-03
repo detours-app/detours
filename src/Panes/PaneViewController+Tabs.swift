@@ -53,8 +53,6 @@ extension PaneViewController {
 
             tabs.removeAll()
             selectedTabIndex = 0
-            remoteBreadcrumbHostsByTabID.removeAll()
-            pendingRemoteTabTargetsByTabID.removeAll()
 
             createTab(at: homeDir, select: true)
             return
@@ -68,8 +66,6 @@ extension PaneViewController {
         tab.fileListViewController.removeFromParent()
 
         tabs.remove(at: index)
-        remoteBreadcrumbHostsByTabID.removeValue(forKey: tab.id)
-        pendingRemoteTabTargetsByTabID.removeValue(forKey: tab.id)
 
         // Adjust selection
         if selectedTabIndex >= tabs.count {
@@ -188,7 +184,7 @@ extension PaneViewController {
         let selectedCount = selectedIndexes.count
         let isRemoteTab = tab.fileListViewController.currentRemoteLocation != nil
         let contextLabel = isRemoteTab
-            ? remoteBreadcrumbHostsByTabID[tab.id].map { "Remote: \($0.displayName)" }
+            ? tab.remoteHost.map { "Remote: \($0.displayName)" }
             : nil
 
         let directory = tab.currentDirectory.standardizedFileURL
@@ -319,7 +315,7 @@ extension PaneViewController {
     }
 
     private func loadTabIfNeeded(_ tab: PaneTab) {
-        guard pendingRemoteTabTargetsByTabID[tab.id] == nil else { return }
+        guard tab.pendingRemoteTarget == nil else { return }
         tab.fileListViewController.ensureLoaded()
         applyPendingRestore(for: tab)
     }

@@ -1,3 +1,4 @@
+// lint-ignore: max-lines -- Keep navigation transitions and their shared iCloud context rules together.
 import AppKit
 
 /// Represents a single tab within a pane.
@@ -25,15 +26,33 @@ final class PaneTab {
     private(set) var sharedNavigationRootURL: URL?
     private var backStack: [HistoryEntry] = []
     private var forwardStack: [HistoryEntry] = []
+    private var remoteDestination: RemoteHistoryDestination?
 
     /// Pending restore state for deferred loading
     private(set) var pendingExpansions: Set<URL>?
     private(set) var pendingSelections: [URL]?
 
-    /// Tab title for remote tabs, set by the pane on remote navigation.
-    /// `currentDirectory` is a local URL and is not meaningful for remote tabs.
-    var remoteTitle: String?
-    var remoteFullPath: String?
+    var remoteHost: RemoteHost? { remoteDestination?.host }
+    var remoteProvider: (any FileProvider)? { remoteDestination?.provider }
+    var location: Location {
+        guard let remote = remoteDestination else { return .local(currentDirectory) }
+        return .remote(hostID: remote.host.id, path: remote.path)
+    }
+    var remoteSessionTarget: RemoteTabSessionTarget? {
+        remoteDestination.map { .init(hostID: $0.host.id, path: $0.path) }
+    }
+    var pendingRemoteTarget: RemoteTabSessionTarget? {
+        remoteDestination?.provider == nil ? remoteSessionTarget : nil
+    }
+    var remoteTitle: String? {
+        guard let remote = remoteDestination else { return nil }
+        return remote.path.split(separator: "/").last.map(String.init) ?? remote.host.displayName
+    }
+    var remoteFullPath: String? {
+        guard let remote = remoteDestination else { return nil }
+        let path = remote.path.hasPrefix("/") ? remote.path : "/" + remote.path
+        return "\(remote.host.displayName):\(path)"
+    }
 
     /// Created on first access for this tab.
     /// Note: Does NOT load directory on creation - caller must call loadDirectory or ensureLoaded
@@ -43,9 +62,12 @@ final class PaneTab {
             return existing
         }
         let vc = FileListViewController()
+        _fileListViewController = vc
         vc.currentDirectory = currentDirectory
         vc.currentICloudListingMode = iCloudListingMode
-        _fileListViewController = vc
+        vc.pendingExpansionRestore = pendingExpansions
+        if let pendingSelections { vc.setPendingSelection(at: pendingSelections) }
+        if let remoteDestination { loadRemoteDestination(remoteDestination, in: vc) }
         return vc
     }
 
@@ -139,7 +161,7 @@ final class PaneTab {
             previousRoot: previousSharedRoot
         )
 
-        let isRemote = fileListViewControllerIfLoaded?.currentRemoteLocation != nil
+        let isRemote = remoteDestination != nil
         if addToHistory && (isRemote || currentDirectory != normalized || iCloudListingMode != resolvedMode) {
             // Store current directory with the folder we're navigating into as the selection to restore
             backStack.append(
@@ -148,12 +170,11 @@ final class PaneTab {
             forwardStack.removeAll()
         }
 
-        remoteTitle = nil
-        remoteFullPath = nil
+        remoteDestination = nil
         currentDirectory = normalized
         iCloudListingMode = resolvedMode
         sharedNavigationRootURL = resolvedSharedRoot
-        fileListViewController.loadDirectory(currentDirectory, selectingItem: itemToSelect, iCloudListingMode: resolvedMode)
+        loadLocalDestination(selecting: itemToSelect)
     }
 
     func navigateRemote(
@@ -216,7 +237,7 @@ final class PaneTab {
     /// Go to parent directory. Returns false if already at root.
     @discardableResult
     func goUp() -> Bool {
-        guard fileListViewControllerIfLoaded?.currentRemoteLocation == nil else { return false }
+        guard remoteDestination == nil else { return false }
         if iCloudListingMode == .sharedTopLevel {
             return goUpInSharedContext()
         }
@@ -246,7 +267,7 @@ final class PaneTab {
         currentDirectory = parent
         iCloudListingMode = .normal
         sharedNavigationRootURL = nil
-        fileListViewController.loadDirectory(parent, selectingItem: currentDir, iCloudListingMode: iCloudListingMode)
+        loadLocalDestination(selecting: currentDir)
         return true
     }
 
@@ -259,18 +280,6 @@ final class PaneTab {
     }
 
     private func makeHistoryEntry(selectionToRestore: URL?) -> HistoryEntry {
-        let remoteDestination: RemoteHistoryDestination?
-        if let controller = fileListViewControllerIfLoaded,
-           let host = controller.currentRemoteHost,
-           case .remote(_, let path)? = controller.currentRemoteLocation {
-            remoteDestination = RemoteHistoryDestination(
-                host: host,
-                path: path,
-                provider: controller.currentRemoteProvider
-            )
-        } else {
-            remoteDestination = nil
-        }
         return HistoryEntry(
             directory: currentDirectory,
             iCloudListingMode: iCloudListingMode,
@@ -284,16 +293,13 @@ final class PaneTab {
         _ destination: RemoteHistoryDestination,
         addToHistory: Bool
     ) {
-        let currentRemoteLocation = fileListViewControllerIfLoaded?.currentRemoteLocation
-        let isSameRemoteDestination: Bool
-        if case .remote(let hostID, let path)? = currentRemoteLocation {
-            isSameRemoteDestination = hostID == destination.host.id && path == destination.path
-        } else {
-            isSameRemoteDestination = false
-        }
+        let isSameRemoteDestination = remoteDestination?.host.id == destination.host.id
+            && remoteDestination?.path == destination.path
         if addToHistory && !isSameRemoteDestination {
             backStack.append(makeHistoryEntry(selectionToRestore: nil))
             forwardStack.removeAll()
+            pendingExpansions = nil
+            pendingSelections = nil
         }
         applyRemoteDestination(destination)
     }
@@ -306,30 +312,45 @@ final class PaneTab {
             applyRemoteDestination(remoteDestination)
             return
         }
-        remoteTitle = nil
-        remoteFullPath = nil
-        fileListViewController.loadDirectory(
-            currentDirectory,
-            selectingItem: entry.selectionToRestore,
-            iCloudListingMode: entry.iCloudListingMode
-        )
+        remoteDestination = nil
+        loadLocalDestination(selecting: entry.selectionToRestore)
+    }
+
+    private func loadLocalDestination(selecting selection: URL?) {
+        if let controller = fileListViewControllerIfLoaded {
+            controller.loadDirectory(currentDirectory, selectingItem: selection, iCloudListingMode: iCloudListingMode)
+        } else {
+            pendingExpansions = nil
+            pendingSelections = selection.map { [$0] }
+        }
     }
 
     private func applyRemoteDestination(_ destination: RemoteHistoryDestination) {
-        remoteTitle = destination.path.split(separator: "/").last.map(String.init)
-            ?? destination.host.displayName
-        let normalizedPath = destination.path.hasPrefix("/")
-            ? destination.path
-            : "/" + destination.path
-        remoteFullPath = "\(destination.host.displayName):\(normalizedPath)"
+        remoteDestination = destination
+        if let controller = fileListViewControllerIfLoaded {
+            loadRemoteDestination(destination, in: controller)
+        }
+    }
+
+    func synchronizeDestination(from controller: FileListViewController) {
+        guard controller === fileListViewControllerIfLoaded else { return }
+        guard let host = controller.currentRemoteHost,
+              case .remote(_, let path)? = controller.currentRemoteLocation else {
+            remoteDestination = nil
+            return
+        }
+        remoteDestination = RemoteHistoryDestination(host: host, path: path, provider: controller.currentRemoteProvider)
+    }
+
+    private func loadRemoteDestination(_ destination: RemoteHistoryDestination, in controller: FileListViewController) {
         if let provider = destination.provider {
-            fileListViewController.loadRemoteDirectory(
+            controller.loadRemoteDirectory(
                 host: destination.host,
                 path: destination.path,
                 provider: provider
             )
         } else {
-            fileListViewController.showPendingRemoteReconnect(
+            controller.showPendingRemoteReconnect(
                 host: destination.host,
                 path: destination.path
             )
@@ -428,7 +449,7 @@ final class PaneTab {
             currentDirectory = cloudDocs
             iCloudListingMode = .sharedTopLevel
             sharedNavigationRootURL = nil
-            fileListViewController.loadDirectory(cloudDocs, selectingItem: currentDir, iCloudListingMode: .sharedTopLevel)
+            loadLocalDestination(selecting: currentDir)
             return true
         }
 
@@ -438,14 +459,14 @@ final class PaneTab {
             currentDirectory = cloudDocs
             iCloudListingMode = .sharedTopLevel
             sharedNavigationRootURL = nil
-            fileListViewController.loadDirectory(cloudDocs, selectingItem: root, iCloudListingMode: .sharedTopLevel)
+            loadLocalDestination(selecting: root)
             return true
         }
 
         currentDirectory = parent
         iCloudListingMode = .sharedTopLevel
         sharedNavigationRootURL = root
-        fileListViewController.loadDirectory(parent, selectingItem: currentDir, iCloudListingMode: .sharedTopLevel)
+        loadLocalDestination(selecting: currentDir)
         return true
     }
 

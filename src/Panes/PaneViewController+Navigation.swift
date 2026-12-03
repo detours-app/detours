@@ -4,8 +4,6 @@ import AppKit
 
 extension PaneViewController {
     func navigate(to url: URL, iCloudListingMode: ICloudListingMode = .normal, selectingItem itemToSelect: URL? = nil) {
-        clearRemoteBreadcrumbHostForSelectedTab()
-
         // Clear status bar error on navigation
         if case .error = statusBar.mode {
             statusBar.showNormal()
@@ -14,13 +12,16 @@ extension PaneViewController {
         }
 
         selectedTab?.navigate(to: url, iCloudListingMode: iCloudListingMode, selectingItem: itemToSelect)
+        updateRemoteHostBadge()
+        updatePathControl()
         reloadTabBar() // Title may have changed
         scheduleSessionSave()
     }
 
     func goBack() {
         guard selectedTab?.goBack() == true else { return }
-        syncRemoteBreadcrumbHostForSelectedTab()
+        updateRemoteHostBadge()
+        updatePathControl()
         reloadTabBar()
         scheduleSessionSave()
     }
@@ -31,7 +32,8 @@ extension PaneViewController {
 
     func goForward() {
         guard selectedTab?.goForward() == true else { return }
-        syncRemoteBreadcrumbHostForSelectedTab()
+        updateRemoteHostBadge()
+        updatePathControl()
         reloadTabBar()
         scheduleSessionSave()
     }
@@ -42,7 +44,8 @@ extension PaneViewController {
 
     func goUp() {
         selectedTab?.goUp()
-        clearRemoteBreadcrumbHostForSelectedTab()
+        updateRemoteHostBadge()
+        updatePathControl()
         reloadTabBar()
         scheduleSessionSave()
     }
