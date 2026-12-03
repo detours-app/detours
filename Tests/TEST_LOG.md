@@ -2,6 +2,7 @@
 
 | Check | Commit | Result |
 | --- | --- | --- |
+| Audit final full-suite confirmation after Windows check corrections, 2026-12-03 | `4e927887` | PASS on Foundry in 1862.706 seconds. All 1544 app XCTest cases, 21 process cases and 47 Swift Testing cases passed with zero failures or skips. All three corrected existing Windows methods also passed in the full run. Both established 26.02 fixtures were supplied and all live targets were reachable. Only the two GUI-only classes already proven under their required launcher were excluded. |
 | Audit Windows unwatch shutdown contract, 2026-12-03 | `7c997e0a` | PASS on Foundry. The existing WindowsRemoteLiveTests/testUnwatchCancelsIdleReadAndNextWatchAcceptsWork method passed with zero failures in 10.084 seconds. Unwatch meets the established five-second shutdown bound, and the replacement watch receives the following change. |
 | Audit Windows Trash Undo completion, 2026-12-03 | `7c997e0a` | PASS on Foundry. The existing WindowsRemoteLiveTests/testTrashRestoreBestEffort method passed with zero failures in 32.118 seconds. It waits for successful queue completion before verifying the restored item. |
 | Audit Windows copy and move Undo completion, 2026-12-03 | `7c997e0a` | PASS on Foundry. The existing WindowsRemoteLiveTests/testCopyMoveUploadConflictAndUndoOnExistingTarget method passed with zero failures in 128.642 seconds after its completion checks were corrected. Copy and move Undo restore exact destination contents and sources, and folder merge retains both children. |
