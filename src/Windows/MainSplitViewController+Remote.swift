@@ -176,9 +176,7 @@ extension MainSplitViewController {
 
     private func remoteConnectionTask(for host: RemoteHost) -> Task<RemoteConnectionResources, Error> {
         Task {
-            try await RemoteConnectionRegistry.shared.resources(for: host.id) { owner in
-                try await Self.createRemoteSession(for: host, owner: owner)
-            }
+            try await RemoteConnectionRegistry.shared.resources(for: host)
         }
     }
 

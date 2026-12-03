@@ -46,6 +46,13 @@ actor RemoteConnectionRegistry {
         let windowsChannel: PowerShellChannel?
     }
 
+    let controlDirectory: URL
+
+    init(controlDirectory: URL = FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent(".detours/ssh", isDirectory: true)) {
+        self.controlDirectory = controlDirectory
+    }
+
     private var connections: [UUID: RegisteredConnection] = [:]
     private var activePaneCounts: [UUID: Int] = [:]
     private var resources: [UUID: RemoteConnectionResources] = [:]
@@ -69,6 +76,24 @@ actor RemoteConnectionRegistry {
             return
         }
         paneLifetimes[id] = lifetime
+    }
+
+    func resources(for host: RemoteHost) async throws -> RemoteConnectionResources {
+        let result = try await resources(for: host.id) { owner in
+            try await self.createRemoteSession(for: host, owner: owner)
+        }
+        guard let owner = owners[host.id], resources[host.id]?.session === result.session else {
+            throw RemoteHostSessionError.retired
+        }
+        try await MainActor.run {
+            guard RemoteConnectionStateStore.shared.isOwner(hostID: host.id, owner: owner) else {
+                throw RemoteHostSessionError.retired
+            }
+            FileOperationQueue.shared.registerRemoteFileProvider(result.provider, for: host.id,
+                displayName: host.displayName, operationEndpoint: result.operationEndpoint)
+            RemoteHostStore.shared.markConnected(id: host.id)
+        }
+        return result
     }
 
     func resources(for hostID: UUID, create: @escaping @Sendable (UUID) async throws -> RemoteConnectionResources) async throws -> RemoteConnectionResources {
@@ -147,12 +172,20 @@ actor RemoteConnectionRegistry {
         for (id, observedHost) in paneObservers where observedHost == hostID {
             paneLifetimes.removeValue(forKey: id)?.release()
         }
+        if let owner { await unregisterOperationResources(hostID: hostID, owner: owner) }
         await removed?.connection.disconnect()
         await removed?.onDisconnect?()
         if let owner {
             await RemoteConnectionStateStore.shared.release(hostID: hostID, owner: owner)
         } else {
             await RemoteConnectionStateStore.shared.setState(.disconnected, for: hostID)
+        }
+    }
+
+    private func unregisterOperationResources(hostID: UUID, owner: UUID) async {
+        await MainActor.run {
+            guard RemoteConnectionStateStore.shared.isOwner(hostID: hostID, owner: owner) else { return }
+            FileOperationQueue.shared.unregisterRemoteFileProvider(for: hostID)
         }
     }
 
@@ -202,6 +235,9 @@ actor RemoteConnectionRegistry {
         activePaneCounts.removeAll()
         paneObservers.removeAll()
         paneLifetimes.removeAll()
+        for (hostID, owner) in retiredOwners {
+            await unregisterOperationResources(hostID: hostID, owner: owner)
+        }
         await withTaskGroup(of: Void.self) { group in
             for entry in registered {
                 group.addTask {
