@@ -26,7 +26,7 @@ Marco can move between local and remote folders, restore tabs and undo file work
 ### Acceptance Criteria
 
 - [x] **A1** Moved and restored local, iCloud and remote tabs show their original destination, new tabs open the selected destination, and Back and Forward retain their existing behavior.
-- [ ] **A2** Opening or recovering a remote connection reaches the correct host and folder on Unix and Windows.
+- [x] **A2** Opening or recovering a remote connection reaches the correct host and folder on Unix and Windows.
 - [ ] **A3** Copy, move and Trash Undo restore the recorded files, and each tab keeps its own Undo and Redo history.
 - [ ] **A4** Each Undo finishes with its own success or failure, including grouped actions.
 - [ ] **A5** The signed app opens successfully on Foundry and its verified copy is installed on Enigma once.
@@ -68,7 +68,7 @@ The specialist review uses the local test-engineer and code-quality-reviewer bri
 ### Implementation Plan
 
 - [x] **C1** Consolidate navigation and reconnect state in PaneTab, remove pane-owned remote dictionaries and update all tab callers and the domain glossary.
-- [ ] **C2** Move real remote connection assembly and resource registration into RemoteConnectionRegistry and route UI and recovery through it.
+- [x] **C2** Move real remote connection assembly and resource registration into RemoteConnectionRegistry and route UI and recovery through it.
 - [ ] **C3** Add operation-specific native Undo execution results, integrate local and accepted Undo handlers and remove global callback interception from their tests.
 - [ ] **C4** Make the approved Detour D artwork the sole bundled app icon and remove runtime icon selection, its settings and obsolete alternate assets.
 - [ ] **C5** Check the public release workflow, version evidence and screenshot requirements. Capture updated release screenshots on Foundry where the maintained process requires them. Prepare a concrete release handoff without publishing before the architecture and icon work is complete.
@@ -79,8 +79,8 @@ The specialist review uses the local test-engineer and code-quality-reviewer bri
 All executable checks, fixtures and probes run on Foundry. Use existing tests where they cover the contract. Add only the module-level state and completion cases required to prove the newly exposed interfaces. Update Tests/TEST_LOG.md after every run and this spec after every completed step.
 
 - [x] **T1** (C1) Run PaneTabTests and PaneViewControllerTests, including connected and pending tab transfer, history, breadcrumbs, remote header drop and restored selection and expansion.
-- [ ] **T2** (C2) Run RemoteHostSessionTests, RemoteConnectionStateStoreTests, RemoteConnectionTeardownTests, RemoteSessionRegistryTests and RestoredRemoteConnectionTests, adding focused owned-assembly cases where existing coverage does not cross that interface.
-- [ ] **T3** (C2) Run RemoteHostSessionLiveTests/testUnixPersistentSessionNegotiatesAndListsAfterReconnect and testWindowsSessionNegotiatesAndListsAfterReconnect individually through the production registry assembly.
+- [x] **T2** (C2) Run RemoteHostSessionTests, RemoteConnectionStateStoreTests, RemoteConnectionTeardownTests, RemoteSessionRegistryTests and RestoredRemoteConnectionTests, adding focused owned-assembly cases where existing coverage does not cross that interface.
+- [x] **T3** (C2) Run RemoteHostSessionLiveTests/testUnixPersistentSessionNegotiatesAndListsAfterReconnect and testWindowsSessionNegotiatesAndListsAfterReconnect individually through the production registry assembly.
 - [ ] **T4** (C3) Run OperationUndoManagerTests, AcceptedUndoTests, RemoteTrashUndoTests and FileOperationQueueTests, including grouped completion, error propagation, observer independence, conflict restoration, Redo and tab-owned history.
 - [ ] **T5** (C3) Run WindowsRemoteLiveTests/testCopyMoveUploadConflictAndUndoOnExistingTarget and testTrashRestoreBestEffort individually using the operation-specific completion handle.
 - [ ] **T6** (C1, C2, C3) Run guarded installed-smoke opening LOCAL_ROOT with UndoUITests/testTabScopedUndo, one repetition, and inspect its result.
@@ -101,3 +101,5 @@ All executable checks, fixtures and probes run on Foundry. Use existing tests wh
 - **Scope update** Marco requested the approved Detour D icon as the only app icon, removal of icon selection and preparation for a public release, including new Foundry screenshots where required. Added C4 and C5 before final delivery.
 
 - **C2 implementation** The registry now assembles both real transports and owns operation-provider registration and removal. UI connection and operation recovery use its saved-host lookup. Owner checks fence queued registration and removal against replacement. Existing live reconnect cases now call production assembly with private control directories and check provider binding, cached session identity and teardown.
+
+- **C2, T2 and T3** The signed Foundry build passed at 25611a55. All 19 lifecycle cases passed, followed by the existing production Unix and Windows reconnect cases individually with zero failures. The live checks prove cached session identity, operation-provider registration and teardown alongside their original transport checks.

@@ -2,6 +2,10 @@
 
 | Check | Commit | Result |
 | --- | --- | --- |
+| Ownership C2 production Windows reconnect, 2026-12-03 | `25611a55` | PASS on Foundry. The existing Windows reconnect case passed with zero failures in 11.642 seconds through registry-owned production assembly, retaining listing and watch checks and proving cached session identity, operation binding and teardown. |
+| Ownership C2 production Unix reconnect, 2026-12-03 | `25611a55` | PASS on Foundry. The existing Unix persistent session reconnect case passed with zero failures in 2.410 seconds through registry-owned production assembly, including list, watch, search, download, binding and teardown. |
+| Ownership C2 connection lifecycle checks, 2026-12-03 | `25611a55` | PASS on Foundry. All 19 RemoteHostSessionTests, RemoteConnectionStateStoreTests, RemoteConnectionTeardownTests, RemoteSessionRegistryTests and RestoredRemoteConnectionTests passed with zero failures in 0.738 seconds. |
+| Ownership C2 signed build, 2026-12-03 | `25611a55` | PASS on Foundry through build.sh --debug --no-install in 17.290 seconds. Registry-owned Unix and Windows connection assembly compiled and signed successfully. |
 | Ownership C1 tab and pane checks, 2026-12-03 | `a5e4a228` | PASS on Foundry. PaneTabTests and PaneViewControllerTests passed all 58 cases with zero failures in 1.247 seconds. Includes view-free destination/history, reconnect readiness, pending new tabs, connected and pending transfer, restoration and remote header drops. |
 | Ownership C1 signed build, 2026-12-03 | `a5e4a228` | PASS on Foundry through build.sh --debug --no-install in 14.182 seconds. Tab-owned remote destinations compiled and the app and bundled helpers signed successfully. |
 | Audit archive and cleanup verification, 2026-12-03 | `e9786202` | PASS. Foundry's qualification matrix audit passes all 102 capability rows after archiving the completed spec. Retained logs and reference fixture bytes under the final release qualification evidence. Removed all task-created Foundry temporary helpers, Windows probe, report profile, browser session and tunnel. Both machine checkouts are synchronized through ff-only pulls. |
