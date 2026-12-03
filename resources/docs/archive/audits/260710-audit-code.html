@@ -176,7 +176,7 @@ const FINDINGS = [
   { sev:"Important", cat:"Security", conf:85, status:"fixed",
     file:"src/Remote/Windows/WindowsArchiveScripts.swift", line:66,
     desc:"Archive passwords are appended to 7z.exe's argument array as -p$($Arguments.password), for both create and extract. Any other local account or administrator on the Windows host can read the password from the process command line while the operation runs. The same exposure was already identified and closed on the macOS and Linux paths, which reject non-empty passwords outright; the Windows path was left carrying the real password end-to-end. Fix: reject non-empty passwords on the Windows path as the other backends do.",
-    cite:"resources/docs/SECURITY_REVIEW.md records the fix as \"archive passwords are disabled instead of exposed in argv\" &mdash; true of the local and server paths, not of this one." },
+    cite:"resources/docs/archive/investigations/SECURITY_REVIEW.md records the fix as \"archive passwords are disabled instead of exposed in argv\" &mdash; true of the local and server paths, not of this one." },
 
   { sev:"Important", cat:"Logic", conf:80, status:"fixed",
     file:"src/Operations/FileOperationQueue+Extraction.swift", line:6,

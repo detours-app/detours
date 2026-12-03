@@ -4,7 +4,7 @@
 
 - Status: Reviewed
 - Branch: fix/remote-operation-reliability
-- Basis: [Remote reliability review](../../docs/260925-remote-reliability-review.md), reviewed source 410f826883ef46292c4b5b3439c1368ca451c052.
+- Basis: [Remote reliability review](../../docs/archive/investigations/260925-remote-reliability-review.md), reviewed source 410f826883ef46292c4b5b3439c1368ca451c052.
 - Scope: One remote-operation lifecycle covering all nine review findings.
 
 ---

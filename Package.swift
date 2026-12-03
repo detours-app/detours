@@ -32,47 +32,47 @@ let package = Package(
     ],
     targets: [
         .target(
-            name: "SevenZip", path: "SevenZip",
+            name: "SevenZip", path: "src/SevenZip",
             exclude: ["README.md", "License.txt", "copying.txt", "unRarLicense.txt"]
         ),
-        .target(name: "ArchiveStreamBridge", dependencies: ["SevenZip"], path: "ArchiveStreamBridge"),
-        .target(name: "FilesystemPrimitives", path: "FilesystemPrimitives"),
+        .target(name: "ArchiveStreamBridge", dependencies: ["SevenZip"], path: "src/ArchiveStreamBridge"),
+        .target(name: "FilesystemPrimitives", path: "src/FilesystemPrimitives"),
         .target(
             name: "RemoteOperationSupport",
             dependencies: ["FilesystemPrimitives"],
-            path: "RemoteOperationSupport"
+            path: "src/RemoteOperationSupport"
         ),
         .target(
             name: "DetoursProcess",
             dependencies: ["ArchiveStreamBridge", "RemoteOperationSupport"],
-            path: "Shared",
+            path: "src/Shared",
             linkerSettings: [
                 .linkedLibrary("util", .when(platforms: [.linux]))
             ]
         ),
         .target(
             name: "QualificationSupport",
-            path: "QualificationSupport"
+            path: "src/QualificationSupport"
         ),
         .executableTarget(
             name: "detours-qualification-guard",
             dependencies: ["QualificationSupport"],
-            path: "QualificationGuard"
+            path: "src/QualificationGuard"
         ),
         .executableTarget(
             name: "detours-qualification-smb-mounter",
-            path: "QualificationSMBMounter"
+            path: "src/QualificationSMBMounter"
         ),
         .executableTarget(
             name: "Detours",
             dependencies: ["DetoursProcess", "RemoteOperationSupport"],
-            path: "src",
+            path: "src/Detours",
             swiftSettings: detoursSwiftSettings
         ),
         .executableTarget(
             name: "detours-server",
             dependencies: ["DetoursProcess", "RemoteOperationSupport"],
-            path: "Server"
+            path: "src/Server"
         ),
         .testTarget(
             name: "DetoursTests",

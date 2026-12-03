@@ -36,7 +36,7 @@ Replacing the default app icon, adding rejected designs or changing the selected
 
 ### Approach
 
-Extract approved images 13 and 18 from resources/docs/261202-icon-explorations.html. Preserve their artwork and teal colour matrices. Prepare full-bleed source images by removing the presentation margin, then use the existing single-layer Icon Composer technique on Foundry to produce system-rendered PNGs for macOS 26 and later and pre-26 systems. Disable additional glass, highlights and internal shadows so the selected rendered artwork is not restyled. Inspect the result against the source and the existing default icon geometry.
+Extract approved images 13 and 18 from resources/docs/archive/design/261202-icon-explorations.html. Preserve their artwork and teal colour matrices. Prepare full-bleed source images by removing the presentation margin, then use the existing single-layer Icon Composer technique on Foundry to produce system-rendered PNGs for macOS 26 and later and pre-26 systems. Disable additional glass, highlights and internal shadows so the selected rendered artwork is not restyled. Inspect the result against the source and the existing default icon geometry.
 
 Add switchback and detourD to DockIcon in src/Preferences/Settings.swift. The existing CaseIterable picker supplies the two new display names without a new control. Bundle the new resources through resources/scripts/build.sh and load the correct rendition in DockIconManager. Continue using NSApplication.applicationIconImage and the existing saved preference. Extend the existing image comparison diagnostic to identify the displayed choice among all available icons, retaining the older deep-sea diagnostic for existing callers.
 

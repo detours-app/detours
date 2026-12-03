@@ -5,7 +5,7 @@
 - Status: Implemented
 - Branch: fix/code-audit-repairs
 - Review base: 663e4665
-- Source report: resources/docs/261202-audit-code.html
+- Source report: resources/docs/archive/audits/261202-audit-code.html
 
 ## Business
 

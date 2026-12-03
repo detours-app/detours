@@ -66,6 +66,8 @@ The script reads the version from the root `VERSION` file and:
 
 The script prompts once to push `main` and the tag to `public`, then upload the DMG. Choose `y` only when publication was requested. Choosing `n` keeps the prepared download local. An existing version tag must point at the release commit. The docs preflight must also match that clean commit.
 
+Signed app bundles stay under `.build/app`. Downloads, release notes and staging directories stay under `.build/releases/<version>`. The release flow leaves no generated files in the repository root.
+
 ## Release screenshots
 
 Review the public images against the current interface before cutting the release. Use the existing guarded captures in [the screenshot process](screenshot-process.md) on a native 2x Foundry display. Capture the workspace and document previews with the release-scene case. Use the live Linux Quick Open case for recent places and remote search. Capture host suggestions without connecting. Export the completed result attachments and inspect every image at native pixel size and README size before replacing the public assets. Keep the original captures and apply only the approved corner-alpha mask.

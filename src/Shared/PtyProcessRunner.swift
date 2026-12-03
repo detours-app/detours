@@ -72,8 +72,11 @@ public struct PtyProcessRunner: Sendable {
     public static let cancellationGrace: TimeInterval = 1
     public static let preSendDelayMicroseconds: useconds_t = 50_000
     public static let diagnosticTailLimit = 65_536
+    private let promptDeadlineInterval: TimeInterval
 
-    public init() {}
+    public init() { promptDeadlineInterval = Self.promptTimeout }
+
+    init(promptTimeout: TimeInterval) { promptDeadlineInterval = promptTimeout }
 
     public func run(
         _ invocation: PtyProcessInvocation,
@@ -188,7 +191,7 @@ public struct PtyProcessRunner: Sendable {
 
             if !timeoutStarted,
                responseIndex < invocation.minimumResponses,
-               Date().timeIntervalSince(startedAt) >= Self.promptTimeout {
+               Date().timeIntervalSince(startedAt) >= promptDeadlineInterval {
                 timeoutStarted = true
                 cancellationStartedAt = Date()
                 signalSession(processID, signal: SIGTERM)

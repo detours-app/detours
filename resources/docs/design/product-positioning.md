@@ -18,9 +18,9 @@ This audience choice follows the product's original purpose and present capabili
 
 ## What the history establishes
 
-The [January founding brief](../specs/done/260105-detour-overview.md) describes a daily-use Finder alternative with the core philosophy “Keyboard-first, dual-pane, tabbed, fast.” Independent tabs and quick navigation were foundational. Folder expansion, filtering, undo, network shares, archives and system sharing broadened the everyday workflow before SSH browsing arrived in June.
+The [January founding brief](../../specs/done/260105-detour-overview.md) describes a daily-use Finder alternative with the core philosophy “Keyboard-first, dual-pane, tabbed, fast.” Independent tabs and quick navigation were foundational. Folder expansion, filtering, undo, network shares, archives and system sharing broadened the everyday workflow before SSH browsing arrived in June.
 
-The [remote browsing specification](../specs/done/260603-remote-vm-browsing.md) identifies an important concrete need: working with development VMs and remote machines through the SSH configuration already on the Mac, without setting up a network mount. Its promise is the same working experience in a remote pane, not merely another transfer protocol.
+The [remote browsing specification](../../specs/done/260603-remote-vm-browsing.md) identifies an important concrete need: working with development VMs and remote machines through the SSH configuration already on the Mac, without setting up a network mount. Its promise is the same working experience in a remote pane, not merely another transfer protocol.
 
 Later work adds native code and markup previews, readable tables and Office previews, predictable operation-result selection, responsive background work, remote result recovery and the Quiet Pro redesign. Across these changes, a recurring concern is keeping the user oriented while work happens.
 
@@ -34,7 +34,7 @@ Two panes keep a source and destination visible. Independent tabs keep several w
 
 These are complementary navigation tools, not interchangeable bullets. Tabs preserve places, expansion preserves hierarchy, filtering reduces a visible list, and Cmd-P jumps elsewhere. Their combined value is more compelling than the bare statement that Detours has two panes.
 
-Evidence: [tabs](../specs/done/260105-stage2-tabs.md), [quick navigation](../specs/done/260106-stage4-quick-nav.md), [folder expansion](../specs/done/260111-stage8-folder-expansion.md), [filtering](../specs/done/260127-filter-in-place.md), and the current [navigation guide](USER_GUIDE.md#navigation).
+Evidence: [tabs](../../specs/done/260105-stage2-tabs.md), [quick navigation](../../specs/done/260106-stage4-quick-nav.md), [folder expansion](../../specs/done/260111-stage8-folder-expansion.md), [filtering](../../specs/done/260127-filter-in-place.md), and the current [navigation guide](../USER_GUIDE.md#navigation).
 
 ### Understand files before opening another application
 
@@ -44,7 +44,7 @@ The data and document previews deserve prominent screenshots. A CSV displayed as
 
 Do not imply that previews replace Word or Excel. DOCX previews render supported document content; XLSX previews show the first visible worksheet using available cell values. They are not document editors, full workbook navigation or a calculation engine. PDF and other system-supported formats can use macOS preview services. Remote previews have a size limit.
 
-Evidence: [native text previews](../specs/done/260617-detours-native-text-previews.md), [data and document previews](../specs/done/260811-data-and-document-previews.md), [preview behaviour](text-previews.md), and the current [user guide](USER_GUIDE.md).
+Evidence: [native text previews](../../specs/done/260617-detours-native-text-previews.md), [data and document previews](../../specs/done/260811-data-and-document-previews.md), [preview behaviour](../architecture/text-previews.md), and the current [user guide](../USER_GUIDE.md).
 
 ### Organise files and keep your place
 
@@ -56,7 +56,7 @@ After an operation, selecting and revealing the result matters as much as perfor
 
 These behaviours explain the product's emphasis on continuity. Avoid promising that every operation is instantaneous or that every task can run concurrently.
 
-Evidence: [operation result reveal](operation-result-reveal.md), [undo](../specs/done/260129-operation-undo.md), [duplicate structure](../specs/done/260127-duplicate-folder-structure.md), and [independent small operations](../specs/done/260409-fast-lane-operations.md).
+Evidence: [operation result reveal](../architecture/operation-result-reveal.md), [undo](../../specs/done/260129-operation-undo.md), [duplicate structure](../../specs/done/260127-duplicate-folder-structure.md), and [independent small operations](../../specs/done/260409-fast-lane-operations.md).
 
 ### Extend familiar file work to remote machines
 
@@ -68,7 +68,7 @@ Supported hosts are x86_64 Linux, Intel macOS and Windows OpenSSH with Windows P
 
 Remote Operations records confirmed, failed, skipped and unknown results, with recovery information retained beyond the tab's lifetime. That supports a concrete explanation of interrupted work, not a promise that connections never fail or files can never be lost.
 
-Evidence: the current [remote host guide](USER_GUIDE.md#remote-hosts), [remote quick navigation](../specs/done/260623-remote-quick-open-search.md), and [operation reliability specification](../specs/done/260925-remote-operation-reliability.md).
+Evidence: the current [remote host guide](../USER_GUIDE.md#remote-hosts), [remote quick navigation](../../specs/done/260623-remote-quick-open-search.md), and [operation reliability specification](../../specs/done/260925-remote-operation-reliability.md).
 
 ### Remain a Mac application
 
@@ -78,7 +78,7 @@ Design is part of the choice, not decorative packaging around a list of function
 
 The app is free and MIT-licensed. State this near the download link as a useful fact, rather than making price the product's purpose.
 
-Evidence: the current [user guide](USER_GUIDE.md) and the chosen Quiet Pro direction in the [design brief](261002-design-brief.md). The brief records design history; current implementation and later decisions take precedence over its original proposals.
+Evidence: the current [user guide](../USER_GUIDE.md) and the chosen Quiet Pro direction in the [design brief](../archive/design/261002-design-brief.md). The brief records design history; current implementation and later decisions take precedence over its original proposals.
 
 ## Competitive interpretation
 

@@ -1509,7 +1509,7 @@ Session state now saves continuously instead of only on quit, protecting against
 - Added: Conflict resolution dialog (Skip/Replace/Keep Both)
 - Added: Error alerts for failed operations
 - Added: Test infrastructure with 53 unit tests
-- Added: `src/Operations/` module with ClipboardManager, FileOperationQueue,
+- Added: `src/Detours/Operations/` module with ClipboardManager, FileOperationQueue,
   RenameController
 - Added: `Tests/` directory with test suite
 - Changed: Edit menu now has file operation items

@@ -34,7 +34,7 @@ XCTest batches use the compiled products directly because SwiftPM holds its buil
 
 Produce faster, more reliable, and more diagnostic feedback without weakening the capability contract. Blocking qualification test execution must remain at least ten times faster than the historical refresh workflow baseline.
 
-The blocking qualification has a hard wall-clock budget of 180 seconds after one shared build. The historical baseline is at least 2,153 seconds on the same basis. The accepted final gate completed in 132 seconds, a 16.31x improvement; see `resources/docs/260720-whole-app-stability-qualification-result.md`.
+The blocking qualification has a hard wall-clock budget of 180 seconds after one shared build. The historical baseline is at least 2,153 seconds on the same basis. The accepted final gate completed in 132 seconds, a 16.31x improvement; see `resources/docs/testing/260720-whole-app-stability-qualification-result.md`.
 
 The redesign is accepted only when measured runtime is at or below the budget and known-defect replay proves that the smaller suite still detects the defects that the old repeated workflows found.
 

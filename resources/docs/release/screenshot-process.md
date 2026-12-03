@@ -105,5 +105,5 @@ On Foundry, capture the Detours window via Screen Sharing. The command-line `scr
 Save the final PNG over:
 
 ```text
-resources/docs/screenshot.png
+resources/docs/assets/screenshot.png
 ```

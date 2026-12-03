@@ -50,8 +50,8 @@ Resolving the source link would change what is copied. Resolve only the destinat
 
 ### Implementation Plan
 
-- [x] **C1** Fix single-file destination selection in src/FileList/FileListViewController+SelectionState.swift and add local/remote selection-origin regression coverage.
-- [x] **C2** Resolve local folder drop links in src/FileList/FileItem.swift and add a read-only disk-image copy regression.
+- [x] **C1** Fix single-file destination selection in src/Detours/FileList/FileListViewController+SelectionState.swift and add local/remote selection-origin regression coverage.
+- [x] **C2** Resolve local folder drop links in src/Detours/FileList/FileItem.swift and add a read-only disk-image copy regression.
 - [x] **C3** Add a focused installed cross-pane regression that copies twice into an expanded folder and captures the resulting selection.
 
 ## Testing

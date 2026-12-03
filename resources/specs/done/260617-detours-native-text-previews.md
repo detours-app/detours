@@ -5,7 +5,7 @@
 - Status: Implemented
 - Branch: feature/detours-native-text-previews
 
-The completed tasks below retain the original design and test names. Current preview behavior is documented in [Text Previews](../../docs/text-previews.md): PDFs use a native PDFKit reader in the Detours preview window, and the responder tests live in `Tests/FileListResponderTests+QuickLook.swift` with live helper coverage in `Tests/RemoteIntegrationTests.swift`.
+The completed tasks below retain the original design and test names. Current preview behavior is documented in [Text Previews](../../docs/architecture/text-previews.md): PDFs use a native PDFKit reader in the Detours preview window, and the responder tests live in `Tests/FileListResponderTests+QuickLook.swift` with live helper coverage in `Tests/RemoteIntegrationTests.swift`.
 
 ---
 
@@ -118,7 +118,7 @@ The [`markdown-it` package](https://www.npmjs.com/package/markdown-it) is curren
 
 #### Phase 4: Documentation and cleanup
 
-- [x] **T20** Add `resources/docs/text-previews.md` documenting supported file types, Markdown safety behavior, remote size behavior, vendored asset update steps, and cache location.
+- [x] **T20** Add `resources/docs/architecture/text-previews.md` documenting supported file types, Markdown safety behavior, remote size behavior, vendored asset update steps, and cache location.
 - [x] **T21** Update `README.md` Quick Look feature text to mention enhanced code and Markdown previews without implying Finder Quick Look has changed.
 - [x] **T22** Ensure generated preview cache directories and copied support-asset directories are created with user-only permissions, and clean stale generated previews opportunistically during app launch or first preview generation.
 

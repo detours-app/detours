@@ -5,7 +5,7 @@
 - Status: Complete
 - Branch: testing/xcuitest-infrastructure
 
-This is the original infrastructure implementation record. Current UI tests run only on Foundry through the guarded qualification launcher described in the [testing runbook](../../docs/testing-runbook.md); direct `uitest.sh` invocation below is historical and must not be used.
+This is the original infrastructure implementation record. Current UI tests run only on Foundry through the guarded qualification launcher described in the [testing runbook](../../docs/testing/testing-runbook.md); direct `uitest.sh` invocation below is historical and must not be used.
 
 ---
 
@@ -117,7 +117,7 @@ Test setup creates a temp directory with a known folder structure, navigates the
 - [x] In target Build Settings: Set `TEST_HOST` to empty (not $(BUILT_PRODUCTS_DIR)/...)
 - [x] In target Build Settings: Set `BUNDLE_LOADER` to empty
 - [x] Delete default test file, keep Info.plist
-- [x] Verify the UI test target builds. Current verification uses the guarded Foundry launcher in the [testing runbook](../../docs/testing-runbook.md).
+- [x] Verify the UI test target builds. Current verification uses the guarded Foundry launcher in the [testing runbook](../../docs/testing/testing-runbook.md).
 
 **Phase 3: Test Infrastructure**
 
@@ -153,7 +153,7 @@ Test setup creates a temp directory with a known folder structure, navigates the
 
 ### Automated Tests
 
-Tests are in `Tests/UITests/DetoursUITests/DetoursUITests/FolderExpansionUITests.swift`. Use the guarded Foundry launcher in the [testing runbook](../../docs/testing-runbook.md).
+Tests are in `Tests/UITests/DetoursUITests/DetoursUITests/FolderExpansionUITests.swift`. Use the guarded Foundry launcher in the [testing runbook](../../docs/testing/testing-runbook.md).
 
 **Disclosure Triangle (Mouse):**
 

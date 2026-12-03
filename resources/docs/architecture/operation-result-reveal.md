@@ -22,7 +22,7 @@ Local folder drop targets resolve symbolic links before validation, volume compa
 
 ## Where it is implemented
 
-`PaneRefreshResultPolicy` (`src/FileList/PaneRefreshScheduler.swift`) carries the whole contract: `expandTo`, `preferredResultLocations`, `clearsFilterConcealingResults`, and `onApplied` for activation. The policy rides the listing refresh for the destination directory, so selection and activation happen after the transaction that actually contains the new items, not before.
+`PaneRefreshResultPolicy` (`src/Detours/FileList/PaneRefreshScheduler.swift`) carries the whole contract: `expandTo`, `preferredResultLocations`, `clearsFilterConcealingResults`, and `onApplied` for activation. The policy rides the listing refresh for the destination directory, so selection and activation happen after the transaction that actually contains the new items, not before.
 
 The reveal routes share that refresh policy:
 

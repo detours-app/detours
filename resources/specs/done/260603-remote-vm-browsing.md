@@ -5,7 +5,7 @@
 - Status: Implemented
 - Branch: feature/remote-vm-browsing
 
-Current implementation reconciliation (2026-09-22): the tasks below retain the original design and completion record. Production Unix watches now use native events plus remote-side one-second directory snapshots, shared subscriptions, replacement-watch recovery, and pane-driven reconnect reloads. The ten-second client polling fallback described here exists as an isolated implementation but is not supplied to production watch setup, so its inotify-limit banner and recovery flow are not active. See [Automatic Remote Updates](../../docs/remote-vm-browsing.md#automatic-remote-updates) for the shipped behavior and limits.
+Current implementation reconciliation (2026-09-22): the tasks below retain the original design and completion record. Production Unix watches now use native events plus remote-side one-second directory snapshots, shared subscriptions, replacement-watch recovery, and pane-driven reconnect reloads. The ten-second client polling fallback described here exists as an isolated implementation but is not supplied to production watch setup, so its inotify-limit banner and recovery flow are not active. See [Automatic Remote Updates](../../docs/architecture/remote-vm-browsing.md#automatic-remote-updates) for the shipped behavior and limits.
 
 ---
 
@@ -217,7 +217,7 @@ Phase headers are organisational. The phases land in order on the feature branch
 - [x] **T50** Update `src/Operations/FileOperationQueue.swift` so queued remote operations pause when the connection drops (queue surface: "Paused — waiting for [host]") and resume automatically on reconnect. In-progress transfers at the drop have their partial deleted and requeue from the start.
 - [x] **T51** Update `src/Sidebar/SidebarViewController.swift` so removing a host while a pane is viewing it navigates that pane back to its previous local location, falling back to the home directory if no previous local location exists.
 - [x] **T52** Use the cache directory sanitisation helpers in `src/Remote/RemoteHost.swift` everywhere a local cache directory is created from a host or path.
-- [x] **T53** Add `resources/docs/remote-vm-browsing.md` documenting supported `~/.ssh/config` directives, the remote trash location, the helper binary install location, how to manually remove the helper from a host, and how to manually empty the remote trash.
+- [x] **T53** Add `resources/docs/architecture/remote-vm-browsing.md` documenting supported `~/.ssh/config` directives, the remote trash location, the helper binary install location, how to manually remove the helper from a host, and how to manually empty the remote trash.
 - [x] **T54** Remove the `DETOURS_FILE_PROVIDER` feature flag and the legacy direct-`FileManager` code path. Verify the full test suite passes with the flag removed.
 - [x] **T54A** Keep the VM-browsing and NAS/image-mounting workflows distinct in UI and tests: `Add Remote Host...` opens an SSH helper-backed VM pane; `Connect to Network Share...` remains the SMB/NFS/AFP NAS workflow; already-mounted encrypted images remain visible under Devices. No remote-host path may require or suggest an SMB/NFS/AFP share URL.
 
@@ -230,7 +230,7 @@ Phase headers are organisational. The phases land in order on the feature branch
 - [x] **T54F** Update `.gitignore` and build documentation so all generated helper binaries and cache files under `resources/Servers/` remain untracked. Keep the source tree free of committed helper blobs.
 - [x] **T54G** Update `src/Remote/ServerDeployer.swift` to select the bundled helper by `uname -sm`: `Linux x86_64 -> detours-server-x86_64-linux`, `Darwin x86_64 -> detours-server-x86_64-darwin`. Refuse `Darwin arm64`, ARM Linux, BSD, and unknown outputs with a typed `UnsupportedArchitectureError` that names the reported OS/architecture and the supported set.
 - [x] **T54H** Update `src/Windows/MainSplitViewController.swift` or the current bundled-helper lookup so app runtime and development fallback paths can locate both supported helper binaries. Do not hard-code the Linux helper for every host.
-- [x] **T54I** Update `resources/docs/remote-vm-browsing.md` to document Intel macOS remote support, the Darwin helper name, the same `~/.detours-server/` install location, and the unsupported Apple Silicon macOS limitation for this release.
+- [x] **T54I** Update `resources/docs/architecture/remote-vm-browsing.md` to document Intel macOS remote support, the Darwin helper name, the same `~/.detours-server/` install location, and the unsupported Apple Silicon macOS limitation for this release.
 - [x] **T54J** Verify trash and restore operations work on Darwin using the same Detours-managed remote trash semantics as Linux. Do not route remote Mac deletes to the local Mac's Trash, Finder, or a mounted volume path.
 - [x] **T54K** Verify `ssh wraith 'uname -sm'` reports `Darwin x86_64`, deploy the Darwin helper to `wraith`, and smoke-test `ProtocolVersion`, directory listing, upload, large transfer, trash/restore, and watch event delivery over SSH. If `wraith` is not `Darwin x86_64`, leave this task unchecked and update the spec with the actual available Intel macOS test host.
 

@@ -10,7 +10,7 @@ extension FileListViewController {
 
     /// The post-operation reveal every copy and move ends with: expand the
     /// destination when it is a collapsed folder row, select the results, and
-    /// activate this pane. See `resources/docs/operation-result-reveal.md`.
+    /// activate this pane. See `resources/docs/architecture/operation-result-reveal.md`.
     func revealOperationResults(_ results: [Location], destination: Location) {
         guard canRevealDestination(destination) else { return }
         let expandedLocation = destination == currentDirectoryLocation ? nil : destination

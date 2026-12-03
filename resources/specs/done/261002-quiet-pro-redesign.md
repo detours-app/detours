@@ -77,7 +77,7 @@ Restyle the whole app in the Quiet Pro direction Marco chose on 2 October 2026: 
 
 ### Approach
 
-This is a restyle of the existing AppKit and SwiftUI surfaces on a new semantic token layer, plus a new icon pipeline in `resources/scripts/build.sh`. The visual contract is `resources/docs/261002-design-brief.md` (Chosen direction, Shared foundation, Direction B) and the Quiet Pro view of the mockup board `resources/docs/261002-redesign-mockups.html.in` with `.css` and `.js` (tokens under `.win.b`). Where this spec's token table differs from the mockup, this spec wins: the UI review corrected the dark selection fill, selected-row secondary text and the tertiary grey for contrast.
+This is a restyle of the existing AppKit and SwiftUI surfaces on a new semantic token layer, plus a new icon pipeline in `resources/scripts/build.sh`. The visual contract is `resources/docs/archive/design/261002-design-brief.md` (Chosen direction, Shared foundation, Direction B) and the Quiet Pro view of the mockup board `resources/docs/archive/design/261002-redesign-mockups.html.in` with `.css` and `.js` (tokens under `.win.b`). Where this spec's token table differs from the mockup, this spec wins: the UI review corrected the dark selection fill, selected-row secondary text and the tertiary grey for contrast.
 
 Theme becomes a set of named roles resolved once per appearance in `src/Utilities/Theme.swift` and `src/Utilities/ThemeManager.swift`; `Theme.currentSnapshot()` stops re-decoding settings and reads the same resolved tokens. Scattered alpha constants (`ChromeContrast.swift`, row views, tab bar, path strip, status bar, banners) move into tokens. Light/Dark/System sets `NSApp.appearance`, so stock controls, menus and alerts follow. The accent comes from an `AccentColor` colour set compiled into the app's asset catalog with `NSAccentColorName` in Info.plist, so macOS itself returns Detours teal as `controlAccentColor` when the user picks Multicolor; selections use `NSColor.selectedContentBackgroundColor` for system accents and the teal selection fill when the accent is the app's own. Fonts are fixed to SF Pro (system font) with monospaced digits in numeric columns.
 
@@ -203,7 +203,7 @@ Metrics: rows 24/28/32 pt (Compact/Comfortable/Spacious) with selection radius 5
 
 ## Testing
 
-All tests run on Foundry. Installed-app tests run one at a time through `resources/scripts/qualification-foundry.sh installed-smoke <group> <context> --smoke-repetitions 1 --test-filter <Class/testMethod>` per `resources/docs/testing-runbook.md`. App and macOS preference setup runs through the unsandboxed qualification workflow, not from the XCUI runner; restore changed macOS appearance, accent and accessibility settings during guarded cleanup. `Tests/TEST_LOG.md` is updated after every run.
+All tests run on Foundry. Installed-app tests run one at a time through `resources/scripts/qualification-foundry.sh installed-smoke <group> <context> --smoke-repetitions 1 --test-filter <Class/testMethod>` per `resources/docs/testing/testing-runbook.md`. App and macOS preference setup runs through the unsandboxed qualification workflow, not from the XCUI runner; restore changed macOS appearance, accent and accessibility settings during guarded cleanup. `Tests/TEST_LOG.md` is updated after every run.
 
 ### Unit Tests (`Tests/`)
 

@@ -89,10 +89,12 @@ if [[ -z "$VERSION" ]]; then
 fi
 
 echo "Version: $VERSION"
-APP_PATH="$PROJECT_DIR/build/Detours.app"
+APP_PATH="$PROJECT_DIR/.build/app/Detours.app"
 DMG_NAME="Detours-$VERSION.dmg"
-DMG_PATH="$PROJECT_DIR/$DMG_NAME"
-STAGING_DIR="$PROJECT_DIR/.build/dmg-staging"
+RELEASE_DIR="$PROJECT_DIR/.build/releases/$VERSION"
+mkdir -p "$RELEASE_DIR"
+DMG_PATH="$RELEASE_DIR/$DMG_NAME"
+STAGING_DIR="$(mktemp -d "$RELEASE_DIR/staging.XXXXXX")"
 
 cd "$PROJECT_DIR"
 
@@ -105,14 +107,10 @@ if [[ ! -d "$APP_PATH" ]]; then
 fi
 
 echo "==> Creating DMG..."
-rm -rf "$STAGING_DIR"
-mkdir -p "$STAGING_DIR"
 cp -R "$APP_PATH" "$STAGING_DIR/"
 ln -s /Applications "$STAGING_DIR/Applications"
 
-rm -f "$DMG_PATH"
 hdiutil create -volname "Detours" -srcfolder "$STAGING_DIR" -ov -format UDZO "$DMG_PATH"
-rm -rf "$STAGING_DIR"
 
 echo "==> Signing DMG..."
 CODESIGN_IDENTITY="${CODESIGN_IDENTITY:-Developer ID Application: Marco Fruh (AHUQTWVD7X)}"
@@ -151,7 +149,7 @@ xcrun stapler staple "$DMG_PATH"
 
 echo "==> Generating release notes..."
 CHANGELOG="$PROJECT_DIR/resources/docs/CHANGELOG.md"
-RELEASE_NOTES="$PROJECT_DIR/RELEASE_NOTES.md"
+RELEASE_NOTES="$RELEASE_DIR/RELEASE_NOTES.md"
 
 # Extract latest version section from changelog
 # Format: ## X.Y.Z (YYMMDD) - skips "## Unreleased" section
@@ -200,7 +198,7 @@ if [[ $REPLY =~ ^[Yy]$ ]]; then
     sleep 10
 
     echo "==> Uploading DMG..."
-    gh release upload "v$VERSION" "$DMG_NAME" --repo detours-app/detours --clobber
+    gh release upload "v$VERSION" "$DMG_PATH" --repo detours-app/detours --clobber
 
     echo ""
     echo "Done! https://github.com/detours-app/detours/releases/tag/v$VERSION"
@@ -208,7 +206,7 @@ else
     echo "Skipped. To publish manually:"
     echo "  git push public main"
     echo "  git push public v$VERSION"
-    echo "  gh release upload v$VERSION $DMG_NAME --repo detours-app/detours --clobber"
+    echo "  gh release upload v$VERSION $DMG_PATH --repo detours-app/detours --clobber"
 fi
 }
 

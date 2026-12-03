@@ -518,7 +518,7 @@ current_saved_window_frame() {
     local frame
     stop_installed_app
     defaults delete "$APP_BUNDLE_ID" "NSWindow Frame MainWindow" >/dev/null 2>&1 || true
-    open -a "$PROJECT_DIR/build/Detours.app"
+    open -a "$PROJECT_DIR/.build/app/Detours.app"
     local attempt
     for (( attempt = 1; attempt <= 100; attempt++ )); do
         frame="$(defaults read "$APP_BUNDLE_ID" "NSWindow Frame MainWindow" 2>/dev/null || true)"
@@ -701,7 +701,7 @@ run_installed_once() {
             -destination 'platform=macOS,arch=arm64' \
             -derivedDataPath "$QUALIFICATION_UI_DERIVED_DATA" \
             -only-testing:"DetoursUITests/$test_filter" \
-            "DETOURS_QUALIFICATION_APP_PATH_SETTING=$PROJECT_DIR/build/Detours.app" \
+            "DETOURS_QUALIFICATION_APP_PATH_SETTING=$PROJECT_DIR/.build/app/Detours.app" \
             "DETOURS_QUALIFICATION_UI_ROOT_SETTING=$root_path" \
             "DETOURS_QUALIFICATION_UI_CONTROL_ROOT_SETTING=$control_root" \
             "DETOURS_QUALIFICATION_REAL_REMOTE_TARGET_SETTING=$remote_target" \
@@ -774,7 +774,7 @@ run_installed_all() {
             -skip-testing:DetoursUITests/WindowPaneGeometryUITests/testPoisonedSplitDefaultsFallBackWithoutUnusablePanes \
             -skip-testing:DetoursUITests/ChromePolishUITests/testSidebarMountedVolumesExposeEject \
             -skip-testing:DetoursUITests/QuietProCaptureTests/testCaptureAccessibilityScenes \
-            "DETOURS_QUALIFICATION_APP_PATH_SETTING=$PROJECT_DIR/build/Detours.app" \
+            "DETOURS_QUALIFICATION_APP_PATH_SETTING=$PROJECT_DIR/.build/app/Detours.app" \
             "DETOURS_QUALIFICATION_UI_ROOT_SETTING=$LOCAL_ROOT" \
             "DETOURS_QUALIFICATION_UI_CONTROL_ROOT_SETTING=$control_root" \
             "DETOURS_QUALIFICATION_REAL_REMOTE_TARGET_SETTING=" \
@@ -841,7 +841,7 @@ run_installed_qualification_batch() {
             -destination 'platform=macOS,arch=arm64' \
             -derivedDataPath "$QUALIFICATION_UI_DERIVED_DATA" \
             "${only_testing[@]}" \
-            "DETOURS_QUALIFICATION_APP_PATH_SETTING=$PROJECT_DIR/build/Detours.app" \
+            "DETOURS_QUALIFICATION_APP_PATH_SETTING=$PROJECT_DIR/.build/app/Detours.app" \
             "DETOURS_QUALIFICATION_UI_ROOT_SETTING=$LOCAL_ROOT" \
             "DETOURS_QUALIFICATION_UI_CONTROL_ROOT_SETTING=$control_root" \
             "DETOURS_QUALIFICATION_REAL_REMOTE_TARGET_SETTING=$QUALIFICATION_LINUX_TARGET" \

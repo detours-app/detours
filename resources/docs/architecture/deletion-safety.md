@@ -14,7 +14,7 @@ The extraction flow now tracks whether it created a destination, keeps cleanup i
 
 ### Confirmed Delete Immediately
 
-`FileListViewController.deleteSelectionImmediately()` is the common entry point for the menu, context-menu, and keyboard actions. It presents a destructive confirmation dialog before calling `FileOperationQueue.deleteImmediately`. The local implementation enumerates the confirmed selection and removes the deepest descendants first in `src/Operations/FileOperationQueue+OperationsContinued.swift`. Remote deletion uses an accepted operation with a `permanentDelete` intent, source identity and content evidence, and per-item results. Unix hosts execute it through the helper; Windows hosts execute it through the PowerShell operation protocol.
+`FileListViewController.deleteSelectionImmediately()` is the common entry point for the menu, context-menu, and keyboard actions. It presents a destructive confirmation dialog before calling `FileOperationQueue.deleteImmediately`. The local implementation enumerates the confirmed selection and removes the deepest descendants first in `src/Detours/Operations/FileOperationQueue+OperationsContinued.swift`. Remote deletion uses an accepted operation with a `permanentDelete` intent, source identity and content evidence, and per-item results. Unix hosts execute it through the helper; Windows hosts execute it through the PowerShell operation protocol.
 
 No undo handler calls this path.
 

@@ -348,7 +348,7 @@ Tests go in `Tests/NetworkTests.swift`. Log results in `Tests/TEST_LOG.md`.
 
 ### XCUITest Tests
 
-Tests are in `Tests/UITests/DetoursUITests/DetoursUITests/NetworkUITests.swift`. Run them through the guarded Foundry launcher in the [testing runbook](../../docs/testing-runbook.md); direct `uitest.sh` invocation is no longer supported.
+Tests are in `Tests/UITests/DetoursUITests/DetoursUITests/NetworkUITests.swift`. Run them through the guarded Foundry launcher in the [testing runbook](../../docs/testing/testing-runbook.md); direct `uitest.sh` invocation is no longer supported.
 
 **Sidebar Network Section:**
 

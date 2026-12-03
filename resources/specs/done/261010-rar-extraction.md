@@ -169,7 +169,7 @@ Shared reader tests live in Tests/DetoursProcessTests/RarArchiveStreamTests.swif
 
 ### Focused regressions
 
-Run each filter separately, after its related RAR checks pass. Required Windows tests use the existing DETOURS_7ZIP_FIXTURE prerequisite containing official free Windows 7z.exe and 7z.dll. Fixture setup and installed-app checks follow resources/docs/testing-runbook.md, including the independent consent-prompt sentry.
+Run each filter separately, after its related RAR checks pass. Required Windows tests use the existing DETOURS_7ZIP_FIXTURE prerequisite containing official free Windows 7z.exe and 7z.dll. Fixture setup and installed-app checks follow resources/docs/testing/testing-runbook.md, including the independent consent-prompt sentry.
 
 - [x] **T18** (C1, C2, C5) Pass ArchiveOperationTests/testCreateAndExtractEncryptedZipRoundTrips, testEncryptedZipWrongPasswordRetriesWithoutPartialOutput, testCreateListAndExtractEncrypted7zRoundTrips, testEncrypted7zWrongPasswordDiffersFromCorruption and testEncryptedAESZipPromptsAndRoundTripsThroughSevenZip individually.
 - [x] **T19** (C4, C5, C6) Pass AcceptedExtractionCallerTests/testSingleItemNamesAndWrappersMatchAllExistingFormats, testEncryptedExtractionRequestsPasswordAndRetainsRetry and testChangedArchiveAfterInspectionCannotBeExtracted individually.

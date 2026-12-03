@@ -49,7 +49,7 @@ The script:
 1. Compiles with `swift build`
 2. Creates fresh app bundle with Info.plist, icons
 3. Code signs to preserve macOS TCC permissions
-4. Installs to `/Applications` and removes the build copy. `--no-install` and `--universal` leave the signed bundle under `build/`.
+4. Installs to `/Applications` and removes the build copy. `--no-install` and `--universal` leave the signed bundle under `.build/app/`.
 5. Relaunches the installed app. A caller that owns the launch can set `DETOURS_BUILD_SKIP_RELAUNCH=1`.
 
 **NEVER bypass the script.** Manual codesigning or app bundle manipulation will reset TCC permissions, causing Marco to see permission prompts again.
@@ -99,7 +99,7 @@ Before any live Windows test or qualification, run `atticus-vm status detours-wi
 
 ### UI Testing with XCUITest
 
-For repeatable installed-app UI tests, use XCUITest through the guarded Foundry qualification launcher. Follow `resources/docs/testing-runbook.md` and select one focused `installed-smoke` test during iteration. Do not invoke `resources/scripts/uitest.sh` directly; it is an implementation detail of the guarded runner and does not establish the mandatory prompt sentry or cleanup contract by itself.
+For repeatable installed-app UI tests, use XCUITest through the guarded Foundry qualification launcher. Follow `resources/docs/testing/testing-runbook.md` and select one focused `installed-smoke` test during iteration. Do not invoke `resources/scripts/uitest.sh` directly; it is an implementation detail of the guarded runner and does not establish the mandatory prompt sentry or cleanup contract by itself.
 
 - Tests live in `Tests/UITests/DetoursUITests/`
 - Tests target the installed `/Applications/Detours.app`
@@ -109,7 +109,7 @@ For repeatable installed-app UI tests, use XCUITest through the guarded Foundry 
 
 Bounded single-case and blocking XCUI commands on Foundry do not need a separate repetition authorization. Reliability repetition does. No workflow may accept, dismiss, or work around an operating-system consent dialog: the independent TCC, visible-window, and XCUI-staging sentries must cancel the exact run and fail closed. Never ask Marco to watch for or clear an `Allow` prompt.
 
-**GUI-session boundary on Foundry.** NEVER run the full unit suite inside the logged-in console session (`resources/scripts/gui-test.sh`, or any `launchctl submit` of `swift test`). The suite walks the real home directory and fires a cascade of TCC consent dialogs at the operator. Only the classes that need login-session services go through `gui-test.sh` with a narrow `--filter` (currently `ClipboardManagerTests` and `DroppablePathControlTests`); everything else runs over SSH. A consent prompt is never answered or dismissed to make a run pass. Details in `resources/docs/testing-runbook.md`.
+**GUI-session boundary on Foundry.** NEVER run the full unit suite inside the logged-in console session (`resources/scripts/gui-test.sh`, or any `launchctl submit` of `swift test`). The suite walks the real home directory and fires a cascade of TCC consent dialogs at the operator. Only the classes that need login-session services go through `gui-test.sh` with a narrow `--filter` (currently `ClipboardManagerTests` and `DroppablePathControlTests`); everything else runs over SSH. A consent prompt is never answered or dismissed to make a run pass. Details in `resources/docs/testing/testing-runbook.md`.
 
 **NEVER use MCP `macos-ui-automation` tools for this project.** They trigger permission prompts. Use XCUITest exclusively.
 
@@ -188,41 +188,37 @@ Fixable warnings, errors, or broken environment checks found during verification
 
 ## Project Structure
 
-```
+```text
 src/
-├── App/           # Entry, delegate, menus
-├── Windows/       # Window and split view
-├── Panes/         # Pane and tab management
-├── FileList/      # File list view and data
-├── Navigation/    # Cmd-P, history, frecency
-├── Operations/    # Copy, move, delete
-├── Remote/        # SSH connections, helper deploy, remote channels
-├── Services/      # File providers, git status, local filesystem services
-├── Sidebar/       # Favorites, volumes, network shares, remote hosts
-├── QuickLook/     # Detours-native preview generation
-├── Preferences/   # Settings UI
-└── Utilities/     # Helpers, extensions
-Server/            # Remote helper source
-Shared/            # Shared process/PTY and archive support used by app and helper
-RemoteOperationSupport/   # Accepted-operation records, receipts and filesystem contracts
-FilesystemPrimitives/     # Native filesystem identity and commit primitives
-ArchiveStreamBridge/      # C++ archive reader/writer bridge
-SevenZip/                 # Vendored archive codecs used by app and helper
-QualificationSupport/     # Qualification run-root and evidence contracts
-QualificationGuard/       # Qualification path-guard executable
-QualificationSMBMounter/  # Qualification SMB mount helper
-Tests/             # XCTest files
-├── UITests/       # XCUITest project
+├── Detours/                  # macOS app, with App, Windows, Panes and feature folders
+├── Server/                   # Remote helper
+├── Shared/                   # Shared process, PTY and archive support
+├── RemoteOperationSupport/   # Operation records and filesystem contracts
+├── FilesystemPrimitives/     # Native filesystem identity and commit primitives
+├── ArchiveStreamBridge/      # C++ archive bridge
+├── SevenZip/                 # Vendored archive codecs
+├── QualificationSupport/     # Qualification root and evidence contracts
+├── QualificationGuard/       # Qualification path guard
+├── QualificationSMBMounter/  # Qualification SMB mount helper
+└── LinuxStaticFoundationGuard/ # Static Linux helper shim
+Tests/                       # XCTest, Swift Testing, automation and UI tests
 resources/
-├── specs/         # Feature specifications
-├── docs/          # User guide, changelog, process docs
-├── scripts/       # Build, release, screenshot and qualification scripts
-├── fixtures/      # Qualification fixture files
-├── icons/         # App icon sources
-├── PreviewAssets/ # Bundled preview renderers (markdown-it, DOMPurify)
-└── Servers/       # Prebuilt remote helper binaries bundled by build.sh
-LinuxStaticFoundationGuard/  # C shim making the static Linux helper's mktemp fail closed
-build/             # Temp build output (deleted after install)
+├── docs/                     # Maintained references and documentation index
+│   ├── architecture/         # Behavior and domain references
+│   ├── testing/              # Runbook, matrix and qualification evidence
+│   ├── release/              # Release and screenshot instructions
+│   ├── design/               # Current positioning
+│   ├── assets/               # Current public screenshots
+│   └── archive/              # Dated audits, studies and investigations
+├── specs/                    # Active specs and completed work under done
+├── scripts/                  # Build, test, release and qualification tools
+├── fixtures/                 # Qualification input files
+├── icons/                    # Icon source and historical concepts
+├── PreviewAssets/            # Bundled preview renderers
+├── Servers/                  # Ignored generated helper binaries
+└── Detours.entitlements      # App signing entitlements
+.build/app/                  # Signed app bundle before delivery
+.build/releases/             # Generated downloads and release notes
 ```
 
 ---

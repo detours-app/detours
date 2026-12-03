@@ -70,7 +70,7 @@ write_qualification_result() {
     local blocking_record="$2"
     local result_path selected_dir environment_file row_count timing_count bundle_count regression_count
     local linux_target intel_mac_target windows_target smb_host smb_share
-    result_path="$PROJECT_DIR/resources/docs/260720-whole-app-stability-qualification-result.md"
+    result_path="$PROJECT_DIR/resources/docs/testing/260720-whole-app-stability-qualification-result.md"
     selected_dir="$(dirname "$blocking_record")"
     environment_file="$selected_dir/preflight/environment.env"
     linux_target="$(report_env_value linux_target "$environment_file")"
@@ -145,8 +145,8 @@ generate_qualification_report() {
     append_qualification_test_log "$qualified_commit" "$blocking_record"
     while IFS= read -r changed_path; do
         case "$changed_path" in
-            resources/docs/260720-whole-app-stability-qualification-matrix.md|\
-            resources/docs/260720-whole-app-stability-qualification-result.md|\
+            resources/docs/testing/260720-whole-app-stability-qualification-matrix.md|\
+            resources/docs/testing/260720-whole-app-stability-qualification-result.md|\
             Tests/TEST_LOG.md) ;;
             *) fail "report generation changed a forbidden tracked path: $changed_path" ;;
         esac

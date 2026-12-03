@@ -16,7 +16,7 @@
   <sub>Free and open source · macOS 14 Sonoma or later</sub>
 </p>
 
-![Detours with expanded invoices, a Git working tree and independent tabs in striped panes](resources/docs/screenshot.png)
+![Detours with expanded invoices, a Git working tree and independent tabs in striped panes](resources/docs/assets/screenshot.png)
 
 ## Keep your work in view
 
@@ -28,7 +28,7 @@ Press **Tab** to change panes, **F5** to copy or **F6** to move. Detours selects
 
 Choose an SSH target from your existing configuration or type one in. Connect to a [supported Mac, Linux or Windows host](https://detours-app.github.io/detours/USER_GUIDE.html#supported-remote-hosts) without mounting it as a volume.
 
-<p align="center"><img src="resources/docs/add-remote-host.png" width="540" alt="The Cmd-K Add Remote Host picker finding matching hosts from the existing SSH configuration"></p>
+<p align="center"><img src="resources/docs/assets/add-remote-host.png" width="540" alt="The Cmd-K Add Remote Host picker finding matching hosts from the existing SSH configuration"></p>
 
 Use familiar tabs, folder expansion, previews, Git markers and file operations on the other machine. Copy between your Mac and a server, or between servers. Open remote files in an editor and send saved changes back.
 
@@ -38,23 +38,23 @@ If a connection drops, Remote Operations keeps a record of what finished and wha
 
 Open Quick Open to return to recently and frequently visited folders, including places on connected servers. Each result shows its name and path. Host badges distinguish remote locations from folders on your Mac.
 
-<p align="center"><img src="resources/docs/quick-open.png" width="600" alt="Quick Open showing recent folders on the Mac and connected devtest host"></p>
+<p align="center"><img src="resources/docs/assets/quick-open.png" width="600" alt="Quick Open showing recent folders on the Mac and connected devtest host"></p>
 
 Start typing to find a file or folder on the active tab's Mac or remote host. Remote results keep that host's recent places above the matching files. Matching characters are underlined in the path. Press **Ctrl-R** to search previous queries, or **Cmd-C** with no text selected to copy the selected destination's full path.
 
-<p align="center"><img src="resources/docs/quick-open-remote.png" width="600" alt="Remote Quick Open results with matching paths and devtest host badges"></p>
+<p align="center"><img src="resources/docs/assets/quick-open-remote.png" width="600" alt="Remote Quick Open results with matching paths and devtest host badges"></p>
 
 ## Space. See what's inside.
 
 Check the contents before opening another app. PDFs have a native reader with page thumbnails and zoom, and recent PDFs stay ready while you move between files. CSV and TSV files become readable tables. Code gets syntax highlighting. Markdown and HTML have rendered and source views. Images, Word (.docx) documents and Excel (.xlsx) spreadsheets have previews too, including files on supported remote hosts.
 
-<p align="center"><img src="resources/docs/preview-pdf.png" width="900" alt="A two-page financial report in the native PDF reader with page thumbnails"></p>
+<p align="center"><img src="resources/docs/assets/preview-pdf.png" width="900" alt="A two-page financial report in the native PDF reader with page thumbnails"></p>
 
-<p align="center"><img src="resources/docs/preview-data.png" width="900" alt="An invoice CSV rendered as a table in the dark Detours preview window"></p>
+<p align="center"><img src="resources/docs/assets/preview-data.png" width="900" alt="An invoice CSV rendered as a table in the dark Detours preview window"></p>
 
 <p align="center"><sub>A CSV you can read as a table, with column headings and row numbers.</sub></p>
 
-<p align="center"><img src="resources/docs/preview-markdown.png" width="900" alt="The TaskFlow README rendered with headings, code and a feature list inside Detours"></p>
+<p align="center"><img src="resources/docs/assets/preview-markdown.png" width="900" alt="The TaskFlow README rendered with headings, code and a feature list inside Detours"></p>
 
 <p align="center"><sub>Read the README without opening an editor. Switch to Source when you need the markup.</sub></p>
 
@@ -121,6 +121,8 @@ cd detours
 ```
 
 Use the build script so the app is packaged and signed correctly. Run it without `--no-install` to install to Applications and relaunch Detours.
+
+See the [development documentation](resources/docs/README.md) for architecture, testing and release instructions.
 
 </details>
 

@@ -31,6 +31,7 @@ fi
 ssh "$REMOTE_HOST" "rm -rf $REMOTE_TMP_Q && mkdir -p $REMOTE_TMP_Q"
 # shellcheck disable=SC2029
 COPYFILE_DISABLE=1 tar --no-xattrs -czf - \
+    -C src \
     Server \
     Shared \
     SevenZip \
@@ -38,6 +39,7 @@ COPYFILE_DISABLE=1 tar --no-xattrs -czf - \
     RemoteOperationSupport \
     FilesystemPrimitives \
     LinuxStaticFoundationGuard \
+    -C .. \
     Tests/DetoursProcessTests \
     resources/fixtures/rar \
     Tests/ServerArchiveOperationsTests.swift \

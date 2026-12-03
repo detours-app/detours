@@ -1,4 +1,4 @@
-import DetoursProcess
+@testable import DetoursProcess
 import Foundation
 import XCTest
 
@@ -128,14 +128,15 @@ final class PtyProcessRunnerTests: XCTestCase {
         )
         let started = Date()
 
-        XCTAssertThrowsError(try PtyProcessRunner().run(invocation)) { error in
+        XCTAssertEqual(PtyProcessRunner.promptTimeout, 10)
+        XCTAssertThrowsError(try PtyProcessRunner(promptTimeout: 0.25).run(invocation)) { error in
             XCTAssertEqual(
                 error as? PtyProcessError,
                 .promptTimedOut(tool: "sh")
             )
         }
-        XCTAssertGreaterThanOrEqual(Date().timeIntervalSince(started), 9.5)
-        XCTAssertLessThan(Date().timeIntervalSince(started), 13)
+        XCTAssertGreaterThanOrEqual(Date().timeIntervalSince(started), 0.2)
+        XCTAssertLessThan(Date().timeIntervalSince(started), 3)
         let processID = try String(contentsOf: processIDFile, encoding: .utf8)
         XCTAssertFalse(processIsRunning(processID))
     }

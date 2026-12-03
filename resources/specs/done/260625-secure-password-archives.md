@@ -123,7 +123,7 @@ Research and code inspection support the revised approach:
 - [x] **C10** Replace the ZIP and 7Z password sentinels in `Server/ArchiveOperations.swift` with prompt-mode commands, enforce the ZIP-only 80-UTF-8-byte preflight for create and extract requests, and route password-bearing helper invocations through `PtyProcessRunner`.
 - [x] **C11** Add a distinct helper wrong-password error and map its existing RPC error-envelope text in `RemoteFileProvider` to `FileOperationError.archivePasswordRequired`.
 - [x] **C12** Remove the local and helper unsupported-password errors, guards, alerts, and dead branches after all password paths use the PTY runner.
-- [x] **C13** Update `resources/docs/USER_GUIDE.md` and `resources/docs/remote-vm-browsing.md` for local and macOS/Linux-helper password support, the Windows boundary, and command-line secrecy.
+- [x] **C13** Update `resources/docs/USER_GUIDE.md` and `resources/docs/architecture/remote-vm-browsing.md` for local and macOS/Linux-helper password support, the Windows boundary, and command-line secrecy.
 - [x] **C14** Build through `resources/scripts/build.sh` and resolve every Swift compiler and `swiftlint lint --quiet` finding.
 
 ---
