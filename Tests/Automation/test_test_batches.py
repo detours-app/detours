@@ -3,13 +3,14 @@
 import asyncio
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "resources/scripts"))
-from test_batches import Batch, batch_command, execute_batches, make_plan, select_batches, validate_inputs  # noqa: E402
+from test_batches import Batch, batch_command, execute_batches, make_plan, select_batches, source_hash, validate_inputs  # noqa: E402
 
 
 class TestBatchPlanTests(unittest.TestCase):
@@ -50,6 +51,22 @@ class TestBatchPlanTests(unittest.TestCase):
         for rows in [["not a test"], [], [self.inventory[0], self.inventory[0]]]:
             with self.subTest(rows=rows), self.assertRaises(ValueError):
                 make_plan(rows)
+
+    def testCompiledHashTracksAccentAssetsButIgnoresDocs(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            subprocess.run(["git", "init", "--quiet", str(root)], check=True)
+            asset = root / "resources/icons/Assets.xcassets/AccentColor.colorset/Contents.json"
+            asset.parent.mkdir(parents=True)
+            asset.write_text('{"colors": []}')
+            document = root / "README.md"
+            document.write_text("First document")
+            subprocess.run(["git", "add", "resources", "README.md"], cwd=root, check=True)
+            original = source_hash(root)
+            document.write_text("Changed document")
+            self.assertEqual(original, source_hash(root))
+            asset.write_text('{"colors": [{"color": "teal"}]}')
+            self.assertNotEqual(original, source_hash(root))
 
     def testFilterRetainsOnlyNamedTests(self):
         batches = select_batches(make_plan(self.inventory), "normal", "PaneTabTests/")

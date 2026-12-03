@@ -92,7 +92,7 @@ def source_hash(project):
     for raw in sorted(path for path in paths if path):
         path = os.fsdecode(raw)
         compiled = path.endswith((".swift", ".c", ".cpp", ".h", ".m", ".mm", ".entitlements"))
-        runtime_asset = path.startswith(("resources/PreviewAssets/", "resources/icons/Detours.icon/", "resources/Assets.xcassets/"))
+        runtime_asset = path.startswith(("resources/PreviewAssets/", "resources/icons/Detours.icon/", "resources/icons/Assets.xcassets/"))
         build_input = path in {"VERSION", "resources/scripts/build.sh", "resources/scripts/build-server-linux.sh",
                                "resources/scripts/build-server-darwin.sh", "resources/scripts/server-cache-hash.sh"}
         if not (compiled or runtime_asset or build_input):
