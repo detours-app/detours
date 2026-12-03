@@ -88,6 +88,7 @@ Changing restoration and remote-drop routing can affect the selected Undo manage
 - [ ] **C2** Reconcile the audit report and maintained behaviour docs, review the complete change and deliver the verified signed app.
 - [x] **C3** Return the existing typed incompatible-account reply when journal construction rejects its saved identity, preserving every identity check.
 - [x] **C4** Preserve historical daylight-saving offsets when creating ZIP DOS timestamps on Unix.
+- [ ] **C5** Correct the Windows live Undo failure found during T13, preserving restored-content, source and conflict assertions and awaiting completion before later mutations or fixture teardown.
 
 ## Testing
 
@@ -108,6 +109,7 @@ All executable checks run on Foundry. Add regressions next to existing tests and
 - [ ] **T13** (C2) Run the approved full unit suite over SSH on Foundry with the live Windows target available and both Windows 7-Zip and full macOS RAR-reference fixtures supplied. Exclude only ClipboardManagerTests and DroppablePathControlTests, already proven through their required GUI launcher under T2.
 - [x] **T14** (C3) ServerOperationHomeTests rejects an owned temporary journal with a different saved account through the typed incompatible-account reply. Reproduce the raw error first, then pass the regression and the failed live Unix reconnect check.
 - [x] **T15** (C4) Reproduce ServerOperationArchiveTests/testAcceptedArchivePreparesPrivatelyAndCommitsOnceWithoutPersistingPassword with format context and testZIPTimestampRoundTripsAcrossWinterAndSummerDates. Pass both checks after the historical-time correction, preserving exact extracted timestamps, UTC extra fields and existing archive behaviour.
+- [ ] **T16** (C5) Diagnose and rerun WindowsRemoteLiveTests/testCopyMoveUploadConflictAndUndoOnExistingTarget on Foundry. Prove the failing asynchronous transition through the existing test and queue contract before completing the final full suite.
 
 Marco explicitly approved the full suite on 2 December after the targeted checks passed. He started the Windows VM before the run, and Foundry confirmed SSH access to Windows, Linux and the Intel Mac target. The official 7-Zip 23.01 fixture installer matched the previously recorded hash.
 
@@ -138,3 +140,5 @@ The refusal also exposes a separate error-classification defect. Journal constru
 - **T13 access** Atticus answered at 06:02 on 3 December after its scheduled wake. Foundry can reach devtest and wraith. Windows remains unreachable and its documented configuration disables automatic startup. Starting VM 707 needs Ansible sudo access. The Doppler warm-up was dismissed while Enigma was locked, so no further credential request was made. The alcazar git server is also awaiting its encrypted volume unlock, with its mapper absent and service inactive. Documentation updates remain local pending that unlock. The existing full run is prepared with both verified 26.02 fixtures. No new tests or transport diagnostics are required.
 
 - **T13 resumed** At 09:30 Marco resumed the work. Native Touch ID succeeded, the alcazar git server was available and Foundry synchronized cleanly to 9f1faccb. Ansible started Windows VM 707 and Foundry confirmed all three live targets reachable. The existing approved full suite is running as full-suite-04 with both established 26.02 fixtures. The unused Windows diagnostic file was removed through Foundry's existing SFTP access.
+
+- **C5 and T16** The existing Windows copy/move Undo case failed two 20-second waits in full-suite-04 and continued into later mutations. Fixture teardown then removed its endpoint while Undo remained active, producing the saved-host-unavailable error. The positive 20-family RAR corpus and its containment case both passed unchanged. Remaining full-suite cases are still being collected before the focused reproduction.
