@@ -27,7 +27,7 @@ Marco can move between local and remote folders, restore tabs and undo file work
 
 - [x] **A1** Moved and restored local, iCloud and remote tabs show their original destination, new tabs open the selected destination, and Back and Forward retain their existing behavior.
 - [x] **A2** Opening or recovering a remote connection reaches the correct host and folder on Unix and Windows.
-- [ ] **A3** Copy, move and Trash Undo restore the recorded files, and each tab keeps its own Undo and Redo history.
+- [x] **A3** Copy, move and Trash Undo restore the recorded files, and each tab keeps its own Undo and Redo history.
 - [x] **A4** Each Undo finishes with its own success or failure, including grouped actions.
 - [ ] **A5** The signed app opens successfully on Foundry and its verified copy is installed on Enigma once.
 
@@ -69,7 +69,7 @@ The specialist review uses the local test-engineer and code-quality-reviewer bri
 
 - [x] **C1** Consolidate navigation and reconnect state in PaneTab, remove pane-owned remote dictionaries and update all tab callers and the domain glossary.
 - [x] **C2** Move real remote connection assembly and resource registration into RemoteConnectionRegistry and route UI and recovery through it.
-- [ ] **C3** Add operation-specific native Undo execution results, integrate local and accepted Undo handlers and remove global callback interception from their tests.
+- [x] **C3** Add operation-specific native Undo execution results, integrate local and accepted Undo handlers and remove global callback interception from their tests.
 - [ ] **C4** Make the approved Detour D artwork the sole bundled app icon and remove runtime icon selection, its settings and obsolete alternate assets.
 - [ ] **C5** Check the public release workflow, version evidence and screenshot requirements. Capture updated release screenshots on Foundry where the maintained process requires them. Prepare a concrete release handoff without publishing before the architecture and icon work is complete.
 - [ ] **C6** Review the complete change, reconcile documentation and qualification traceability, deliver the verified signed app and archive this spec.
@@ -82,9 +82,9 @@ All executable checks, fixtures and probes run on Foundry. Use existing tests wh
 - [x] **T2** (C2) Run RemoteHostSessionTests, RemoteConnectionStateStoreTests, RemoteConnectionTeardownTests, RemoteSessionRegistryTests and RestoredRemoteConnectionTests, adding focused owned-assembly cases where existing coverage does not cross that interface.
 - [x] **T3** (C2) Run RemoteHostSessionLiveTests/testUnixPersistentSessionNegotiatesAndListsAfterReconnect and testWindowsSessionNegotiatesAndListsAfterReconnect individually through the production registry assembly.
 - [x] **T4** (C3) Run OperationUndoManagerTests, AcceptedUndoTests, RemoteTrashUndoTests and FileOperationQueueTests, including grouped completion, error propagation, observer independence, conflict restoration, Redo and tab-owned history.
-- [ ] **T5** (C3) Run WindowsRemoteLiveTests/testCopyMoveUploadConflictAndUndoOnExistingTarget and testTrashRestoreBestEffort individually using the operation-specific completion handle.
-- [ ] **T6** (C1, C2, C3) Run guarded installed-smoke opening LOCAL_ROOT with UndoUITests/testTabScopedUndo, one repetition, and inspect its result.
-- [ ] **T7** (C1, C2, C3) Run guarded installed-smoke opening LOCAL_ROOT with PreviewWindowUITests/testMarkdownPreviewAlsoOpensInTheDetoursWindow, one repetition, and inspect the captured app.
+- [x] **T5** (C3) Run WindowsRemoteLiveTests/testCopyMoveUploadConflictAndUndoOnExistingTarget and testTrashRestoreBestEffort individually using the operation-specific completion handle.
+- [ ] **T6** (C1, C2, C3, C4) Run guarded installed-smoke opening LOCAL_ROOT with UndoUITests/testTabScopedUndo, one repetition, and inspect its result.
+- [ ] **T7** (C1, C2, C3, C4) Run guarded installed-smoke opening LOCAL_ROOT with PreviewWindowUITests/testMarkdownPreviewAlsoOpensInTheDetoursWindow, one repetition, and inspect the captured app.
 - [ ] **T8** (C6) After every targeted check is green, follow the project's required full-suite authorization and run the final Foundry suite with the established 26.02 Windows and full macOS RAR fixtures, excluding only the two separately proven GUI-only classes.
 - [ ] **T9** (C6) Run code-review against the review base, SwiftLint, documentation validation and the qualification matrix audit.
 - [ ] **T10** (C6) Verify the intact signed app on Foundry, install it on Enigma once and confirm the installed executable and signature.
@@ -107,3 +107,5 @@ All executable checks, fixtures and probes run on Foundry. Use existing tests wh
 - **C3 implementation** Native Undo and Redo now publish a distinct execution result. Registered asynchronous reversals attach their task handles during the native command, while synchronous failure paths join the same result. Group completion drains every reversal before propagating failure. Existing accepted and Windows checks await that result without borrowing the queue observer. Local conflict restoration and Redo checks use the production manager.
 
 - **T4** All 98 focused native Undo, accepted-operation, Trash and file-queue cases passed on Foundry at 9d11062c with zero failures. Grouped errors drain all work, tab results remain independent, synchronous Redo registration and observer callbacks retain their contracts.
+
+- **C3 and T5** Both existing Windows reversal cases passed at 9d11062c through native execution results. Copy and move passed in 146.115 seconds and Trash in 32.174 seconds. Strengthened native failure and accepted-operation checks then passed all 16 cases at 96c03358. The final installed-app checks follow C4 so they exercise the sole-icon build too.
