@@ -110,7 +110,7 @@ echo "==> Creating DMG..."
 cp -R "$APP_PATH" "$STAGING_DIR/"
 ln -s /Applications "$STAGING_DIR/Applications"
 
-hdiutil create -volname "Detours" -srcfolder "$STAGING_DIR" -ov -format UDZO "$DMG_PATH"
+diskutil image create from --volumeName "Detours" --format UDZO "$STAGING_DIR" "$DMG_PATH"
 
 echo "==> Signing DMG..."
 CODESIGN_IDENTITY="${CODESIGN_IDENTITY:-Developer ID Application: Marco Fruh (AHUQTWVD7X)}"
