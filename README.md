@@ -48,13 +48,13 @@ Start typing to find a file or folder on the active tab's Mac or remote host. Re
 
 Check the contents before opening another app. PDFs have a native reader with page thumbnails and zoom, and recent PDFs stay ready while you move between files. CSV and TSV files become readable tables. Code gets syntax highlighting. Markdown and HTML have rendered and source views. Images, Word (.docx) documents and Excel (.xlsx) spreadsheets have previews too, including files on supported remote hosts.
 
-![A two-page financial report in the native PDF reader with page thumbnails](resources/docs/preview-pdf.png)
+<p align="center"><img src="resources/docs/preview-pdf.png" width="900" alt="A two-page financial report in the native PDF reader with page thumbnails"></p>
 
-![An invoice CSV rendered as a table in the dark Detours preview window](resources/docs/preview-data.png)
+<p align="center"><img src="resources/docs/preview-data.png" width="900" alt="An invoice CSV rendered as a table in the dark Detours preview window"></p>
 
 <p align="center"><sub>A CSV you can read as a table, with column headings and row numbers.</sub></p>
 
-![The TaskFlow README rendered with headings, code and a feature list inside Detours](resources/docs/preview-markdown.png)
+<p align="center"><img src="resources/docs/preview-markdown.png" width="900" alt="The TaskFlow README rendered with headings, code and a feature list inside Detours"></p>
 
 <p align="center"><sub>Read the README without opening an editor. Switch to Source when you need the markup.</sub></p>
 
