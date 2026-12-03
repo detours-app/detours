@@ -10,6 +10,24 @@ All Detours builds, tests, runtime probes, UI automation and fixture setup run o
 
 Start only the single failing test or a run named in the active spec. Broader runs require Marco's explicit approval through the question tool after every targeted test is green individually. The global broad-test guard enforces named filters; historical qualification authorizations below do not authorize a new full suite or whole-target run.
 
+## Prioritized batches
+
+Use the existing tests through `resources/scripts/test_batches.py`. The normal profile runs core behavior, process support, Swift Testing and macOS/Linux provider batches. Independent batches share one build and run concurrently, with two workers by default. Shared host work remains serial. The GUI-only classes stay on their existing guarded console route.
+
+Live Windows tests have a separate profile and are excluded from normal runs. Cheap Windows path, protocol and script tests remain in the core batch. A mixed class's live Windows methods are assigned separately.
+
+Build once on Foundry, then select the checks named by the active spec. Broader selections still follow the approval rule above.
+
+```bash
+uv run --no-project python resources/scripts/test_batches.py build
+uv run --no-project python resources/scripts/test_batches.py plan
+uv run --no-project python resources/scripts/test_batches.py run --filter 'PaneTabTests|OperationUndoManagerTests'
+```
+
+The runner records the compiled source hash, streams failures and reports batch and case timings under `.build/test-batches`. Documentation-only commits reuse the compiled tests. A stale source hash requires another build. Empty selections and missing test results fail.
+
+XCTest batches use the compiled products directly because SwiftPM holds its build-directory lock throughout a test invocation. Swift Testing uses one filtered SwiftPM invocation. This retains the existing assertions and avoids several processes waiting on the same build lock. The execution options follow [SwiftPM's test command](https://github.com/swiftlang/swift-package-manager/blob/main/Sources/PackageManagerDocs/Documentation.docc/SwiftTest.md). Tests that share mutable state need isolation before they can run together, as [Swift's testing guidance](https://docs.swift.org/latest/documentation/testing/migratingfromxctest/) explains.
+
 ## Objective
 
 Produce faster, more reliable, and more diagnostic feedback without weakening the capability contract. Blocking qualification test execution must remain at least ten times faster than the historical refresh workflow baseline.

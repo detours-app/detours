@@ -16,3 +16,5 @@ DerivedData/
 .netrc
 RELEASE_NOTES.md
 .claude/logs/
+__pycache__/
+*.pyc
