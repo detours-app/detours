@@ -39,6 +39,7 @@ final class QuietProCaptureTests: BaseUITest {
         setPreferenceToggle("rowStripesToggle", on: true)
         try applyAppearanceSettings(theme: "dark", fontSize: 13, density: "compact")
         try captureReleaseDataPreview()
+        try captureReleasePDFPreview()
 
         try openReleaseSample("acme-corp", pane: "left")
         pressKey(.upArrow, modifiers: .command)
@@ -109,6 +110,54 @@ final class QuietProCaptureTests: BaseUITest {
         attachScreenshot(attachment, of: preview)
         pressKey(.escape)
         XCTAssertTrue(waitForCondition(timeout: 3) { !preview.exists }, "The preview should close")
+    }
+
+    private func captureReleasePDFPreview() throws {
+        let name = "Q3-2026-Financial-Report.pdf"
+        let pages = [
+            ["Quarterly overview", "Revenue                         CHF 248,600", "Operating expenses              CHF 176,200",
+             "Operating result                 CHF 72,400", "", "Revenue grew across the design and research teams.",
+             "Completed client work remained the main source of income.", "The next quarter focuses on delivery and recurring work."],
+            ["Project summary", "Brand identity                   CHF 84,000", "Research portal                  CHF 96,600",
+             "Website and commerce             CHF 68,000", "", "All figures are sample data for the Detours preview.",
+             "Prepared for the quarterly planning meeting."]
+        ]
+        let streams = pages.map { lines in
+            var stream = "0.04 0.30 0.28 rg 0 680 612 112 re f\n"
+            stream += "BT 1 1 1 rg /F1 25 Tf 48 735 Td (Q3 2026 Financial Report) Tj ET\n"
+            for (index, line) in lines.enumerated() {
+                stream += "BT 0.12 0.14 0.15 rg /F1 14 Tf 48 \(630 - index * 36) Td (\(line)) Tj ET\n"
+            }
+            return stream
+        }
+        let objects = [
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 6 0 R >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 7 0 R >>",
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"
+        ] + streams.map { "<< /Length \($0.utf8.count) >>\nstream\n\($0)endstream" }
+        var document = "%PDF-1.4\n"
+        var offsets = [0]
+        for (index, object) in objects.enumerated() {
+            offsets.append(document.utf8.count)
+            document += "\(index + 1) 0 obj\n\(object)\nendobj\n"
+        }
+        let crossReference = document.utf8.count
+        document += "xref\n0 \(offsets.count)\n0000000000 65535 f \n"
+        for offset in offsets.dropFirst() { document += String(format: "%010d 00000 n \n", offset) }
+        document += "trailer\n<< /Size \(offsets.count) /Root 1 0 R >>\nstartxref\n\(crossReference)\n%%EOF\n"
+        try performFixtureMutation(action: "write", relativePath: name, contents: document)
+        try navigatePaneToFixtureRoot(paneIndex: 0, pane: "left")
+        clickRow(name, in: app.leftPaneOutlineView)
+        pressKey(.space)
+        let preview = app.windows[name]
+        XCTAssertTrue(preview.waitForExistence(timeout: 10))
+        XCTAssertTrue(preview.descendants(matching: .any).matching(identifier: "pdfPreview").firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(preview.descendants(matching: .any).matching(identifier: "pdfPageThumbnails").firstMatch.waitForExistence(timeout: 10))
+        attachScreenshot("release-dark-pdf", of: preview)
+        pressKey(.escape)
+        XCTAssertTrue(waitForCondition(timeout: 3) { !preview.exists })
     }
 
     private func captureReleaseDataPreview() throws {
