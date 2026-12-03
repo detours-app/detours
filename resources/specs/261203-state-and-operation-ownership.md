@@ -92,7 +92,7 @@ All executable checks, fixtures and probes run on Foundry. Use existing tests wh
 - [x] **T6** (C1, C2, C3, C4) Run guarded installed-smoke opening LOCAL_ROOT with UndoUITests/testTabScopedUndo, one repetition, and inspect its result.
 - [x] **T7** (C1, C2, C3, C4) Run guarded installed-smoke opening LOCAL_ROOT with PreviewWindowUITests/testMarkdownPreviewAlsoOpensInTheDetoursWindow, one repetition, and inspect the captured app.
 - [ ] **T8** (C6) After every targeted check is green, obtain the required full-suite authorization and run the final Foundry suite. Use the established 26.02 Windows and full macOS RAR fixtures, excluding only the two separately proven GUI-only classes.
-- [ ] **T9** (C6) Run code-review against the review base, SwiftLint, documentation validation and the qualification matrix audit.
+- [x] **T9** (C6) Run code-review against the review base, SwiftLint, documentation validation and the qualification matrix audit.
 - [ ] **T10** (C6) Verify the intact signed app on Foundry, install it on Enigma once and confirm the installed executable and signature.
 
 - [x] **T11** (C4) Verify the sole Detour D icon in the built catalog and installed app on Foundry. Run PreferencesTests/testRowBandingIgnoresRetiredIconSetting and guarded activation LOCAL_ROOT with QuietProUITests/testAppIconHasNoPreference and QuietProCaptureTests/testCaptureAppIcons individually. Confirm Appearance has no picker, old saved choices are ignored and the Dock and Finder show the approved artwork.
@@ -143,3 +143,5 @@ All executable checks, fixtures and probes run on Foundry. Use existing tests wh
 - **C6 review repair** Restored the existing 60-second Windows Undo wait and five-second cancellation check around the new per-command execution result. The refactor had removed that bound. Repeat the two affected Windows cases before final verification.
 
 - **C5 and T12** All seven release-script checks and all three existing guarded capture cases passed. The universal binary contains both architectures and passes signature checks. Replaced seven public screenshots with current Foundry captures, including the two-page PDF reader. The approved mask changes only corner alpha. The README and regenerated guide load all eight images without external requests or overflow at desktop and mobile widths.
+
+- **T9** Reviewed requirements and conventions against 383656e4, including the production call paths and changed tests. Restored the missing Windows wait bound. No further defect was confirmed. SwiftLint, document lint, standalone guide validation and the qualification audit pass. The matrix covers all 102 capability rows and includes this spec. Windows reruns await atticus-vm authentication after macOS dismissed Touch ID.

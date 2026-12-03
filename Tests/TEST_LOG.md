@@ -2,6 +2,7 @@
 
 | Check | Commit | Result |
 | --- | --- | --- |
+| Ownership review and release documentation checks, 2026-12-03 | `01856c3f` | PASS. Reviewed requirements and conventions against 383656e4, with the Windows wait bound restored. SwiftLint and documentation lint pass. Foundry confirms the standalone guide is current and the matrix audit passes all 102 capability rows. Closed the browser session and stopped its Foundry process and Enigma tunnel. |
 | Release 1.18.0 public asset and guide verification, 2026-12-03 | Release preparation | PASS in the Foundry browser at 1440 and 390 pixels. README and regenerated guide load all eight images without external resources or horizontal overflow. Inspected all original captures and the approved D. Seven replacement screenshots preserve all RGB and non-corner values, with only corner alpha changed. The edges are clean on light and dark backgrounds. |
 | Ownership bounded Windows wait signed build, 2026-12-03 | `c6ef475f` | PASS on Foundry in 21.679 seconds through `build.sh --debug --no-install`. Both bundled helpers and the app signed successfully. Live reruns await atticus-vm access because macOS dismissed its Touch ID prompt. |
 | Release 1.18.0 host suggestions capture, 2026-12-03 | `5fbfd337` | PASS on Foundry in 37.234 seconds. The existing Cmd-K capture checked all three configured SSH suggestions and closed without connecting. One test passed with zero failures, skips, runtime warnings or prompt events. Inspected the original image and cleanup passed. |
