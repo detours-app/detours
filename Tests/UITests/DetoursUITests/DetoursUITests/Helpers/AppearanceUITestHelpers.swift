@@ -159,7 +159,15 @@ extension BaseUITest {
     /// Keeps a lossless screenshot of `element`, or of the whole screen, in the result bundle.
     func attachScreenshot(_ name: String, of element: XCUIElement?) {
         let screenshot = element?.screenshot() ?? XCUIScreen.main.screenshot()
-        let attachment = XCTAttachment(image: screenshot.image, quality: .original)
+        if name.hasPrefix("release-"), let element {
+            guard let bitmap = NSBitmapImageRep(data: screenshot.pngRepresentation) else {
+                XCTFail("The release capture must contain a native PNG")
+                return
+            }
+            XCTAssertEqual(CGFloat(bitmap.pixelsWide), element.frame.width * 2, accuracy: 1, "Release captures require a native 2x display")
+            XCTAssertEqual(CGFloat(bitmap.pixelsHigh), element.frame.height * 2, accuracy: 1, "Release captures require a native 2x display")
+        }
+        let attachment = XCTAttachment(data: screenshot.pngRepresentation, uniformTypeIdentifier: "public.png")
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
