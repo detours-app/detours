@@ -402,7 +402,29 @@ final class WindowsRemoteLiveTests: XCTestCase {
     private func undoAndWait(_ undoManager: OperationUndoManager, operationName: String) async throws {
         undoManager.undo()
         let execution = try XCTUnwrap(undoManager.lastExecution, "\(operationName) Undo did not start")
-        try await execution.value
+        let finished = expectation(description: "\(operationName) Undo completes")
+        var result: Result<Void, Error>?
+        let observer = Task { @MainActor in
+            do {
+                try await execution.value
+                result = .success(())
+            } catch {
+                result = .failure(error)
+            }
+            finished.fulfill()
+        }
+        defer { observer.cancel() }
+        await fulfillment(of: [finished], timeout: 60)
+        if result == nil {
+            let queue = FileOperationQueue.shared
+            queue.cancelCurrentOperation()
+            let deadline = ContinuousClock.now.advanced(by: .seconds(5))
+            while queue.isRunning && ContinuousClock.now < deadline {
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            XCTAssertFalse(queue.isRunning, "\(operationName) Undo did not stop after cancellation")
+        }
+        try XCTUnwrap(result, "\(operationName) Undo did not finish").get()
     }
 
     private func waitUntilLive(timeout: TimeInterval, _ condition: () async -> Bool) async throws {

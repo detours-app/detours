@@ -25,13 +25,13 @@ Marco can move between local and remote folders, restore tabs and undo file work
 
 ### Acceptance Criteria
 
-- [x] **A1** Moved and restored local, iCloud and remote tabs show their original destination, new tabs open the selected destination, and Back and Forward retain their existing behavior.
-- [x] **A2** Opening or recovering a remote connection reaches the correct host and folder on Unix and Windows.
+- [x] **A1** Moved and restored local, iCloud and remote tabs show their original destination. New tabs open the selected destination, and Back and Forward retain their existing behavior.
+- [x] **A2** Opening or recovering a remote connection displays the correct host and folder on Unix and Windows.
 - [x] **A3** Copy, move and Trash Undo restore the recorded files, and each tab keeps its own Undo and Redo history.
 - [x] **A4** Each Undo finishes with its own success or failure, including grouped actions.
 - [ ] **A5** The signed app opens successfully on Foundry and its verified copy is installed on Enigma once.
 
-- [x] **A6** Detour D is the sole installed app icon and Appearance offers no icon setting.
+- [x] **A6** Detour D is the only installed app icon and Appearance does not offer an icon setting.
 - [ ] **A7** The approved 1.18.0 release metadata, requirements and refreshed public screenshots are ready.
 - [ ] **A8** The 1.18.0 release has a signed, notarized and stapled download built on Foundry and a local annotated tag on main.
 
@@ -53,7 +53,7 @@ Add OperationUndoManager and UndoExecution under src/Operations. The native Undo
 
 Prepare the approved 1.18.0 version and release notes from the pending public changes. The release script uses the existing universal build option so the download supports both Apple Silicon and Intel, as the guide requires. Refresh public images through the existing guarded release capture cases and retain their original attachments. The local annotated tag and notarized download are cut on main after the branch's explicit merge approval.
 
-Use the domain glossary for the resolved tab destination, remote connection and Undo execution concepts. Update maintained technical documentation where the new ownership changes its explanation. No new protocol, dependency or configuration switch is needed.
+Use the domain glossary for the tab destination, remote connection and Undo execution terms. Update maintained technical documentation where the new ownership changes its explanation. No new protocol, dependency or configuration switch is needed.
 
 Edit and commit on Enigma, push to origin and synchronize a clean Foundry checkout through ff-only pulls before builds and checks. Every app or test change uses resources/scripts/build.sh on Foundry. After verification, install the intact signed Foundry app on Enigma once.
 
@@ -91,7 +91,7 @@ All executable checks, fixtures and probes run on Foundry. Use existing tests wh
 - [x] **T5** (C3) Run WindowsRemoteLiveTests/testCopyMoveUploadConflictAndUndoOnExistingTarget and testTrashRestoreBestEffort individually using the operation-specific completion handle.
 - [x] **T6** (C1, C2, C3, C4) Run guarded installed-smoke opening LOCAL_ROOT with UndoUITests/testTabScopedUndo, one repetition, and inspect its result.
 - [x] **T7** (C1, C2, C3, C4) Run guarded installed-smoke opening LOCAL_ROOT with PreviewWindowUITests/testMarkdownPreviewAlsoOpensInTheDetoursWindow, one repetition, and inspect the captured app.
-- [ ] **T8** (C6) After every targeted check is green, follow the project's required full-suite authorization and run the final Foundry suite with the established 26.02 Windows and full macOS RAR fixtures, excluding only the two separately proven GUI-only classes.
+- [ ] **T8** (C6) After every targeted check is green, obtain the required full-suite authorization and run the final Foundry suite. Use the established 26.02 Windows and full macOS RAR fixtures, excluding only the two separately proven GUI-only classes.
 - [ ] **T9** (C6) Run code-review against the review base, SwiftLint, documentation validation and the qualification matrix audit.
 - [ ] **T10** (C6) Verify the intact signed app on Foundry, install it on Enigma once and confirm the installed executable and signature.
 
@@ -100,7 +100,7 @@ All executable checks, fixtures and probes run on Foundry. Use existing tests wh
 
 ## Delivery
 
-- [ ] **D1** After the approved main merge, cut 1.18.0 through the Foundry release flow, verify the signed, notarized and stapled universal DMG and its app, and retain the local annotated tag and download before public publication.
+- [ ] **D1** After the approved main merge, cut 1.18.0 through the Foundry release flow. Verify the signed, notarized and stapled universal DMG and its app. Retain the local annotated tag and download before public publication.
 
 ## Build Log
 
@@ -139,3 +139,5 @@ All executable checks, fixtures and probes run on Foundry. Use existing tests wh
 - **Release PDF capture** Extended the existing release-scene case with a two-page sample report using the established ASCII PDF fixture format. The capture checks the production PDF reader and thumbnail identifiers before retaining the image. This supplies visible evidence for the new 1.18.0 reader without adding a separate capture workflow.
 
 - **C5 capture repair** The PDF fixture parses as two pages and its native report text and thumbnails render. PDFKit accessibility objects omit the view identifiers used by the first capture query. The capture now checks the report text and both thumbnail images. Temporary diagnostic output is removed before the final rerun.
+
+- **C6 review repair** Restored the existing 60-second Windows Undo wait and five-second cancellation check around the new per-command execution result. The refactor had removed that bound. Repeat the two affected Windows cases before final verification.
