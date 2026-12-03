@@ -156,9 +156,11 @@ final class QuietProCaptureTests: BaseUITest {
         pressKey(.space)
         let preview = app.windows[name]
         XCTAssertTrue(preview.waitForExistence(timeout: 10))
-        print("PDF_CAPTURE_ACCESSIBILITY=\(app.debugDescription)")
-        XCTAssertTrue(preview.descendants(matching: .any).matching(identifier: "pdfPreview").firstMatch.waitForExistence(timeout: 10))
-        XCTAssertTrue(preview.descendants(matching: .any).matching(identifier: "pdfPageThumbnails").firstMatch.waitForExistence(timeout: 10))
+        let report = preview.staticTexts.matching(NSPredicate(format: "value == %@ OR label == %@", "Quarterly overview", "Quarterly overview")).firstMatch
+        XCTAssertTrue(report.waitForExistence(timeout: 10), "The report content should be rendered")
+        let thumbnails = preview.collectionViews.firstMatch
+        XCTAssertTrue(thumbnails.waitForExistence(timeout: 10), "The PDF page thumbnails should be visible")
+        XCTAssertEqual(thumbnails.images.count, 2, "Both PDF pages should have a thumbnail")
         attachScreenshot("release-dark-pdf", of: preview)
         pressKey(.escape)
         XCTAssertTrue(waitForCondition(timeout: 3) { !preview.exists })

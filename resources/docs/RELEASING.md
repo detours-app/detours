@@ -1,6 +1,6 @@
 # Releasing Detours
 
-This document covers preparing signed release downloads and syncing to the public repo. The `$release` skill separately bumps the version, updates release notes and creates a local annotated tag. A local tag does not publish a download; public pushes and uploads require an explicit publishing request.
+This document covers preparing signed release downloads and syncing to the public repo. The `$release` skill separately bumps the version, updates release notes and creates a local annotated tag. A local tag does not publish a download. Public pushes and uploads require an explicit publishing request.
 
 ## Repository Setup
 
@@ -17,11 +17,11 @@ git remote add public https://github.com/detours-app/detours.git
 
 ### Signing and notarization credentials
 
-Foundry's build account owns the Developer ID Application identity and the `detours-notarize` keychain profile. The Ansible `macos_build_host` role, applied by `playbooks/macos/build-host-bootstrap.yml` in the Ansible repo, provisions them from Doppler `infra/prd`: `FOUNDRY_DEVELOPER_ID_P12`, `FOUNDRY_DEVELOPER_ID_P12_PASSWORD`, `APPLE_DEVELOPER_APPLE_ID`, `APPLE_DEVELOPER_APP_SPECIFIC_PASSWORD` and `APPLE_DEVELOPER_TEAM_ID`. Do not paste credentials into shell commands or project files.
+Foundry's login keychain contains the Developer ID Application identity and the `detours-notarize` profile. The Ansible `macos_build_host` role, applied by `playbooks/macos/build-host-bootstrap.yml` in the Ansible repo, provisions them from Doppler `infra/prd`. The keys are `FOUNDRY_DEVELOPER_ID_P12`, `FOUNDRY_DEVELOPER_ID_P12_PASSWORD`, `APPLE_DEVELOPER_APPLE_ID`, `APPLE_DEVELOPER_APP_SPECIFIC_PASSWORD` and `APPLE_DEVELOPER_TEAM_ID`. Do not paste credentials into shell commands or project files.
 
 ## Syncing to Public Repo
 
-Publish from a clean `main` checkout only when requested. Development pushes go to `origin`; `public` is the GitHub release repository.
+Publish from a clean `main` checkout only when requested. Development pushes go to `origin`. The `public` remote is the GitHub release repository.
 
 ## Creating a Release
 
@@ -49,7 +49,7 @@ resources/scripts/confirm-update-docs.sh
 
 The confirmation helper records the current clean commit after the docs pass. `release.sh` refuses to continue if the confirmation is missing, stale, or the worktree has uncommitted changes.
 
-Every build runs on Foundry. The build script logs the executable it bundles. Compare the built and installed Mach-O UUIDs when checking delivery. Install the intact verified signed app on Enigma once at the end of the work and announce the relaunch first.
+Run Detours builds on Foundry. The build script logs the executable it bundles. Compare the built and installed Mach-O UUIDs when checking delivery. Install the intact verified signed app on Enigma once at the end of the work and announce the relaunch first.
 
 Background launchers preserve the normal shell's `PATH`, `LANG` and `LC_ALL`. The helper cache hash sorts paths using the inherited locale, so changing that locale can trigger a helper rebuild without a source change. Build, test and delivery jobs must never restart automatically on either machine. Do not use `launchctl submit` for one-time work. If a GUI-session job requires launchd, use `RunAtLoad=true` and `KeepAlive=false` and remove the registration after completion.
 
@@ -64,11 +64,11 @@ The script reads the version from the root `VERSION` file and:
 7. Writes `RELEASE_NOTES.md` from the latest changelog section
 8. Tags the release as `v<version>`
 
-The script prompts once to push `main` and the tag to `public`, then upload the DMG. Choose `y` only when publication was requested; `n` leaves the prepared download local. An existing version tag must point at the release commit or the script refuses it; the docs preflight must also match that clean commit.
+The script prompts once to push `main` and the tag to `public`, then upload the DMG. Choose `y` only when publication was requested. Choosing `n` keeps the prepared download local. An existing version tag must point at the release commit. The docs preflight must also match that clean commit.
 
 ## Release screenshots
 
-Review the public images against the current interface before cutting the release. Use the existing guarded captures in [the screenshot process](screenshot-process.md). Run release scenes for the workspace and document previews, the live Linux Quick Open capture for recent places and remote search, and the host-suggestion capture without connecting. Export the completed result attachments and inspect every image at its README size before replacing the public assets. Keep the original captures and apply only the approved corner-alpha mask.
+Review the public images against the current interface before cutting the release. Use the existing guarded captures in [the screenshot process](screenshot-process.md). Capture the workspace and document previews with the release-scene case. Use the live Linux Quick Open case for recent places and remote search. Capture host suggestions without connecting. Export the completed result attachments and inspect every image at its README size before replacing the public assets. Keep the original captures and apply only the approved corner-alpha mask.
 
 The README and standalone guide use `resources/icons/Detours.png`, the approved D artwork. Regenerate the guide after updating its source images. Compare release notes with the latest published GitHub download as well as local tags so unpublished development versions are included.
 
@@ -81,9 +81,9 @@ The README and standalone guide use `resources/icons/Detours.png`, the approved 
 
 ## Pre-release Checklist
 
-- [ ] Required focused checks pass on Foundry; a full suite runs only with the approval required by the testing runbook
+- [ ] Required focused checks pass on Foundry. The full suite follows the approval required by the testing runbook
 - [ ] `$update-docs` run and `resources/scripts/confirm-update-docs.sh` completed for the release commit
-- [ ] `resources/docs/CHANGELOG.md` has a section for this version and date; the changelog is versioned-only, so the release adds the section and there is no "Unreleased" heading to retitle
+- [ ] `resources/docs/CHANGELOG.md` has a section for this version and date. Add a versioned section for the release because the changelog has no "Unreleased" heading
 - [ ] `VERSION` file bumped (single source of truth - build.sh reads this)
 - [ ] Build succeeds in universal release mode and `lipo -archs` reports arm64 and x86_64
 - [ ] DMG is Developer ID signed
