@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -137,6 +138,23 @@ class TestBatchExecutionTests(unittest.TestCase):
             self.assertFalse(result["passed"])
             self.assertEqual(result["batches"][0]["passed"], 0)
             self.assertEqual(json.loads((Path(temporary) / "result.json").read_text())["passed"], False)
+
+    def testFailureReapsAChildInAnotherProcessGroup(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            child_file = directory / "child.pid"
+            result = self.run_batches([Batch("failed", ["one"])], directory,
+                                      lambda batch: self.command(
+                                          "import subprocess,pathlib,time\n"
+                                          "child=subprocess.Popen(['/bin/sleep','60'],start_new_session=True)\n"
+                                          f"pathlib.Path({str(child_file)!r}).write_text(str(child.pid))\n"
+                                          "print(\"Test Case 'fixture' failed (0.010 seconds).\",flush=True)\n"
+                                          "time.sleep(2)\n"
+                                      ))
+            self.assertFalse(result["passed"])
+            child = int(child_file.read_text())
+            with self.assertRaises(ProcessLookupError):
+                os.kill(child, 0)
 
 
 if __name__ == "__main__":
