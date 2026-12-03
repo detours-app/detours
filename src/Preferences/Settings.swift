@@ -1,3 +1,4 @@
+// lint-ignore: max-lines -- Keep the Codable settings model, its migration and option values together.
 import AppKit
 import os
 
@@ -164,7 +165,6 @@ struct Settings: Equatable {
     var fontSize: Int = 13
     var fileListRowDensity: FileListRowDensity = .compact
     var fileListBanding: Bool = false
-    var dockIcon: DockIcon = .standard
     var dateFormatCurrentYear: String = "d. MMM H:mm"
     var dateFormatOtherYears: String = "d.M.yy"
 
@@ -211,7 +211,6 @@ extension Settings: Codable {
         case fontSize
         case fileListRowDensity
         case fileListBanding
-        case dockIcon
         case dateFormatCurrentYear
         case dateFormatOtherYears
         case showStatusBar
@@ -241,7 +240,6 @@ extension Settings: Codable {
         fontSize = (try? container.decodeIfPresent(Int.self, forKey: .fontSize)) ?? defaults.fontSize
         fileListRowDensity = (try? container.decodeIfPresent(FileListRowDensity.self, forKey: .fileListRowDensity)) ?? defaults.fileListRowDensity
         fileListBanding = (try? container.decodeIfPresent(Bool.self, forKey: .fileListBanding)) ?? defaults.fileListBanding
-        dockIcon = (try? container.decodeIfPresent(DockIcon.self, forKey: .dockIcon)) ?? defaults.dockIcon
         dateFormatCurrentYear = (try? container.decodeIfPresent(String.self, forKey: .dateFormatCurrentYear)) ?? defaults.dateFormatCurrentYear
         dateFormatOtherYears = (try? container.decodeIfPresent(String.self, forKey: .dateFormatOtherYears)) ?? defaults.dateFormatOtherYears
 
@@ -280,7 +278,6 @@ extension Settings: Codable {
         try container.encode(fontSize, forKey: .fontSize)
         try container.encode(fileListRowDensity, forKey: .fileListRowDensity)
         try container.encode(fileListBanding, forKey: .fileListBanding)
-        try container.encode(dockIcon, forKey: .dockIcon)
         try container.encode(dateFormatCurrentYear, forKey: .dateFormatCurrentYear)
         try container.encode(dateFormatOtherYears, forKey: .dateFormatOtherYears)
         try container.encode(showStatusBar, forKey: .showStatusBar)
@@ -340,38 +337,6 @@ extension ThemeChoice: Codable {
         }
         settingsLogger.info("Migrated retired theme \(rawValue, privacy: .public) to \(migrated.rawValue, privacy: .public)")
         self = migrated
-    }
-}
-
-// MARK: - Dock Icon
-
-enum DockIcon: String, Codable, CaseIterable {
-    case standard
-    case deepSea
-    case switchback
-    case detourD
-
-    var displayName: String {
-        switch self {
-        case .standard: return "Default"
-        case .deepSea: return "Deep sea"
-        case .switchback: return "Switchback"
-        case .detourD: return "Detour D"
-        }
-    }
-
-    var bundledImageName: String? {
-        let name: String
-        switch self {
-        case .standard: return nil
-        case .deepSea: name = "DeepSeaDock"
-        case .switchback: name = "SwitchbackDock"
-        case .detourD: name = "DetourDDock"
-        }
-        if #available(macOS 26, *) {
-            return name
-        }
-        return name + "Pre26"
     }
 }
 

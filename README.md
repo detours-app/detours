@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="resources/icons/DeepSeaDock.png" width="112" alt="Detours deep-sea icon">
+  <img src="resources/icons/Detours.png" width="112" alt="Detours d icon">
 </p>
 
 <h1 align="center">Detours</h1>

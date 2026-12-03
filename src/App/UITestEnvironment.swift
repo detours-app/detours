@@ -1,3 +1,4 @@
+// lint-ignore: max-lines -- Keep the app-side qualification state and command contract together.
 import AppKit
 
 enum UITestEnvironment {
@@ -214,18 +215,13 @@ enum UITestEnvironment {
         let appAppearance: AppAppearanceState
     }
 
-    /// App-wide appearance, accent and Dock icon, which XCUI cannot read from pixels alone.
+    /// App-wide appearance and accent, which XCUI cannot read from pixels alone.
     struct AppAppearanceState: Encodable {
         let appearance: String?
         let effectiveAppearance: String
         let windowAppearances: [String]
         let usesDetoursAccent: Bool
         let selectionFill: String
-        let dockIcon: String?
-        let dockImageChoice: String?
-        let dockImageIsDeepSea: Bool
-        let dockImageDeepSeaDifference: Double?
-        let dockImageStandardDifference: Double?
         let increaseContrast: Bool
         let differentiateWithoutColor: Bool
         let reduceMotion: Bool
@@ -234,7 +230,6 @@ enum UITestEnvironment {
         @MainActor
         static func current() -> AppAppearanceState {
             let theme = ThemeManager.shared.currentTheme
-            let dockImageDifferences = DockIconManager.shared.shownImageDifferences
             return AppAppearanceState(
                 appearance: NSApplication.shared.appearance?.name.rawValue,
                 effectiveAppearance: appearanceName(NSApplication.shared.effectiveAppearance),
@@ -243,11 +238,6 @@ enum UITestEnvironment {
                 },
                 usesDetoursAccent: theme.usesDetoursAccent,
                 selectionFill: theme.selectionFill.hexString,
-                dockIcon: DockIconManager.shared.appliedChoice?.rawValue,
-                dockImageChoice: DockIconManager.shared.shownIconChoice?.rawValue,
-                dockImageIsDeepSea: DockIconManager.shared.showsDeepSeaImage,
-                dockImageDeepSeaDifference: dockImageDifferences?.deepSea,
-                dockImageStandardDifference: dockImageDifferences?.standard,
                 increaseContrast: theme.increaseContrast,
                 differentiateWithoutColor: NSWorkspace.shared.accessibilityDisplayShouldDifferentiateWithoutColor,
                 reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
