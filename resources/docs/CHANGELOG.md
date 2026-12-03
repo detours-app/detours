@@ -17,8 +17,8 @@ This public release includes the Quick Open and Open With improvements from the 
 ### Fixes
 
 - **Undo preserves files at competing destinations** - Restoring from Trash chooses an unused name when the original name is occupied. Redo acts on the restored item and keeps the competing file. Remote copy, move and Trash reversals finish before their result is reported.
-- **Remote browsing and file work retain the right destination** - Moved and restored tabs retain their remote host and folder, pending tabs reconnect to their saved path, and header drops use the target pane's destination.
-- **Git status stays current** - Overlapping and cancelled checks cannot publish stale badges, and refresh no longer crashes while retaining a file entry.
+- **Remote tabs retain their destination** - Moved and restored tabs retain their remote host and folder. Pending tabs reconnect to their saved path. Header drops use the target pane's destination.
+- **Git status refreshes correctly** - Overlapping and cancelled checks cannot publish stale badges, and refresh no longer crashes while retaining a file entry.
 - **Preview files are bounded and checked** - Large Markdown and HTML inputs respect preview limits. Office previews reject unsafe archive paths and invalid worksheet references.
 - **ZIP timestamps survive daylight saving changes** - Archive timestamps retain the recorded date in both daylight saving offsets.
 - **Open With icons remain visible** - Application choices use readable accent-coloured outlines, including on macOS versions that hide menu images by default.

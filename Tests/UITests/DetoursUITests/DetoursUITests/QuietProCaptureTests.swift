@@ -153,6 +153,7 @@ final class QuietProCaptureTests: BaseUITest {
         pressKey(.space)
         let preview = app.windows[name]
         XCTAssertTrue(preview.waitForExistence(timeout: 10))
+        print("PDF_CAPTURE_ACCESSIBILITY=\(preview.debugDescription)")
         XCTAssertTrue(preview.descendants(matching: .any).matching(identifier: "pdfPreview").firstMatch.waitForExistence(timeout: 10))
         XCTAssertTrue(preview.descendants(matching: .any).matching(identifier: "pdfPageThumbnails").firstMatch.waitForExistence(timeout: 10))
         attachScreenshot("release-dark-pdf", of: preview)
