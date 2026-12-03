@@ -1,0 +1,90 @@
+# Tab, connection and Undo ownership
+
+## Meta
+
+- Status: Draft
+- Branch: cleanup/state-and-operation-ownership
+- Review base: 383656e4
+
+## Business
+
+### The idea
+
+Detours keeps each tab's navigation, each remote connection and each Undo result together, so related changes can be made and checked in one place.
+
+### What it's for
+
+Marco can move between local and remote folders, restore tabs and undo file work while the code behind those actions becomes simpler to maintain.
+
+### How it works
+
+- Marco moves a remote tab between panes and sees the same folder, host title and breadcrumbs.
+- Marco reopens Detours and a remote tab reconnects to its saved folder.
+- Marco navigates back from a remote folder and returns to the earlier local folder.
+- Marco undoes a copy, move or Trash action and sees the restored files in the owning tab.
+
+### Acceptance Criteria
+
+- [ ] **A1** Local, iCloud, connected remote and reconnecting tabs retain their destination and history when moved, duplicated or restored.
+- [ ] **A2** Opening or recovering a remote connection reaches the correct host and folder on Unix and Windows.
+- [ ] **A3** Copy, move and Trash Undo restore the recorded files, and each tab keeps its own Undo and Redo history.
+- [ ] **A4** Each Undo finishes with its own success or failure, including grouped actions.
+- [ ] **A5** The signed app opens successfully on Foundry and its verified copy is installed on Enigma once.
+
+### Out of scope
+
+New controls, visual redesign, new connection protocols, changes to file-recovery rules, releases and infrastructure changes.
+
+## Technical
+
+### Approach
+
+Complete the three architecture candidates agreed on 3 December. Keep the existing single-writer refresh authority, accepted-operation receipts, identity validation, session generations and worker lifetimes.
+
+Deepen PaneTab rather than adding another pane-level coordinator. Keep its local directory, iCloud context and history, and make one tab-owned remote destination hold host, path and provider readiness. Derive the current Location, remote title, breadcrumb host, saved remote target and reconnect target from that destination. Remove remoteBreadcrumbHostsByTabID and pendingRemoteTabTargetsByTabID from PaneViewController and the manual transfer in MainSplitViewController. Navigation, restored pending tabs and listing callbacks update the tab through its transition methods. Keep the last local directory for the existing host-removal fallback. Tab state transitions do not require loading a file-list view.
+
+Move the real Unix and Windows assembly from MainSplitViewController+RemoteSession.swift into RemoteConnectionRegistry-owned code under src/Remote. Add a saved-host lookup that owns creation, registration, initial readiness and teardown, using the existing two transport adapters. UI connection and FileOperationQueue recovery call that interface without supplying a window-controller factory. Keep the existing controlled creation seam for registry ownership tests. Exercise production assembly through the existing live session cases instead of duplicating its construction in those fixtures.
+
+Add OperationUndoManager and UndoExecution under src/Operations. The native UndoManager bridge records the asynchronous reverse work started by one native undo or redo command. Each execution has its own identity and awaitable result that drains all work in the group before returning an error. Route existing local and accepted-operation Undo tasks through the same tracking helper, preserving native grouping, Redo registration, result announcements and error presentation. The tab's undo manager uses this bridge. Tests consume that execution instead of replacing FileOperationQueue.onOperationFinish. Keep progress presentation and accepted-operation safety in their current owners.
+
+Use the domain glossary for the resolved tab destination, remote connection and Undo execution concepts. Update maintained technical documentation where the new ownership changes its explanation. No new protocol, dependency or configuration switch is needed.
+
+Edit and commit on Enigma, push to origin and synchronize a clean Foundry checkout through ff-only pulls before builds and checks. Every app or test change uses resources/scripts/build.sh on Foundry. After verification, install the intact signed Foundry app on Enigma once.
+
+### Approach Validation
+
+The existing refresh-authority and remote-operation reliability specs define the ownership and safety constraints. Existing tab transfer, restore, connection lifetime and Undo cases cover the observable workflows.
+
+Apple's [UndoManager handler](https://developer.apple.com/documentation/foundation/undomanager/registerundo%28withtarget%3Ahandler%3A%29) and [grouping rules](https://developer.apple.com/documentation/foundation/undomanager/groupsbyevent) retain the synchronous native command and its group semantics. Swift's [concurrency documentation](https://docs.swift.org/latest/documentation/the-swift-programming-language/concurrency/) supports retaining task handles and awaiting their results, with explicit responsibility for unstructured work. The new completion handle observes existing mutations rather than cancelling or replaying them when a waiter ends.
+
+The specialist review uses the local test-engineer and code-quality-reviewer briefs. Keep tests at the owning module's interface, with live Unix and Windows adapters only where transport assembly needs proof. Existing user-visible behavior supplies the UX contract. External user feedback does not resolve these internal ownership choices.
+
+### Risks
+
+- Tab state and its displayed listing can diverge if a path bypasses the tab transition. Remove the separate dictionaries and cover navigation, pending restoration and cross-pane movement.
+- Connection creation can complete after replacement or removal. Retain owner and generation checks and exercise stale completion and teardown through existing registry tests.
+- Native Undo groups can start several asynchronous reversals. Capture the group synchronously, await every captured task and preserve Redo registration, with explicit grouped-success and error checks.
+
+### Implementation Plan
+
+- [ ] **C1** Consolidate navigation and reconnect state in PaneTab, remove pane-owned remote dictionaries and update all tab callers and the domain glossary.
+- [ ] **C2** Move real remote connection assembly and resource registration into RemoteConnectionRegistry and route UI and recovery through it.
+- [ ] **C3** Add operation-specific native Undo execution results, integrate local and accepted Undo handlers and remove global callback interception from their tests.
+- [ ] **C4** Review the complete change, reconcile documentation and qualification traceability, deliver the verified signed app and archive this spec.
+
+## Testing
+
+All executable checks, fixtures and probes run on Foundry. Use existing tests where they cover the contract. Add only the module-level state and completion cases required to prove the newly exposed interfaces. Update Tests/TEST_LOG.md after every run and this spec after every completed step.
+
+- [ ] **T1** (C1) Run PaneTabTests and PaneViewControllerTests, including connected and pending tab transfer, history, breadcrumbs, remote header drop and restored selection and expansion.
+- [ ] **T2** (C2) Run RemoteHostSessionTests, RemoteConnectionStateStoreTests, RemoteConnectionTeardownTests and RestoredRemoteConnectionTests, adding focused owned-assembly cases where existing coverage does not cross that interface.
+- [ ] **T3** (C2) Run RemoteHostSessionLiveTests/testUnixPersistentSessionNegotiatesAndListsAfterReconnect and testWindowsSessionNegotiatesAndListsAfterReconnect individually through the production registry assembly.
+- [ ] **T4** (C3) Run OperationUndoManagerTests, AcceptedUndoTests, RemoteTrashUndoTests and FileOperationQueueTests, including grouped completion, error propagation, observer independence, conflict restoration, Redo and tab-owned history.
+- [ ] **T5** (C3) Run WindowsRemoteLiveTests/testCopyMoveUploadConflictAndUndoOnExistingTarget and testTrashRestoreBestEffort individually using the operation-specific completion handle.
+- [ ] **T6** (C1, C2, C3) Run guarded installed-smoke opening LOCAL_ROOT with UndoUITests/testTabScopedUndo, one repetition, and inspect its result.
+- [ ] **T7** (C1, C2, C3) Run guarded installed-smoke opening LOCAL_ROOT with PreviewWindowUITests/testMarkdownPreviewAlsoOpensInTheDetoursWindow, one repetition, and inspect the captured app.
+- [ ] **T8** (C4) After every targeted check is green, follow the project's required full-suite authorization and run the final Foundry suite with the established 26.02 Windows and full macOS RAR fixtures, excluding only the two separately proven GUI-only classes.
+- [ ] **T9** (C4) Run code-review against the review base, SwiftLint, documentation validation and the qualification matrix audit.
+- [ ] **T10** (C4) Verify the intact signed app on Foundry, install it on Enigma once and confirm the installed executable and signature.
+
+## Build Log
