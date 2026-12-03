@@ -2,6 +2,8 @@
 
 | Check | Commit | Result |
 | --- | --- | --- |
+| Release maintenance build and contracts, 2026-12-03 | `f5a382dc` | PASS on Foundry. The universal signed build completed in 7.971 seconds and all seven release-contract cases passed in a 4.341-second job. The notarized release artifact remains unchanged. |
+| Verified 1.18.0 delivery to Enigma, 2026-12-03 | `232438a2` | PASS. Transferred the intact signed archive, verified archive and executable hashes, and installed once. Detours relaunched once from Applications and remains running as 1.18.0. Strict signature verification passes. Installed executable SHA-256 is 4725d738369d8cf2230fac28257f8a9ba3b4aaa6ee83b1f338bf7bcf59954833. The copied DMG hash and release note match Foundry and the approved text. |
 | Notarized release artifact proof, 2026-12-03 | `232438a2` | PASS on Foundry in 7.140 seconds. Strict app and DMG signatures, both architectures, version, local annotated tag, image checksum and staple validation pass. Gatekeeper accepts the DMG and mounted app as Notarized Developer ID. The mounted executable matches the verified build, and its native UUID matches the final UI proof. Preserved an intact signed bundle archive and hash manifest for Enigma delivery. |
 | Local 1.18.0 release, 2026-12-03 | `232438a2` | PASS on Foundry in 134.180 seconds. Universal app and DMG signed successfully. Apple accepted notarization and the ticket was stapled. Created the local annotated v1.18.0 tag. Public publication was declined. |
 | Current disk-image creation command, 2026-12-03 | `232438a2` | PASS on Foundry in 5.582 seconds. Apple deprecated the old creation syntax. Its diskutil replacement produced a compressed image from the same release staging folder, and checksum verification passed. |

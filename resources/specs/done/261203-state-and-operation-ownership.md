@@ -2,7 +2,7 @@
 
 ## Meta
 
-- Status: In progress
+- Status: Implemented
 - Branch: cleanup/state-and-operation-ownership
 - Review base: 383656e4
 
@@ -29,7 +29,7 @@ Marco can move between local and remote folders, restore tabs and undo file work
 - [x] **A2** Opening or recovering a remote connection displays the correct host and folder on Unix and Windows.
 - [x] **A3** Copy, move and Trash Undo restore the recorded files, and each tab keeps its own Undo and Redo history.
 - [x] **A4** Each Undo finishes with its own success or failure, including grouped actions.
-- [ ] **A5** The signed app opens successfully on Foundry and its verified copy is installed on Enigma once.
+- [x] **A5** The signed app opens successfully on Foundry and its verified copy is installed on Enigma once.
 
 - [x] **A6** Detour D is the only installed app icon and Appearance does not offer an icon setting.
 - [x] **A7** The approved 1.18.0 release metadata, requirements and refreshed public screenshots are ready, with native 2x captures and complete Quick Open rows.
@@ -80,7 +80,7 @@ The specialist review uses the local test-engineer and code-quality-reviewer bri
 - [x] **C3** Add operation-specific native Undo execution results, integrate local and accepted Undo handlers and remove global callback interception from their tests.
 - [x] **C4** Make the approved Detour D artwork the sole bundled app icon and remove runtime icon selection, its settings and alternate asset bundling.
 - [x] **C5** Prepare the approved 1.18.0 metadata and release workflow, refresh required public screenshots on Foundry and reconcile the maintained release documentation.
-- [ ] **C6** Review the complete change, reconcile qualification traceability and complete final verification and delivery of the Foundry-signed app.
+- [x] **C6** Review the complete change, reconcile qualification traceability and complete final verification and delivery of the Foundry-signed app.
 - [x] **C7** Replace the seven public screenshots with native 2x Foundry captures. Stage a small set of real recent folders and search results so Quick Open shows complete rows without changing its approved layout. Preserve Foundry's visit history and restore the display setup after capture.
 - [x] **C8** Add prioritized batches around the existing tests, reuse one build and run independent batches concurrently. Select Windows coverage only for affected functionality. Stream failures and record batch and case timings without removing tests or assertions.
 - [x] **C9** Consolidate production sources, move generated root artifacts into ignored build storage and group maintained docs, assets and historical material. Repair package, build, release, qualification and documentation references.
@@ -98,7 +98,7 @@ All executable checks, fixtures and probes run on Foundry. Use existing tests wh
 - [x] **T7** (C1, C2, C3, C4) Run guarded installed-smoke opening LOCAL_ROOT with PreviewWindowUITests/testMarkdownPreviewAlsoOpensInTheDetoursWindow, one repetition, and inspect the captured app.
 - [x] **T8** (C6, C8, C9) Run the prioritized core and macOS/Linux batches and required focused installed checks. Record live Windows results separately from the release decision, following Marco's revised priorities.
 - [x] **T9** (C6) Run code-review against the review base, SwiftLint, documentation validation and the qualification matrix audit.
-- [ ] **T10** (C6) Verify the intact signed app on Foundry, install it on Enigma once and confirm the installed executable and signature.
+- [x] **T10** (C6) Verify the intact signed app on Foundry, install it on Enigma once and confirm the installed executable and signature.
 
 - [x] **T11** (C4) Verify the sole Detour D icon in the built catalog and installed app on Foundry. Run PreferencesTests/testRowBandingIgnoresRetiredIconSetting and guarded activation LOCAL_ROOT with QuietProUITests/testAppIconHasNoPreference and QuietProCaptureTests/testCaptureAppIcons individually. Confirm Appearance has no picker, old saved choices are ignored and the Dock and Finder show the approved artwork.
 - [x] **T12** (C5) Run ReleaseScriptTests and the existing guarded release captures individually, using opening LOCAL_ROOT with QuietProCaptureTests/testCaptureReleaseScenes, activation LINUX_TARGET with ReleaseQuickOpenCaptureTests/testCaptureRecentPlacesAndRemoteSearch, and activation LOCAL_ROOT with QuietProCaptureTests/testCaptureReleaseHostSuggestions. Include a two-page sample PDF in the release-scene capture to show the new native reader and thumbnails. Inspect the exported screenshots and current public assets, prove the universal release binary contains arm64 and x86_64 and record the concrete release requirements.
@@ -185,3 +185,5 @@ All executable checks, fixtures and probes run on Foundry. Use existing tests wh
 - **C9, T8 and T16** The relocated signed app passed the existing guarded Markdown preview case. It recorded one pass with no failures, skips, warnings or prompt events. Cleanup passed. Inspected its capture. Native release UUID is CF6337DB-A498-34C6-A304-C8B9B9628C8D. All 1532 non-Windows checks, 15 cache and release contracts, 13 runner checks and 72 local documentation links pass. The standalone guide is current and both public pages pass desktop and mobile inspection. Foundry history is restored byte for byte, both repository roots are clean of generated artifacts, and no task test process remains.
 
 - **D1 and A8** The local 1.18.0 release completed on main at 232438a2 in 134.180 seconds. Apple accepted notarization and the ticket is stapled. Strict signatures, both architectures, checksum, version and local annotated tag pass. Gatekeeper accepts the download and its mounted app. The native UUID matches the final UI proof. Public publication was declined. Replaced Apple's deprecated image-creation command and verified its replacement against the same staging folder. The release artifact remains unchanged.
+
+- **C6, A5 and T10** Installed the intact verified 1.18.0 app on Enigma and relaunched it once. Strict signature and executable hash checks pass, and the installed app remains running. The copied download and release note match Foundry and the approved text. The local annotated tag is retained on both Macs. Foundry history and display settings are restored, no task process remains, and temporary files are retained under the release evidence directory. The repository and documentation cleanup is complete. Public publication remains separate.
