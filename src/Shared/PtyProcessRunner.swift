@@ -142,9 +142,15 @@ public struct PtyProcessRunner: Sendable {
         }
         defer { close(primaryDescriptor) }
 
-        guard let replicaNamePointer = ttyname(replicaDescriptor) else {
+        #if canImport(Darwin)
+        // ttyname scans unrelated devices and can block on a stuck terminal.
+        let replicaNamePointer = ptsname(primaryDescriptor)
+        #else
+        let replicaNamePointer = ttyname(replicaDescriptor)
+        #endif
+        guard let replicaNamePointer else {
             close(replicaDescriptor)
-            throw systemError("ttyname")
+            throw systemError("PTY replica name")
         }
         let replicaPath = String(cString: replicaNamePointer)
         close(replicaDescriptor)
