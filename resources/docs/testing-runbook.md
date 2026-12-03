@@ -26,6 +26,8 @@ uv run --no-project python resources/scripts/test_batches.py run --filter 'PaneT
 
 The runner records the compiled source hash, streams failures and reports batch and case timings under `.build/test-batches`. Documentation-only commits reuse the compiled tests. A stale source hash requires another build. Empty selections and missing test results fail.
 
+When the selection includes independent RAR fixture qualification, supply `DETOURS_RAR_REFERENCE_7ZZ` with the established full macOS 7-Zip 26.02 executable. The runner checks that required input before launching a batch. Windows fixtures are needed only for selected Windows checks.
+
 XCTest batches use the compiled products directly because SwiftPM holds its build-directory lock throughout a test invocation. Swift Testing uses one filtered SwiftPM invocation. This retains the existing assertions and avoids several processes waiting on the same build lock. The execution options follow [SwiftPM's test command](https://github.com/swiftlang/swift-package-manager/blob/main/Sources/PackageManagerDocs/Documentation.docc/SwiftTest.md). Tests that share mutable state need isolation before they can run together, as [Swift's testing guidance](https://docs.swift.org/latest/documentation/testing/migratingfromxctest/) explains.
 
 ## Objective

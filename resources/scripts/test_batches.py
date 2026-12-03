@@ -124,7 +124,7 @@ def select_batches(plan, profile, pattern=None):
 
 def batch_command(batch, project=PROJECT):
     if batch.library == "swift-testing":
-        pattern = "^(?:" + "|".join(re.escape(test.replace(".", "/", 1)) for test in batch.tests) + ")$"
+        pattern = "^(?:" + "|".join(re.escape(test) for test in batch.tests) + ")(?:/|$)"
         return ["swift", "test", "--skip-build", "--disable-xctest", "--enable-swift-testing", "--filter", pattern]
     modules = {test.split(".", 1)[0] for test in batch.tests}
     if len(modules) != 1:
@@ -133,6 +133,14 @@ def batch_command(batch, project=PROJECT):
     if not bundle.is_dir():
         raise ValueError(f"Missing compiled test bundle {bundle}")
     return ["xcrun", "xctest", "-XCTest", ",".join(batch.tests), str(bundle)]
+
+
+def validate_inputs(batches, environment):
+    selected = {test for batch in batches for test in batch.tests}
+    if any("RarFixtureTests/testPinnedInputsMatchIndependentReferences" in test for test in selected):
+        reference = environment.get("DETOURS_RAR_REFERENCE_7ZZ")
+        if not reference or not Path(reference).is_file() or not os.access(reference, os.X_OK):
+            raise ValueError("Set DETOURS_RAR_REFERENCE_7ZZ to the qualified full 7-Zip executable before this selection")
 
 
 async def execute_batches(batches, directory, jobs=2, command_factory=batch_command, emit=print, timeout=600):
@@ -275,6 +283,7 @@ def main():
         print(f"{'SELECT' if batch.name in chosen else 'SEPARATE'} {batch.name} {len(batch.tests)} tests", flush=True)
     if args.command == "plan":
         return 0
+    validate_inputs(batches, os.environ)
     directory = STORAGE / (time.strftime("%Y%m%d-%H%M%S") + f"-{os.getpid()}")
     directory.mkdir()
     result = asyncio.run(execute_batches(batches, directory, jobs=args.jobs))
