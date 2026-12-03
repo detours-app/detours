@@ -18,7 +18,7 @@ extension FileOperationQueueTests {
         let prefix = "detours-undo-\(UUID().uuidString)"
         defer { cleanUpOwnedTrashEntries(prefix: prefix) }
         let file = try createTestFile(in: temp, name: "\(prefix).txt", content: "deleted item")
-        let manager = UndoManager()
+        let manager = OperationUndoManager()
         manager.groupsByEvent = false
         manager.beginUndoGrouping()
         if heavy {
@@ -30,10 +30,12 @@ extension FileOperationQueueTests {
         try Data("competing item".utf8).write(to: file)
 
         manager.undo()
+        try await XCTUnwrap(manager.lastExecution).value
         let restored = temp.appendingPathComponent("\(prefix) 2.txt")
         XCTAssertEqual(try String(contentsOf: restored, encoding: .utf8), "deleted item")
         XCTAssertTrue(manager.canRedo)
         manager.redo()
+        try await XCTUnwrap(manager.lastExecution).value
 
         XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), "competing item")
         XCTAssertFalse(FileManager.default.fileExists(atPath: restored.path))
@@ -122,7 +124,7 @@ extension FileOperationQueueTests {
         defer { cleanupTempDirectory(temp) }
 
         let file = try createTestFile(in: temp, name: "a.txt")
-        let undoManager = UndoManager()
+        let undoManager = OperationUndoManager()
 
         try await FileOperationQueue.shared.delete(items: [file], undoManager: undoManager)
 
@@ -144,7 +146,7 @@ extension FileOperationQueueTests {
         let file1 = try createTestFile(in: temp, name: "a.txt")
         let file2 = try createTestFile(in: temp, name: "b.txt")
         let file3 = try createTestFile(in: temp, name: "c.txt")
-        let undoManager = UndoManager()
+        let undoManager = OperationUndoManager()
 
         try await FileOperationQueue.shared.delete(items: [file1, file2, file3], undoManager: undoManager)
 
@@ -168,7 +170,7 @@ extension FileOperationQueueTests {
 
         let file = try createTestFile(in: temp, name: "a.txt")
         let dest = try createTestFolder(in: temp, name: "Dest")
-        let undoManager = UndoManager()
+        let undoManager = OperationUndoManager()
 
         let copied = try await FileOperationQueue.shared.copy(items: [file], to: dest, undoManager: undoManager)
 
@@ -190,7 +192,7 @@ extension FileOperationQueueTests {
 
         let file = try createTestFile(in: temp, name: "a.txt")
         let dest = try createTestFolder(in: temp, name: "Dest")
-        let undoManager = UndoManager()
+        let undoManager = OperationUndoManager()
 
         let moved = try await FileOperationQueue.shared.move(items: [file], to: dest, undoManager: undoManager)
 
@@ -214,7 +216,7 @@ extension FileOperationQueueTests {
         let source = try createTestFile(in: sourceDirectory, name: "same.txt", content: "new")
         let destination = try createTestFile(in: destinationDirectory, name: "same.txt", content: "original")
         let queue = FileOperationQueue.shared
-        let undoManager = UndoManager()
+        let undoManager = OperationUndoManager()
         queue.conflictChoiceOverrideForTesting = .replace
         defer { queue.conflictChoiceOverrideForTesting = nil }
 
@@ -290,7 +292,7 @@ extension FileOperationQueueTests {
         XCTAssertTrue(try replacementFallbacks(in: destinationDirectory).isEmpty)
 
         queue.moveReplacementCancellationProbeForTesting = nil
-        let undoManager = UndoManager()
+        let undoManager = OperationUndoManager()
         _ = try await queue.move(items: [source], to: destinationDirectory, undoManager: undoManager)
         XCTAssertFalse(FileManager.default.fileExists(atPath: source.path))
         XCTAssertEqual(try String(contentsOf: destination, encoding: .utf8), "new")
@@ -344,7 +346,7 @@ extension FileOperationQueueTests {
         XCTAssertEqual(try String(contentsOf: destination, encoding: .utf8), "original")
 
         queue.moveReplacementCancellationProbeForTesting = nil
-        let undoManager = UndoManager()
+        let undoManager = OperationUndoManager()
         _ = try await queue.move(items: [source], to: destinationDirectory, undoManager: undoManager)
         XCTAssertFalse(FileManager.default.fileExists(atPath: source.path))
         XCTAssertEqual(try Data(contentsOf: destination), newPayload)
@@ -361,7 +363,7 @@ extension FileOperationQueueTests {
         defer { cleanupTempDirectory(temp) }
 
         let file = try createTestFile(in: temp, name: "a.txt")
-        let undoManager = UndoManager()
+        let undoManager = OperationUndoManager()
 
         let duplicates = try await FileOperationQueue.shared.duplicate(items: [file], undoManager: undoManager)
 
@@ -381,7 +383,7 @@ extension FileOperationQueueTests {
         let temp = try createTempDirectory()
         defer { cleanupTempDirectory(temp) }
 
-        let undoManager = UndoManager()
+        let undoManager = OperationUndoManager()
         let folder = try await FileOperationQueue.shared.createFolder(in: temp, name: "NewFolder", undoManager: undoManager)
 
         XCTAssertTrue(FileManager.default.fileExists(atPath: folder.path))
@@ -398,7 +400,7 @@ extension FileOperationQueueTests {
         defer { cleanupTempDirectory(temp) }
 
         let file = try createTestFile(in: temp, name: "a.txt", content: "original")
-        let undoManager = UndoManager()
+        let undoManager = OperationUndoManager()
 
         try await FileOperationQueue.shared.delete(items: [file], undoManager: undoManager)
         XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
@@ -421,7 +423,7 @@ extension FileOperationQueueTests {
 
         let fileA = try createTestFile(in: temp, name: "a.txt")
         let fileB = try createTestFile(in: temp, name: "b.txt")
-        let undoManager = UndoManager()
+        let undoManager = OperationUndoManager()
 
         // Delete A, then B
         try await FileOperationQueue.shared.delete(items: [fileA], undoManager: undoManager)
@@ -446,8 +448,8 @@ extension FileOperationQueueTests {
         defer { cleanupTempDirectory(temp) }
 
         let file = try createTestFile(in: temp, name: "a.txt")
-        let undoManager1 = UndoManager()
-        let undoManager2 = UndoManager()
+        let undoManager1 = OperationUndoManager()
+        let undoManager2 = OperationUndoManager()
 
         // Register undo on undoManager1
         try await FileOperationQueue.shared.delete(items: [file], undoManager: undoManager1)
@@ -464,7 +466,7 @@ extension FileOperationQueueTests {
         defer { cleanupTempDirectory(temp) }
 
         let file = try createTestFile(in: temp, name: "a.txt")
-        let undoManager = UndoManager()
+        let undoManager = OperationUndoManager()
 
         try await FileOperationQueue.shared.delete(items: [file], undoManager: undoManager)
         XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
@@ -483,7 +485,7 @@ extension FileOperationQueueTests {
         let file1 = try createTestFile(in: temp, name: "a.txt")
         let file2 = try createTestFile(in: temp, name: "b.txt")
         let file3 = try createTestFile(in: temp, name: "c.txt")
-        let undoManager = UndoManager()
+        let undoManager = OperationUndoManager()
 
         // Delete all three files
         try await FileOperationQueue.shared.delete(items: [file1], undoManager: undoManager)
@@ -509,7 +511,7 @@ extension FileOperationQueueTests {
         let temp = try createTempDirectory()
         defer { cleanupTempDirectory(temp) }
 
-        let undoManager = UndoManager()
+        let undoManager = OperationUndoManager()
 
         // Create folder without passing undoManager
         let folder = try await FileOperationQueue.shared.createFolder(in: temp, name: "NewFolder", undoManager: nil)

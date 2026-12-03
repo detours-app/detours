@@ -277,7 +277,7 @@ extension FileOperationQueue {
                 do {
                     try target.recycleSync(items: duplicatedFiles)
                 } catch {
-                    target.presentError(error)
+                    target.presentUndoError(error, using: undoManager)
                 }
             }
             let actionName = successes.count == 1 ? "Duplicate \"\(successes[0].lastPathComponent)\"" : "Duplicate \(successes.count) Items"
@@ -409,7 +409,7 @@ extension FileOperationQueue {
                     do {
                         try target.recycleSync(items: [createdFolder])
                     } catch {
-                        target.presentError(error)
+                        target.presentUndoError(error, using: undoManager)
                     }
                 }
                 undoManager.setActionName("New Folder")
@@ -444,7 +444,7 @@ extension FileOperationQueue {
                     do {
                         try target.recycleSync(items: [createdFile])
                     } catch {
-                        target.presentError(error)
+                        target.presentUndoError(error, using: undoManager)
                     }
                 }
                 undoManager.setActionName("New File")

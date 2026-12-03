@@ -204,7 +204,7 @@ extension FileOperationQueue {
                 )
                 target.announceRestored(displacedItems.map(\.original))
             } catch {
-                target.presentError(error)
+                target.presentUndoError(error, using: undoManager)
             }
         }
         undoManager.setActionName("Extract \"\(archive.lastPathComponent)\"")

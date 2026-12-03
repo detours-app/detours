@@ -109,7 +109,7 @@ extension FileOperationQueue {
                     )
                     target.announceRestored(displacedItems.map(\.original))
                 } catch {
-                    target.presentError(error)
+                    target.presentUndoError(error, using: undoManager)
                 }
             }
             let actionName = successes.count == 1
@@ -212,7 +212,7 @@ extension FileOperationQueue {
                     }
                     target.announceRestored(movedItems.map(\.source))
                 } catch {
-                    target.presentError(error)
+                    target.presentUndoError(error, using: undoManager)
                 }
             }
             let actionName = successes.count == 1 ? "Move \"\(successes[0].destination.lastPathComponent)\"" : "Move \(successes.count) Items"
@@ -257,7 +257,7 @@ extension FileOperationQueue {
                 do {
                     try target.recycleSync(items: duplicatedFiles)
                 } catch {
-                    target.presentError(error)
+                    target.presentUndoError(error, using: undoManager)
                 }
             }
             let actionName = successes.count == 1 ? "Duplicate \"\(successes[0].lastPathComponent)\"" : "Duplicate \(successes.count) Items"
@@ -302,11 +302,11 @@ extension FileOperationQueue {
                         do {
                             try target2.recycleSync(items: restoredURLs)
                         } catch {
-                            target2.presentError(error)
+                            target2.presentUndoError(error, using: undoManager)
                         }
                     }
                 } catch {
-                    target.presentError(error)
+                    target.presentUndoError(error, using: undoManager)
                 }
             }
             let actionName = successes.count == 1 ? "Delete \"\(successes[0].original.lastPathComponent)\"" : "Delete \(successes.count) Items"
@@ -336,7 +336,7 @@ extension FileOperationQueue {
                 do {
                     try target.recycleSync(items: [createdFolder])
                 } catch {
-                    target.presentError(error)
+                    target.presentUndoError(error, using: undoManager)
                 }
             }
             undoManager.setActionName("New Folder")
@@ -364,7 +364,7 @@ extension FileOperationQueue {
                 do {
                     try target.recycleSync(items: [createdFile])
                 } catch {
-                    target.presentError(error)
+                    target.presentUndoError(error, using: undoManager)
                 }
             }
             undoManager.setActionName("New File")

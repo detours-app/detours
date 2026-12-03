@@ -24,12 +24,10 @@ extension FileOperationQueue {
             if try await coordinator.takeUndoRegistration(item.identity.id) != nil { registered = true }
         }
         guard registered else { return }
-        undoManager.registerUndo(withTarget: self) { target in
-            Task { @MainActor in
-                do {
-                    let reversed = try await target.undoAcceptedOperation(result, removingCreatedItem: removingCreatedItem)
-                    target.announceRestored(try await target.acceptedLocations(reversed))
-                } catch { target.presentError(error) }
+        undoManager.registerUndo(withTarget: self) { [weak undoManager] target in
+            target.performAsyncUndo(using: undoManager) {
+                let reversed = try await target.undoAcceptedOperation(result, removingCreatedItem: removingCreatedItem)
+                target.announceRestored(try await target.acceptedLocations(reversed))
             }
         }
         undoManager.setActionName(name)

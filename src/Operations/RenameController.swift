@@ -200,15 +200,11 @@ final class RenameController: NSObject, NSTextFieldDelegate {
                     // Register undo for "New Folder" with original name
                     let createdLocation = item.location
                     undoManager.registerUndo(withTarget: FileOperationQueue.shared) { target in
-                        Task { @MainActor in
-                            do {
-                                try await PaneFileOperationCoordinator.shared.perform(
-                                    affecting: [createdLocation.deletingLastPathComponent()]
-                                ) {
-                                    try await target.delete(items: [createdLocation], undoManager: nil)
-                                }
-                            } catch {
-                                target.presentError(error)
+                        target.performAsyncUndo(using: undoManager) {
+                            try await PaneFileOperationCoordinator.shared.perform(
+                                affecting: [createdLocation.deletingLastPathComponent()]
+                            ) {
+                                try await target.delete(items: [createdLocation], undoManager: nil)
                             }
                         }
                     }
@@ -251,15 +247,11 @@ final class RenameController: NSObject, NSTextFieldDelegate {
                     // For new folders: undo trashes the folder (synchronous)
                     let createdLocation = newLocation
                     undoManager?.registerUndo(withTarget: FileOperationQueue.shared) { target in
-                        Task { @MainActor in
-                            do {
-                                try await PaneFileOperationCoordinator.shared.perform(
-                                    affecting: [createdLocation.deletingLastPathComponent()]
-                                ) {
-                                    try await target.delete(items: [createdLocation], undoManager: nil)
-                                }
-                            } catch {
-                                target.presentError(error)
+                        target.performAsyncUndo(using: undoManager) {
+                            try await PaneFileOperationCoordinator.shared.perform(
+                                affecting: [createdLocation.deletingLastPathComponent()]
+                            ) {
+                                try await target.delete(items: [createdLocation], undoManager: nil)
                             }
                         }
                     }
@@ -269,19 +261,15 @@ final class RenameController: NSObject, NSTextFieldDelegate {
                     // other: it enters through the coordinator so watcher work
                     // holds until the rename-back lands.
                     undoManager?.registerUndo(withTarget: FileOperationQueue.shared) { target in
-                        Task { @MainActor in
-                            do {
-                                try await PaneFileOperationCoordinator.shared.perform(
-                                    affecting: [newLocation.deletingLastPathComponent()]
-                                ) {
-                                    if let oldURL {
-                                        try FileManager.default.moveItem(at: newURL, to: oldURL)
-                                    }
+                        target.performAsyncUndo(using: undoManager) {
+                            try await PaneFileOperationCoordinator.shared.perform(
+                                affecting: [newLocation.deletingLastPathComponent()]
+                            ) {
+                                if let oldURL {
+                                    try FileManager.default.moveItem(at: newURL, to: oldURL)
                                 }
-                                target.announceRestored([oldLocation])
-                            } catch {
-                                target.presentError(error)
                             }
+                            target.announceRestored([oldLocation])
                         }
                     }
                     undoManager?.setActionName("Rename")

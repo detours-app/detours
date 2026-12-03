@@ -8,7 +8,7 @@
 | **Tab destination** | The local folder, iCloud listing or remote host and path belonging to a tab, including a remote destination awaiting connection. | - | Local fallback URL | src/Panes/PaneTab.swift |
 | **Remote connection** | The owned session and browsing resources for one saved host, shared by its panes and active file work. | - | Window connection | src/Remote/RemoteConnectionRegistry.swift |
 | **Accepted operation** | A recorded file mutation whose intent, identity and receipts establish what work was authorized and what completed. | - | Transport request | src/Operations/RemoteOperationCoordinator.swift |
-| **Undo execution** | The asynchronous reverse work started by one native Undo or Redo command, with its own completion result. | - | Queue completion | src/Operations/FileOperationQueue+AcceptedUndo.swift |
+| **Undo execution** | The asynchronous reverse work started by one native Undo or Redo command, with its own completion result. | - | Queue completion | src/Operations/OperationUndoManager.swift |
 
 ### Relationships
 

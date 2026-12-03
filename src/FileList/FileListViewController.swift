@@ -168,7 +168,7 @@ final class FileListViewController: NSViewController, FileListKeyHandling, QLPre
     let noMatchesLabel = NSTextField(labelWithString: "No matches")
 
     // Tab-scoped undo manager (each tab has its own undo stack)
-    private let tabUndoManager = UndoManager()
+    private let tabUndoManager = OperationUndoManager()
 
     override var undoManager: UndoManager? {
         tabUndoManager
