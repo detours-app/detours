@@ -31,6 +31,9 @@ Marco can move between local and remote folders, restore tabs and undo file work
 - [x] **A4** Each Undo finishes with its own success or failure, including grouped actions.
 - [ ] **A5** The signed app opens successfully on Foundry and its verified copy is installed on Enigma once.
 
+- [ ] **A6** Detour D is the sole installed app icon and Appearance offers no icon setting.
+- [ ] **A7** The public release requirements and any required refreshed screenshots are ready for the release decision.
+
 ### Out of scope
 
 New controls, visual redesign, new connection protocols, changes to file-recovery rules, releases and infrastructure changes.
@@ -113,3 +116,5 @@ All executable checks, fixtures and probes run on Foundry. Use existing tests wh
 - **C4 implementation** The approved Detour D artwork now supplies the bundle icon with its existing native rendering settings. Removed the icon picker, saved icon choice, runtime replacement and switch-only diagnostics. Old saved values are ignored without changing other settings. Alternate concept files remain historical references and are no longer bundled. README and guide branding use the same D artwork.
 
 - **Windows verification correction** Recorded the required atticus-vm status/start rule in AGENTS.md. Repeated all three Windows cases after independently confirming the guest running and Foundry reaching DETOURS-WINDOWS at 10.10.1.24. Trash passed in 32.271 seconds, copy and move in 128.086 seconds and production reconnect in 11.498 seconds, all with zero failures or skips. Earlier runner output is retained with its missing VM-state check identified.
+
+- **C4 proof so far** The signed sole-icon build passes. Removed one stale shared test-reset assignment found by compilation, then the focused preferences case passed. Inspected all six native appearance exports and verified the compiled catalog and signature. Corrected the preview CLI path using the selected Xcode and regenerated the 73-section guide on Foundry. Installed-app icon and navigation journeys follow.
