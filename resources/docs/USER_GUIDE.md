@@ -4,7 +4,7 @@
 
 Find files, inspect their contents, and work across folders and SSH hosts without leaving your file manager.
 
-This guide covers Detours version 1.18.0, reviewed on 3 December 2026. Shortcuts below are the defaults. Preferences lets you change the main actions.
+This guide covers Detours version 1.18.1, reviewed on 8 December 2026. Shortcuts below are the defaults. Preferences lets you change the main actions.
 
 ---
 
@@ -309,6 +309,8 @@ Share files via AirDrop and other system sharing services:
 ### Disk Images
 
 Opening `.dmg`, `.sparsebundle`, `.sparseimage`, or `.iso` files (via Cmd-P, double-click, or Enter) mounts them and navigates the pane to the mounted volume. For encrypted disk images, the pane navigates after the password dialog completes.
+
+Click the eject button beside a mounted disk in the sidebar to eject it. If ejection fails, Detours explains the reported reason and suggests what to try next. When macOS supplies no specific reason, the dialog suggests Disk Utility for more information.
 
 Drag an app onto the mounted image's Applications link to copy it into Applications. Detours uses the link's destination to choose copy or move, so a normal drag from a read-only image leaves the source app on the image untouched.
 
