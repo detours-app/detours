@@ -34,17 +34,9 @@ extension MainSplitViewController: SidebarDelegate {
                 // NSWorkspace.unmountAndEjectDevice doesn't fully detach disk images
                 if let deviceToDetach = Self.diskImageDevice(for: volumeURL) {
                     let process = Process()
-                    process.executableURL = URL(fileURLWithPath: "/usr/bin/hdiutil")
-                    process.arguments = ["detach", deviceToDetach]
-                    try process.run()
-                    process.waitUntilExit()
-                    if process.terminationStatus != 0 {
-                        throw NSError(
-                            domain: "Detours",
-                            code: Int(process.terminationStatus),
-                            userInfo: [NSLocalizedDescriptionKey: "hdiutil detach failed"]
-                        )
-                    }
+                    process.executableURL = URL(fileURLWithPath: "/usr/sbin/diskutil")
+                    process.arguments = ["eject", deviceToDetach]
+                    try VolumeEjectionError.run(process)
                 } else if isNetwork {
                     // Use diskutil for network volumes - handles busy volumes better
                     try Self.unmountWithDiskutil(volumeURL)
@@ -53,10 +45,10 @@ extension MainSplitViewController: SidebarDelegate {
                 }
             } catch {
                 await MainActor.run {
-                    logger.error("Failed to eject volume: \(error.localizedDescription)")
+                    logger.error("Failed to eject volume: \(String(describing: error))")
                     let alert = NSAlert()
                     alert.messageText = "Could not eject \"\(volumeName)\""
-                    alert.informativeText = error.localizedDescription
+                    alert.informativeText = VolumeEjectionError.message(for: error)
                     alert.alertStyle = .warning
                     alert.addButton(withTitle: "OK")
                     alert.runModal()
@@ -69,23 +61,15 @@ extension MainSplitViewController: SidebarDelegate {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/sbin/diskutil")
         process.arguments = ["unmount"] + (force ? ["force"] : []) + [url.path]
-        let pipe = Pipe()
-        process.standardError = pipe
-        try process.run()
-        process.waitUntilExit()
-        if process.terminationStatus != 0 {
+        do {
+            try VolumeEjectionError.run(process)
+        } catch let error as VolumeEjectionError {
             // If regular unmount failed and we haven't tried force yet, try with force
             if !force {
                 try unmountWithDiskutil(url, force: true)
                 return
             }
-            let errorData = pipe.fileHandleForReading.readDataToEndOfFile()
-            let errorMessage = String(data: errorData, encoding: .utf8) ?? "Unknown error"
-            throw NSError(
-                domain: "Detours",
-                code: Int(process.terminationStatus),
-                userInfo: [NSLocalizedDescriptionKey: errorMessage.trimmingCharacters(in: .whitespacesAndNewlines)]
-            )
+            throw error
         }
     }
 
@@ -107,6 +91,7 @@ extension MainSplitViewController: SidebarDelegate {
                     // Use diskutil for network volumes - handles busy volumes better
                     try Self.unmountWithDiskutil(volume.url)
                 } catch {
+                    logger.error("Failed to eject server volume: \(String(describing: error))")
                     errors.append((volume.name, error))
                 }
             }
@@ -116,10 +101,12 @@ extension MainSplitViewController: SidebarDelegate {
                     let alert = NSAlert()
                     if errors.count == 1 {
                         alert.messageText = "Could not eject \"\(errors[0].0)\""
-                        alert.informativeText = errors[0].1.localizedDescription
+                        alert.informativeText = VolumeEjectionError.message(for: errors[0].1)
                     } else {
                         alert.messageText = "Could not eject \(errors.count) volumes"
-                        alert.informativeText = errors.map { $0.0 }.joined(separator: ", ")
+                        alert.informativeText = errors.map {
+                            "\($0.0) - \(VolumeEjectionError.message(for: $0.1))"
+                        }.joined(separator: "\n\n")
                     }
                     alert.alertStyle = .warning
                     alert.addButton(withTitle: "OK")
@@ -139,9 +126,8 @@ extension MainSplitViewController: SidebarDelegate {
 
         do {
             try process.run()
-            process.waitUntilExit()
-
             let data = pipe.fileHandleForReading.readDataToEndOfFile()
+            process.waitUntilExit()
             guard let plist = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
                   let images = plist["images"] as? [[String: Any]] else {
                 return nil
