@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.18.1 - 2026-12-08
+
+### Fixes
+
+- Eject failures explain when a disk is busy, space is insufficient or access is denied, with advice on what to try next.
+- Disk images use the current macOS eject command. Failed ejects retain diagnostic details for troubleshooting.
+
 ## 1.18.0 - 2026-12-03
 
 Detours 1.18.0 adds a native PDF reader, improves Quick Open and makes file restoration and remote tabs more reliable.
