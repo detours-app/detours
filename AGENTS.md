@@ -116,7 +116,7 @@ Bounded single-case and blocking XCUI commands on Foundry do not need a separate
 ### Documentation
 
 - Docs live in `resources/docs/`
-- Use `/update-docs` skill - don't manually edit CHANGELOG.md
+- Use `/docs-update` to reconcile maintained documentation. Use `/release` for versioned changelog entries.
 
 ### App Icon
 

@@ -38,11 +38,11 @@ Evidence: [tabs](../../specs/done/260105-stage2-tabs.md), [quick navigation](../
 
 ### Understand files before opening another application
 
-Space previews code, rendered Markdown and HTML, images, delimited tables, Word documents and Excel spreadsheets. Git markers add working-tree context directly to file rows. These capabilities let the user identify the right content before copying, moving, opening or sending it.
+Space previews PDFs, code, rendered Markdown and HTML, images, delimited tables, Word documents and Excel spreadsheets. Git markers add working-tree context directly to file rows. These capabilities let the user identify the right content before copying, moving, opening or sending it.
 
 The data and document previews deserve prominent screenshots. A CSV displayed as an actual table makes the benefit visible without a paragraph of explanation. Rendered Markdown demonstrates a different kind of content and avoids presenting Detours as only an office-document browser.
 
-Do not imply that previews replace Word or Excel. DOCX previews render supported document content; XLSX previews show the first visible worksheet using available cell values. They are not document editors, full workbook navigation or a calculation engine. PDF and other system-supported formats can use macOS preview services. Remote previews have a size limit.
+Do not imply that previews replace Word or Excel. DOCX previews render supported document content. XLSX previews show the first visible worksheet using available cell values. They are not document editors, full workbook navigation or a calculation engine. PDFs use Detours' native reader with page thumbnails and zoom. Unsupported formats use macOS Quick Look. Remote previews have a size limit.
 
 Evidence: [native text previews](../../specs/done/260617-detours-native-text-previews.md), [data and document previews](../../specs/done/260811-data-and-document-previews.md), [preview behaviour](../architecture/text-previews.md), and the current [user guide](../USER_GUIDE.md).
 
@@ -96,15 +96,16 @@ Detours should present its particular combination through observable workflows. 
 
 The correction is not a longer slogan. It is a clear opening, ordered evidence and screenshots that show what the words mean.
 
-## GitHub page structure
+## Current GitHub page structure
 
-1. Detour D icon, Detours name, a brief benefit-led introduction, download and documentation links, platform requirement and free/open-source status.
+1. Teal "d" icon, Detours name, a brief benefit-led introduction, download and documentation links, platform requirement and free/open-source status.
 2. Main workspace screenshot showing two populated striped panes, independent tabs, an expanded folder and Git status. Start with everyday local work.
-3. Navigation section with Cmd-P and a concise explanation of tabs, expansion and filtering.
-4. Preview section with a readable data table and rendered Markdown. Describe Office support without implying full application fidelity.
-5. Organisation section covering cross-pane operations, per-tab undo, result selection, archives and Duplicate Structure.
-6. Remote section with Cmd-K, existing SSH configuration, supported-host link and a concise account of the shared workflow.
-7. Native Mac integration, appearance and session continuity, followed by installation, collapsible shortcuts/build information, feedback and license.
+3. Remote section with Cmd-K, existing SSH configuration, supported-host link and a concise account of the shared workflow.
+4. Navigation section with Cmd-P, recent places and remote search.
+5. Preview section showing the native PDF reader, a readable data table and rendered Markdown, with the limits of Office support explained.
+6. Archive creation, encryption and RAR extraction.
+7. Per-tab undo, Git status, Duplicate Structure and independent small operations.
+8. Native Mac integration, appearance and session continuity, followed by installation, collapsible shortcuts/build information, feedback and license.
 
 Keep the page recognisably a GitHub README. Do not depend on custom website components, scripted interactions or CSS that GitHub will remove. The local HTML preview must present the same content and images as the draft README, not a separate marketing design.
 

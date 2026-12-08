@@ -31,7 +31,7 @@ Reconcile and commit the release documentation on Enigma. Push `main` to `origin
 
 Run the docs reconciliation before every release:
 
-Invoke `$update-docs` on Enigma. From the checkout, push and sync.
+Invoke `$docs-update` on Enigma. From the checkout, push and sync.
 
 ```bash
 cd ~/dev/apps/detours
@@ -55,7 +55,7 @@ Background launchers preserve the normal shell's `PATH`, `LANG` and `LC_ALL`. Th
 
 The script reads the version from the root `VERSION` file and:
 
-1. Verifies the `$update-docs` preflight for the current clean commit
+1. Verifies the docs reconciliation confirmation for the current clean commit
 2. Builds a universal release binary for Apple Silicon and Intel
 3. Creates a DMG with the app and Applications symlink
 4. Signs the DMG with the Developer ID Application identity
@@ -84,7 +84,7 @@ The README and standalone guide use `resources/icons/Detours.png`, the approved 
 ## Pre-release Checklist
 
 - [ ] Required focused checks pass on Foundry. The full suite follows the approval required by the testing runbook
-- [ ] `$update-docs` run and `resources/scripts/confirm-update-docs.sh` completed for the release commit
+- [ ] `$docs-update` run and `resources/scripts/confirm-update-docs.sh` completed for the release commit
 - [ ] `resources/docs/CHANGELOG.md` has a section for this version and date. Add a versioned section for the release because the changelog has no "Unreleased" heading
 - [ ] `VERSION` file bumped (single source of truth - build.sh reads this)
 - [ ] Build succeeds in universal release mode and `lipo -archs` reports arm64 and x86_64
