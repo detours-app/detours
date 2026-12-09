@@ -1,9 +1,6 @@
 import AppKit
-import os.log
 
 // MARK: - SidebarDelegate
-
-private let logger = Logger(subsystem: "com.detours", category: "split")
 
 extension MainSplitViewController: SidebarDelegate {
     func sidebarDidSelectItem(_ item: SidebarItem) {
@@ -25,132 +22,18 @@ extension MainSplitViewController: SidebarDelegate {
     }
 
     func sidebarDidRequestEject(_ volume: VolumeInfo) {
-        let volumeURL = volume.url
-        let volumeName = volume.name
-        let isNetwork = volume.isNetwork
         Task.detached {
-            do {
-                // Check if this volume is a disk image (DMG, sparsebundle, etc.)
-                // NSWorkspace.unmountAndEjectDevice doesn't fully detach disk images
-                if let deviceToDetach = Self.diskImageDevice(for: volumeURL) {
-                    let process = Process()
-                    process.executableURL = URL(fileURLWithPath: "/usr/sbin/diskutil")
-                    process.arguments = ["eject", deviceToDetach]
-                    try VolumeEjectionError.run(process)
-                } else if isNetwork {
-                    // Use diskutil for network volumes - handles busy volumes better
-                    try Self.unmountWithDiskutil(volumeURL)
-                } else {
-                    try NSWorkspace.shared.unmountAndEjectDevice(at: volumeURL)
-                }
-            } catch {
-                await MainActor.run {
-                    logger.error("Failed to eject volume: \(String(describing: error))")
-                    let alert = NSAlert()
-                    alert.messageText = "Could not eject \"\(volumeName)\""
-                    alert.informativeText = VolumeEjectionError.message(for: error)
-                    alert.alertStyle = .warning
-                    alert.addButton(withTitle: "OK")
-                    alert.runModal()
-                }
-            }
-        }
-    }
-
-    private nonisolated static func unmountWithDiskutil(_ url: URL, force: Bool = false) throws {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/sbin/diskutil")
-        process.arguments = ["unmount"] + (force ? ["force"] : []) + [url.path]
-        do {
-            try VolumeEjectionError.run(process)
-        } catch let error as VolumeEjectionError {
-            // If regular unmount failed and we haven't tried force yet, try with force
-            if !force {
-                try unmountWithDiskutil(url, force: true)
-                return
-            }
-            throw error
+            let failures = VolumeEjector.eject(volume)
+            await VolumeEjector.presentFailures(failures)
         }
     }
 
     func sidebarDidRequestEjectServer(host: String) {
-        // Find all volumes from this server and eject them
-        let volumes = VolumeMonitor.shared.volumes.filter { volume in
-            guard let volumeHost = volume.serverHost else { return false }
-            return volumeHost.lowercased() == host.lowercased() ||
-                   volumeHost.lowercased().hasPrefix(host.lowercased() + ".") ||
-                   host.lowercased().hasPrefix(volumeHost.lowercased() + ".")
-        }
-
-        guard !volumes.isEmpty else { return }
-
+        let mountedVolumes = VolumeMonitor.shared.volumes
         Task.detached {
-            var errors: [(String, Error)] = []
-            for volume in volumes {
-                do {
-                    // Use diskutil for network volumes - handles busy volumes better
-                    try Self.unmountWithDiskutil(volume.url)
-                } catch {
-                    logger.error("Failed to eject server volume: \(String(describing: error))")
-                    errors.append((volume.name, error))
-                }
-            }
-
-            if !errors.isEmpty {
-                await MainActor.run {
-                    let alert = NSAlert()
-                    if errors.count == 1 {
-                        alert.messageText = "Could not eject \"\(errors[0].0)\""
-                        alert.informativeText = VolumeEjectionError.message(for: errors[0].1)
-                    } else {
-                        alert.messageText = "Could not eject \(errors.count) volumes"
-                        alert.informativeText = errors.map {
-                            "\($0.0) - \(VolumeEjectionError.message(for: $0.1))"
-                        }.joined(separator: "\n\n")
-                    }
-                    alert.alertStyle = .warning
-                    alert.addButton(withTitle: "OK")
-                    alert.runModal()
-                }
-            }
+            let failures = VolumeEjector.ejectServer(host: host, mountedVolumes: mountedVolumes)
+            await VolumeEjector.presentFailures(failures)
         }
-    }
-
-    /// Returns the device identifier to detach if the volume is a disk image, nil otherwise
-    private nonisolated static func diskImageDevice(for volumeURL: URL) -> String? {
-        let process = Process()
-        let pipe = Pipe()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/hdiutil")
-        process.arguments = ["info", "-plist"]
-        process.standardOutput = pipe
-
-        do {
-            try process.run()
-            let data = pipe.fileHandleForReading.readDataToEndOfFile()
-            process.waitUntilExit()
-            guard let plist = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
-                  let images = plist["images"] as? [[String: Any]] else {
-                return nil
-            }
-
-            let volumePath = volumeURL.path
-            for image in images {
-                guard let entities = image["system-entities"] as? [[String: Any]] else { continue }
-                for entity in entities {
-                    if let mountPoint = entity["mount-point"] as? String, mountPoint == volumePath {
-                        // Found the disk image - return the parent device to detach
-                        // Use the dev-entry from the first entity (the whole disk)
-                        if let firstEntity = entities.first, let devEntry = firstEntity["dev-entry"] as? String {
-                            return devEntry
-                        }
-                    }
-                }
-            }
-        } catch {
-            logger.error("Failed to get disk image info: \(error.localizedDescription)")
-        }
-
-        return nil
     }
 
     func sidebarDidAddFavorite(_ url: URL, at index: Int?) {

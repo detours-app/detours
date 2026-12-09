@@ -2,6 +2,7 @@
 
 | Check | Commit | Result |
 | --- | --- | --- |
+| Volume ejection module, 2026-12-08 | `99509573` | PASS on Foundry. The signed release build completed in 65.70 seconds without installing. All eight focused VolumeEjectorTests passed with zero failures in 0.002 seconds. Covers finding the whole disk behind a mounted disk image, skipping images without one, unreadable disk image information, choosing the shares that belong to a server, and alert text for no, one and several failed ejections. |
 | 1.18.1 delivery to Enigma, 2026-12-08 | `78db58e8` | PASS. The download and intact app archive match Foundry. Installed the signed universal app once and confirmed version 1.18.1, its executable hash and strict signature. Detours remains running. The arm64 executable UUID matches the earlier guarded launch proof, retaining that passing check without repetition. |
 | 1.18.1 download verification, 2026-12-08 | `78db58e8` | PASS on Foundry. Separate arm64 and x86_64 checks pass. Strict app and DMG signatures, image checksum and staple validation pass. Gatekeeper accepts the download and its mounted app as Notarized Developer ID. The mounted executable matches the verified build. The read-only verification mount was ejected. |
 | 1.18.1 universal release, 2026-12-08 | `78db58e8` | PASS on Foundry. The universal build completed in 79.88 seconds. Apple accepted notarization and the DMG staple validated. The release script created the annotated v1.18.1 tag and retained the signed download without public publication. |
