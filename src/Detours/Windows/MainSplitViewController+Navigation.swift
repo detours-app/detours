@@ -197,39 +197,63 @@ extension MainSplitViewController {
 
     func moveItems(_ items: [Location], toOtherPaneFrom pane: PaneViewController) {
         guard !items.isEmpty else { return }
-        let destinationPane = otherPane(from: pane)
-        // Use effective destination: if a folder is selected, move into it
+        transferItems(items, operation: .move, toOtherPaneFrom: pane)
+    }
+
+    func copyItems(_ items: [Location], toOtherPaneFrom pane: PaneViewController) {
+        guard !items.isEmpty else { return }
+        if !transferItems(items, operation: .copy, toOtherPaneFrom: pane) {
+            NSSound.beep()
+        }
+    }
+
+    /// One copy or move into the other pane's effective destination: the
+    /// selected folder, or else the folder it shows. Both lock the source
+    /// folders and the destination. A move also refreshes the folders it
+    /// emptied, and its source listing when it is still current. A copy
+    /// refreshes only the destination. Returns false when the other pane has
+    /// no destination.
+    @discardableResult
+    private func transferItems(
+        _ items: [Location],
+        operation: FileDropOperation,
+        toOtherPaneFrom sourcePane: PaneViewController
+    ) -> Bool {
+        let destinationPane = otherPane(from: sourcePane)
         guard let destination = destinationPane.effectiveDestinationLocation,
-              let destinationList = destinationPane.selectedTab?.fileListViewController else { return }
+              let destinationList = destinationPane.selectedTab?.fileListViewController else { return false }
         let destinationEpoch = destinationList.refreshScheduler.epoch
-        let sourceList = pane.selectedTab?.fileListViewController
+        let sourceList = operation == .move ? sourcePane.selectedTab?.fileListViewController : nil
         let sourceEpoch = sourceList?.refreshScheduler.epoch
         let undoManager = destinationList.undoManager
 
-        var moveAffected = Set(items.map { $0.deletingLastPathComponent() })
-        moveAffected.insert(destination)
+        var affected = Set(items.map { $0.deletingLastPathComponent() })
+        affected.insert(destination)
+        let refreshScope: Set<Location> = operation == .move ? affected : [destination]
         Task { @MainActor in
             do {
                 let actualLocations = try await PaneFileOperationCoordinator.shared.perform(
-                    affecting: moveAffected
+                    affecting: affected
                 ) {
-                    try await FileOperationQueue.shared.move(
-                        items: items,
-                        to: destination,
-                        undoManager: undoManager
-                    )
+                    switch operation {
+                    case .copy:
+                        return try await FileOperationQueue.shared.copy(
+                            items: items,
+                            to: destination,
+                            undoManager: undoManager
+                        )
+                    case .move:
+                        return try await FileOperationQueue.shared.move(
+                            items: items,
+                            to: destination,
+                            undoManager: undoManager
+                        )
+                    }
                 }
-                let hasRemoteSource = items.contains { location in
+                let usesRemoteLocations = (items + [destination]).contains { location in
                     if case .remote = location { return true }
                     return false
                 }
-                let destinationIsRemote: Bool
-                if case .remote = destination {
-                    destinationIsRemote = true
-                } else {
-                    destinationIsRemote = false
-                }
-                let usesRemoteLocations = hasRemoteSource || destinationIsRemote
                 guard usesRemoteLocations else {
                     if let sourceList, sourceList.refreshScheduler.epoch == sourceEpoch {
                         sourceList.refreshAfterLocalMutation()
@@ -245,79 +269,7 @@ extension MainSplitViewController {
                             destination: destination
                         )
                     } else {
-                        refreshPanes(matching: moveAffected)
-                    }
-                    return
-                }
-                var affectedDirectories = Set(items.map { $0.deletingLastPathComponent() })
-                affectedDirectories.insert(destination)
-                let submittedDestinationList = submitDestinationReveal(
-                    results: actualLocations,
-                    destination: destination,
-                    destinationPane: destinationPane,
-                    destinationList: destinationList,
-                    targetEpoch: destinationEpoch
-                )
-                refreshPanes(
-                    matching: affectedDirectories,
-                    preferredResultLocations: Set(actualLocations),
-                    excluding: submittedDestinationList
-                )
-            } catch {
-                FileOperationQueue.shared.presentError(error)
-            }
-        }
-    }
-
-    func copyItems(_ items: [Location], toOtherPaneFrom pane: PaneViewController) {
-        guard !items.isEmpty else { return }
-        let destinationPane = otherPane(from: pane)
-        // Use effective destination: if a folder is selected, copy into it
-        guard let destination = destinationPane.effectiveDestinationLocation,
-              let destinationList = destinationPane.selectedTab?.fileListViewController else {
-            NSSound.beep()
-            return
-        }
-        let destinationEpoch = destinationList.refreshScheduler.epoch
-        let undoManager = destinationList.undoManager
-
-        var copyAffected = Set(items.map { $0.deletingLastPathComponent() })
-        copyAffected.insert(destination)
-        Task { @MainActor in
-            do {
-                let actualLocations = try await PaneFileOperationCoordinator.shared.perform(
-                    affecting: copyAffected
-                ) {
-                    try await FileOperationQueue.shared.copy(
-                        items: items,
-                        to: destination,
-                        undoManager: undoManager
-                    )
-                }
-                let hasRemoteSource = items.contains { location in
-                    if case .remote = location { return true }
-                    return false
-                }
-                let destinationIsRemote: Bool
-                if case .remote = destination {
-                    destinationIsRemote = true
-                } else {
-                    destinationIsRemote = false
-                }
-                let usesRemoteLocations = hasRemoteSource || destinationIsRemote
-                guard usesRemoteLocations else {
-                    if isValidOperationTarget(
-                        destinationList,
-                        epoch: destinationEpoch,
-                        destination: destination,
-                        in: destinationPane
-                    ) {
-                        destinationList.revealOperationResults(
-                            actualLocations,
-                            destination: destination
-                        )
-                    } else {
-                        refreshPanes(matching: [destination])
+                        refreshPanes(matching: refreshScope)
                     }
                     return
                 }
@@ -329,7 +281,7 @@ extension MainSplitViewController {
                     targetEpoch: destinationEpoch
                 )
                 refreshPanes(
-                    matching: [destination],
+                    matching: refreshScope,
                     preferredResultLocations: Set(actualLocations),
                     excluding: submittedDestinationList
                 )
@@ -337,6 +289,7 @@ extension MainSplitViewController {
                 FileOperationQueue.shared.presentError(error)
             }
         }
+        return true
     }
 
     /// Cross-pane refresh requests submit typed intents into each target
