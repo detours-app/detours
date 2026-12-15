@@ -72,8 +72,12 @@ extension PaneViewController {
         let isRemote = host != nil
         homeButton.isHidden = isRemote
         iCloudButton.isHidden = isRemote
-        pathControlLeadingToViewConstraint?.isActive = isRemote
-        pathControlLeadingToICloudConstraint?.isActive = !isRemote
+        // Both pin the path control's leading edge, so release the outgoing
+        // one first; activating the other while it holds is a conflict.
+        let incoming = isRemote ? pathControlLeadingToViewConstraint : pathControlLeadingToICloudConstraint
+        let outgoing = isRemote ? pathControlLeadingToICloudConstraint : pathControlLeadingToViewConstraint
+        outgoing?.isActive = false
+        incoming?.isActive = true
         pathControl.toolTip = host?.sshTarget
     }
 
