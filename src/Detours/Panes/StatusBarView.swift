@@ -163,8 +163,11 @@ final class StatusBarView: NSView {
     private func setActivityVisible(_ visible: Bool) {
         progressBar.isHidden = !visible
         progressLabel.isHidden = !visible
-        labelTrailingToEdge?.isActive = !visible
-        labelTrailingToActivity?.isActive = visible
+        // Release the outgoing trailing rule first; the two cannot hold together.
+        let incoming = visible ? labelTrailingToActivity : labelTrailingToEdge
+        let outgoing = visible ? labelTrailingToEdge : labelTrailingToActivity
+        outgoing?.isActive = false
+        incoming?.isActive = true
     }
 
     override func draw(_ dirtyRect: NSRect) {
