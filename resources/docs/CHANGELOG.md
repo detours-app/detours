@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.18.2 - 2026-12-15
+
+### Fixes
+
+- The path bar settles cleanly when a tab switches to or from a remote host, without a brief layout conflict.
+- The status bar settles cleanly when an operation's progress disappears, without a brief layout conflict.
+- Copy and move to the other pane share one flow, and one module handles disk ejection. Both work as before.
+
 ## 1.18.1 - 2026-12-08
 
 ### Fixes
