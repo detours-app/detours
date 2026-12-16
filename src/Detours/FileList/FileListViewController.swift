@@ -280,6 +280,16 @@ final class FileListViewController: NSViewController, FileListKeyHandling, QLPre
             name: SettingsManager.settingsDidChange,
             object: nil
         )
+
+        // A preview belongs to the file being browsed here, so it closes when Detours stops being
+        // the active app instead of floating over the app the reader switched to. This runs before
+        // AppKit hides deactivating panels, which would otherwise bring the system panel back on return.
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(applicationWillResignActive(_:)),
+            name: NSApplication.willResignActiveNotification,
+            object: nil
+        )
     }
 
     override func viewDidAppear() {

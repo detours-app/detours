@@ -1,4 +1,5 @@
 import AppKit
+import Quartz
 import XCTest
 @testable import Detours
 
@@ -362,5 +363,45 @@ extension FileListResponderTests {
 
         XCTAssertTrue(completed)
         XCTAssertEqual(viewController.quickLookPreviewURLsForTesting, [secondPreview])
+    }
+
+    func testLeavingDetoursClosesBothPreviews() throws {
+        let viewController = FileListViewController()
+        viewController.loadViewIfNeeded()
+        let preview = DetoursPreviewWindowController(theme: .dark, frameAutosaveName: UUID().uuidString)
+        defer { preview.close(notifyingDelegate: false) }
+        preview.prepare(title: "notes.txt", theme: .dark)
+        viewController.detoursPreviewWindow = preview
+        let panel = try XCTUnwrap(QLPreviewPanel.shared())
+        panel.orderFront(nil)
+        XCTAssertTrue(preview.isPresented)
+        XCTAssertTrue(panel.isVisible)
+
+        NotificationCenter.default.post(name: NSApplication.willResignActiveNotification, object: NSApp)
+
+        XCTAssertFalse(preview.isPresented, "The Detours preview must close when another app becomes active")
+        XCTAssertFalse(panel.isVisible, "The system Quick Look panel must close when another app becomes active")
+    }
+
+    func testLeavingDetoursAbandonsAPreviewStillBeingPrepared() async throws {
+        let temp = try createTempDirectory()
+        defer { cleanupTempDirectory(temp) }
+        let source = try createTestFile(in: temp, name: "notes.txt")
+        let generated = try createTestFile(in: temp, name: "notes-preview.html", content: "<p>notes</p>")
+        let viewController = FileListViewController()
+        viewController.loadViewIfNeeded()
+        viewController.quickLookPreviewGenerator = FakeQuickLookPreviewGenerator(
+            results: [source: generated],
+            delayNanoseconds: 200_000_000
+        )
+
+        viewController.startLocalQuickLookGenerationForTesting(urls: [source])
+        XCTAssertTrue(viewController.quickLookGenerationTaskIsActiveForTesting)
+        NotificationCenter.default.post(name: NSApplication.willResignActiveNotification, object: NSApp)
+        try await Task.sleep(nanoseconds: 400_000_000)
+
+        XCTAssertFalse(viewController.quickLookGenerationTaskIsActiveForTesting)
+        XCTAssertTrue(viewController.quickLookPreviewURLsForTesting.isEmpty)
+        XCTAssertNil(viewController.detoursPreviewWindow, "A preview finished after leaving Detours must not appear")
     }
 }

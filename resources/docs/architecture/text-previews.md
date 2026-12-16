@@ -74,7 +74,7 @@ PDFs use a native PDFKit reader with continuous vertical pages, automatic initia
 
 Opening a PDF does not start WebKit. The first page is prepared on load, with other pages prepared when they become visible or current. Eligible scans containing one opaque JPEG2000 image and invisible OCR reuse decoded pixels at the original image dimensions and colour space. The original searchable text and page geometry remain available. Other page content uses PDFKit's normal renderer.
 
-Up and Down move to the previous and next file in the listing while the preview is open. Space or Escape closes the preview. Switching between a Detours preview and system Quick Look preserves the window's position and size. A newly created Detours preview window is centred over its owning Detours window.
+Up and Down move to the previous and next file in the listing while the preview is open. In a multipage PDF, Tab moves keyboard focus to the page thumbnails and Up and Down then turn pages. Tab or Shift-Tab returns to moving through files, and loading any other file does too. Space or Escape closes the preview. When Detours stops being the active app, the Detours preview window and the system Quick Look panel both close. A preview still being prepared is abandoned. Switching between a Detours preview and system Quick Look preserves the window's position and size. A newly created Detours preview window is centred over its owning Detours window.
 
 Long lines wrap by default. Change this globally with **Wrap long lines** in Preferences > General, or for the current preview with View > Wrap Lines in Preview (`Option-W`).
 
