@@ -142,10 +142,12 @@ final class PreviewWindowUITests: BaseUITest {
 
         let preview = app.windows[pdfName]
         XCTAssertTrue(preview.existsOrWait(timeout: 15), "The PDF should open; windows were \(windowTitles())")
-        let thumbnails = preview.descendants(matching: .any)["pdfPageThumbnails"]
-        XCTAssertTrue(thumbnails.existsOrWait(timeout: 10), "A three-page PDF shows page thumbnails")
+        attachScreenshot("First page before any click", of: preview)
 
-        thumbnails.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).click()
+        // The thumbnail strip is 110 points wide on the window's left edge, below the titlebar.
+        // PDFKit does not expose it to accessibility by identifier, so it is clicked by position.
+        let topLeft = preview.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
+        topLeft.withOffset(CGVector(dx: 55, dy: 100)).click()
         pressKey(.downArrow)
         pressKey(.downArrow)
 
@@ -156,7 +158,7 @@ final class PreviewWindowUITests: BaseUITest {
         XCTAssertTrue(preview.exists, "The PDF stays in the preview; windows were \(windowTitles())")
         attachScreenshot("Third page after thumbnail click and two Down presses", of: preview)
 
-        preview.descendants(matching: .any)["pdfPreview"].click()
+        preview.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5)).click()
         pressKey(.downArrow)
 
         XCTAssertTrue(
