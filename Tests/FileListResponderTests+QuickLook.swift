@@ -385,7 +385,6 @@ extension FileListResponderTests {
         while panel.isVisible, Date().timeIntervalSince(start) < 2 {
             try await Task.sleep(nanoseconds: 20_000_000)
         }
-        print("Quick Look panel closed after \(Date().timeIntervalSince(start)) seconds")
         XCTAssertFalse(panel.isVisible, "The system Quick Look panel must close when another app becomes active")
     }
 

@@ -2,6 +2,7 @@
 
 | Check | Commit | Result |
 | --- | --- | --- |
+| Previews close on app switch, rerun, 2026-12-16 | `152afb72` | PASS on Foundry. testLeavingDetoursClosesBothPreviews passed with zero failures in 0.421 seconds. The system Quick Look panel finished its close animation 0.232 seconds after being ordered out, which explains the first failure. The timing print was then removed from the test. |
 | Previews close on app switch, 2026-12-16 | `453feba9` | FAIL on Foundry, 1 of 2. testLeavingDetoursAbandonsAPreviewStillBeingPrepared passed. testLeavingDetoursClosesBothPreviews saw the Detours preview close, but the system Quick Look panel still reported itself visible straight after being ordered out. The test now waits up to 2 seconds and records how long the close took. |
 | PDF page navigation with Tab, 2026-12-16 | `453feba9` | PASS on Foundry. All 16 DetoursPDFPreviewTests passed with zero failures in 0.496 seconds. The three new cases cover Tab moving keyboard focus into the page thumbnails, Up and Down turning pages without moving through files, Tab and Shift-Tab returning to files, another file resetting to file mode, and single-page PDFs leaving Tab alone. |
 | 1.18.2 delivery to Enigma, 2026-12-15 | `4bcad309` | PASS. The app archive matched Foundry's checksum. Detours was quit once, the signed universal app installed and relaunched in the background. The installed copy reports version 1.18.2, passes the strict signature check and its executable hash matches the verified build. |
