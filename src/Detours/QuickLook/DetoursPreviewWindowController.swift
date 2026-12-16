@@ -237,7 +237,7 @@ final class DetoursPreviewWindowController: NSWindowController {
 
     private func focusThumbnailsIfClicked(_ event: NSEvent) {
         guard let window, event.window === window, canNavigatePDFPages,
-              let focusable = pdfPreview.thumbnails.firstFocusableView else { return }
+              let focusable = pdfPreview.thumbnails.pageList else { return }
         let point = pdfPreview.thumbnails.convert(event.locationInWindow, from: nil)
         guard pdfPreview.thumbnails.bounds.contains(point) else { return }
         window.makeFirstResponder(focusable)
@@ -548,7 +548,7 @@ final class DetoursPreviewWindowController: NSWindowController {
             window?.makeFirstResponder(pdfPreview.pdfView)
             return true
         }
-        guard canNavigatePDFPages, let thumbnails = pdfPreview.thumbnails.firstFocusableView else { return false }
+        guard canNavigatePDFPages, let thumbnails = pdfPreview.thumbnails.pageList else { return false }
         window?.makeFirstResponder(thumbnails)
         return true
     }
@@ -661,12 +661,13 @@ private final class PreviewWindow: NSWindow {
 }
 
 private extension NSView {
-    /// The view itself or its first descendant that takes keyboard focus. The thumbnail view keeps
-    /// its focusable list inside it, so focus goes to whichever one accepts it.
-    var firstFocusableView: NSView? {
-        if acceptsFirstResponder { return self }
+    /// The list of pages PDFKit keeps inside its thumbnail view. Focus goes to the list rather than
+    /// the scroll view around it, which also accepts focus, so the selected page is drawn the way a
+    /// focused list draws its selection.
+    var pageList: NSCollectionView? {
+        if let list = self as? NSCollectionView { return list }
         for subview in subviews {
-            if let focusable = subview.firstFocusableView { return focusable }
+            if let list = subview.pageList { return list }
         }
         return nil
     }
