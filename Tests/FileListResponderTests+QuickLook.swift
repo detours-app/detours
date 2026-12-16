@@ -365,7 +365,7 @@ extension FileListResponderTests {
         XCTAssertEqual(viewController.quickLookPreviewURLsForTesting, [secondPreview])
     }
 
-    func testLeavingDetoursClosesBothPreviews() throws {
+    func testLeavingDetoursClosesBothPreviews() async throws {
         let viewController = FileListViewController()
         viewController.loadViewIfNeeded()
         let preview = DetoursPreviewWindowController(theme: .dark, frameAutosaveName: UUID().uuidString)
@@ -380,6 +380,12 @@ extension FileListResponderTests {
         NotificationCenter.default.post(name: NSApplication.willResignActiveNotification, object: NSApp)
 
         XCTAssertFalse(preview.isPresented, "The Detours preview must close when another app becomes active")
+        // The system panel animates out and reports itself visible until the animation ends.
+        let start = Date()
+        while panel.isVisible, Date().timeIntervalSince(start) < 2 {
+            try await Task.sleep(nanoseconds: 20_000_000)
+        }
+        print("Quick Look panel closed after \(Date().timeIntervalSince(start)) seconds")
         XCTAssertFalse(panel.isVisible, "The system Quick Look panel must close when another app becomes active")
     }
 
