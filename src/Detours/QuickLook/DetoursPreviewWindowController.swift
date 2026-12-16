@@ -1,4 +1,5 @@
 import AppKit
+import PDFKit
 import QuartzCore
 import WebKit
 
@@ -55,6 +56,10 @@ final class DetoursPreviewWindowController: NSWindowController {
     private let spinnerPlate: SpinnerPlate
     private var keyMonitor: Any?
     private var mouseMonitor: Any?
+    /// PDFKit draws the selected thumbnail in the same grey whether or not the thumbnails have
+    /// focus. This accent ring over it shows when Up and Down turn pages rather than files.
+    private let pageFocusRing = PageFocusRingView()
+    private var firstResponderObservation: NSKeyValueObservation?
     private var spinnerDelay: Timer?
     /// True while keyboard focus is in a multi-page PDF's page thumbnails, whether Tab or a click put
     /// it there. Up and Down then turn pages instead of moving through files.
@@ -133,6 +138,13 @@ final class DetoursPreviewWindowController: NSWindowController {
 
         super.init(window: window)
         window.delegate = self
+        pageFocusRing.color = theme.accent
+        firstResponderObservation = window.observe(\.firstResponder) { [weak self] _, _ in
+            MainActor.assumeIsolated { self?.updatePageFocusRing() }
+        }
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(pdfPageDidChange(_:)), name: .PDFViewPageChanged, object: nil
+        )
         // The preview is shown directly rather than through showWindow(_:), so engage frame
         // autosave on the adopted window and restore it explicitly. Center only the initial default;
         // subsequent controllers preserve the size and position the reader chose.
@@ -523,6 +535,7 @@ final class DetoursPreviewWindowController: NSWindowController {
         window?.contentView?.appearance = NSAppearance(named: theme.isDark ? .darkAqua : .aqua)
         spinnerPlate.apply(theme: theme)
         pdfPreview.applyTheme(theme)
+        pageFocusRing.color = theme.accent
         snapshotCover.backgroundColor = theme.content
         if hasPreparedWebViews {
             for web in [visibleWebView, loadingWebView] {
@@ -551,6 +564,44 @@ final class DetoursPreviewWindowController: NSWindowController {
         guard canNavigatePDFPages, let thumbnails = pdfPreview.thumbnails.pageList else { return false }
         window?.makeFirstResponder(thumbnails)
         return true
+    }
+
+    @objc private func pdfPageDidChange(_ notification: Notification) {
+        guard notification.object as? PDFView === pdfPreview.pdfView else { return }
+        updatePageFocusRing()
+    }
+
+    /// Puts the accent ring over the current page's thumbnail while the thumbnails have focus, and
+    /// takes it away otherwise. The ring lives in the page list, so it scrolls with the thumbnails.
+    private func updatePageFocusRing() {
+        guard isNavigatingPDFPages,
+              let list = pdfPreview.thumbnails.pageList,
+              let document = pdfPreview.pdfView.document,
+              let page = pdfPreview.pdfView.currentPage else {
+            pageFocusRing.removeFromSuperview()
+            return
+        }
+        let indexPath = IndexPath(item: document.index(for: page), section: 0)
+        let frame: NSRect
+        if let item = list.item(at: indexPath)?.view {
+            // PDFKit's grey ring sits four points outside the page image.
+            let image = item.subviews.first { $0 is NSImageView } ?? item
+            frame = list.convert(image.frame, from: item).insetBy(dx: -4, dy: -4)
+        } else if let itemFrame = list.layoutAttributesForItem(at: indexPath)?.frame {
+            frame = itemFrame
+        } else {
+            pageFocusRing.removeFromSuperview()
+            return
+        }
+        if pageFocusRing.superview !== list {
+            list.addSubview(pageFocusRing)
+        }
+        pageFocusRing.frame = frame
+    }
+
+    /// Where the accent ring is drawn in the page list, or nil when it is not shown, for tests.
+    var pageFocusRingFrameForTesting: NSRect? {
+        pageFocusRing.superview == nil ? nil : pageFocusRing.frame
     }
 
     private func turnPDFPage(down: Bool) {
@@ -646,6 +697,33 @@ private final class PreviewSnapshotView: NSImageView {
         super.init(frame: .zero)
         wantsLayer = true
         layer?.backgroundColor = backgroundColor.cgColor
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+}
+
+/// An accent outline that never takes a click, so the thumbnail under it still receives it.
+private final class PageFocusRingView: NSView {
+    var color: NSColor = .controlAccentColor {
+        didSet { needsDisplay = true }
+    }
+
+    init() {
+        super.init(frame: .zero)
+        wantsLayer = true
+        layer?.borderWidth = 4
+        layer?.cornerRadius = 5
+    }
+
+    override var wantsUpdateLayer: Bool { true }
+
+    override func updateLayer() {
+        layer?.borderColor = color.cgColor
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? { nil }

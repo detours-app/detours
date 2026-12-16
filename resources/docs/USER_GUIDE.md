@@ -237,7 +237,7 @@ Excel **.xlsx** previews show the first non-hidden worksheet, or the first sheet
 
 ### Preview controls and limits
 
-PDFs open at the top of the first page in a native reader with continuous scrolling and zoom. Multipage documents have a thumbnail sidebar. Press **Tab** or click a thumbnail to move to the thumbnails, where **Up** and **Down** turn pages. Press **Tab** or **Shift-Tab**, or click the page, to return to moving through files. Choosing another file does the same. Notes and signatures scale with the page without changing the original file.
+PDFs open at the top of the first page in a native reader with continuous scrolling and zoom. Multipage documents have a thumbnail sidebar. Press **Tab** or click a thumbnail to move to the thumbnails, where **Up** and **Down** turn pages. An accent-coloured outline around the current page shows that the arrow keys turn pages. Press **Tab** or **Shift-Tab**, or click the page, to return to moving through files. Choosing another file does the same. Notes and signatures scale with the page without changing the original file.
 
 ![A two-page financial report in the native PDF reader with page thumbnails](assets/preview-pdf.png)
 

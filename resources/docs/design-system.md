@@ -10,6 +10,8 @@ Appearance supports System, Light and Dark. The accent follows macOS, using Deto
 
 teal "d", approved concept 18 from the [December icon comparison](archive/design/261202-icon-explorations.html), is the sole app icon. The Icon Composer document contains its prepared artwork as one opaque layer with additional glass, specular and internal shadow disabled. macOS supplies the enclosure and platform renditions. There is no icon setting or runtime replacement. The same artwork identifies the installed app and public documentation.
 
+While a multipage PDF's page thumbnails have keyboard focus, the current page's thumbnail carries a 4-point accent outline over PDFKit's grey selection. It marks that the arrow keys turn pages rather than move through files, and it goes when focus leaves the thumbnails.
+
 Open With application icons show the contours of the original artwork as accent-coloured lines. Interiors and tile backgrounds are transparent. Highlighted rows use a lighter shade of the same accent. Icons remain visible in native menus, including on macOS 27 where automatic image visibility can hide them.
 
 The [October design brief](archive/design/261002-design-brief.md) records the choice and its alternatives. It is historical context, not authority for reverting later implemented changes to folder tint or stripe coverage.
