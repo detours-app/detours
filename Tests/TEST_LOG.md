@@ -2,6 +2,7 @@
 
 | Check | Commit | Result |
 | --- | --- | --- |
+| Preview keys and app switch delivery to Enigma, 2026-12-16 | `ff0da4ed` | PASS. The app archive matched Foundry's checksum. Detours was quit once, and the signed app was installed and relaunched in the background. The installed executable hash matches the verified Foundry build, the strict signature check passes and Detours is running. |
 | Preview keys and app switch, guarded installed check, 2026-12-16 | `ff0da4ed` | PASS on Foundry. The signed release build completed in 65.44 seconds. Guarded PreviewWindowUITests/testPreviewWindowOpensAndArrowKeysMoveThroughFiles passed 1 test with zero failures, skips or runtime warnings, and the fixture root was left empty. Evidence is preview-tab-deactivate-261216-3. The first attempt stopped in preflight because three completed specs were missing from the matrix census. Repaired in `ff0da4ed`. A second attempt named a mistyped commit and stopped before doing anything. |
 | Previews close on app switch, final, 2026-12-16 | `fcf9f830` | PASS on Foundry. Both FileListResponderTests app-switch cases passed with zero failures in 0.900 seconds. |
 | Previews close on app switch, rerun, 2026-12-16 | `152afb72` | PASS on Foundry. testLeavingDetoursClosesBothPreviews passed with zero failures in 0.421 seconds. The system Quick Look panel finished its close animation 0.232 seconds after being ordered out, which explains the first failure. The timing print was then removed from the test. |
