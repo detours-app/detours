@@ -55,9 +55,12 @@ final class DetoursPreviewWindowController: NSWindowController {
     private let spinnerPlate: SpinnerPlate
     private var keyMonitor: Any?
     private var spinnerDelay: Timer?
-    /// Set while Tab has moved focus to a multi-page PDF's page thumbnails. Up and Down then turn
-    /// pages instead of moving through files. Any newly loaded file starts out moving through files.
-    private(set) var isNavigatingPDFPages = false
+    /// True while keyboard focus is in a multi-page PDF's page thumbnails, whether Tab or a click put
+    /// it there. Up and Down then turn pages instead of moving through files.
+    var isNavigatingPDFPages: Bool {
+        guard canNavigatePDFPages, let focused = window?.firstResponder as? NSView else { return false }
+        return focused.isDescendant(of: pdfPreview.thumbnails)
+    }
 
     /// How long a preview may take before it is worth saying anything. Below this the file is on
     /// screen almost at once, and a spinner appearing and vanishing again is just a flicker.
@@ -264,7 +267,6 @@ final class DetoursPreviewWindowController: NSWindowController {
         readinessTask = nil
         dismissSnapshotCover()
         previewGeneration &+= 1
-        isNavigatingPDFPages = false
         endLoading()
         stopWatchingKeys()
         pdfPreview.clear()
@@ -302,7 +304,11 @@ final class DetoursPreviewWindowController: NSWindowController {
         readinessTask = nil
         previewGeneration &+= 1
         previewNavigation = nil
-        isNavigatingPDFPages = false
+        // Another file starts out moving through files. A web preview takes focus only once it has
+        // drawn, so focus leaves the thumbnails now rather than turning the old PDF's pages meanwhile.
+        if isNavigatingPDFPages {
+            window?.makeFirstResponder(pdfPreview.pdfView)
+        }
         if previewURL.pathExtension.lowercased() == "pdf" {
             do {
                 try pdfPreview.load(previewURL)
@@ -519,13 +525,11 @@ final class DetoursPreviewWindowController: NSWindowController {
     /// and the pages of the PDF being shown. With only two stops, either direction reaches the other.
     private func togglePDFPageNavigation() -> Bool {
         if isNavigatingPDFPages {
-            isNavigatingPDFPages = false
             window?.makeFirstResponder(pdfPreview.pdfView)
             return true
         }
-        guard canNavigatePDFPages else { return false }
-        isNavigatingPDFPages = true
-        window?.makeFirstResponder(pdfPreview.thumbnails.firstFocusableView ?? pdfPreview.pdfView)
+        guard canNavigatePDFPages, let thumbnails = pdfPreview.thumbnails.firstFocusableView else { return false }
+        window?.makeFirstResponder(thumbnails)
         return true
     }
 

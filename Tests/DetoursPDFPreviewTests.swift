@@ -310,6 +310,36 @@ final class DetoursPDFPreviewTests: XCTestCase {
         XCTAssertFalse(preview.isNavigatingPDFPages, "Tab also returns to moving through files")
     }
 
+    func testClickingAThumbnailTurnsArrowKeysToPages() throws {
+        let directory = try createTempDirectory()
+        defer { cleanupTempDirectory(directory) }
+        let source = try makeDocument(in: directory, pageCount: 3)
+        let preview = DetoursPreviewWindowController(theme: .dark, frameAutosaveName: UUID().uuidString)
+        defer { preview.close(notifyingDelegate: false) }
+        let delegate = RecordingPreviewDelegate()
+        preview.previewDelegate = delegate
+        preview.present(previewURL: source, title: source.lastPathComponent, theme: .dark)
+        let window = try XCTUnwrap(preview.window)
+        let pdfView = try XCTUnwrap(window.firstResponder as? PDFView)
+        let document = try XCTUnwrap(pdfView.document)
+        let thumbnails = try XCTUnwrap(pdfView.superview?.subviews.compactMap { $0 as? PDFThumbnailView }.first)
+        let bounds = thumbnails.bounds
+        let firstThumbnail = NSPoint(x: bounds.midX, y: thumbnails.isFlipped ? bounds.minY + 60 : bounds.maxY - 60)
+
+        try click(thumbnails, at: firstThumbnail)
+
+        XCTAssertTrue(preview.isNavigatingPDFPages, "A click on a thumbnail gives the thumbnails keyboard focus")
+        XCTAssertTrue(preview.handleKeyDown(try key(.down)))
+        XCTAssertEqual(document.index(for: try XCTUnwrap(pdfView.currentPage)), 1)
+        XCTAssertEqual(delegate.moves, [], "Arrow keys in the thumbnails never move through files")
+
+        try click(pdfView, at: NSPoint(x: pdfView.bounds.midX, y: pdfView.bounds.midY))
+
+        XCTAssertFalse(preview.isNavigatingPDFPages, "A click on the page returns the arrow keys to files")
+        XCTAssertTrue(preview.handleKeyDown(try key(.down)))
+        XCTAssertEqual(delegate.moves, [true])
+    }
+
     func testChoosingAnotherFileReturnsArrowKeysToFiles() throws {
         let directory = try createTempDirectory()
         defer { cleanupTempDirectory(directory) }
@@ -358,6 +388,21 @@ final class DetoursPDFPreviewTests: XCTestCase {
             with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0, windowNumber: 0,
             context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: key.rawValue
         ))
+    }
+
+    /// Delivers a real mouse click through the window. The release is queued before the press,
+    /// because views that track the mouse wait for it inside their press handling.
+    private func click(_ view: NSView, at point: NSPoint) throws {
+        let window = try XCTUnwrap(view.window)
+        let location = view.convert(point, to: nil)
+        func event(_ type: NSEvent.EventType) throws -> NSEvent {
+            try XCTUnwrap(NSEvent.mouseEvent(
+                with: type, location: location, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1
+            ))
+        }
+        NSApp.postEvent(try event(.leftMouseUp), atStart: false)
+        window.sendEvent(try event(.leftMouseDown))
     }
 
     private func makeDocument(in directory: URL, name: String = "annotated.pdf",
