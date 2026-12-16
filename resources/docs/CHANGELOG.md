@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.18.3 - 2026-12-16
+
+### Fixes
+
+- Switching to another app closes the preview, both the Detours preview window and the macOS Quick Look panel. It no longer floats over the other app, and a preview still being prepared does not appear later.
+- In a multipage PDF, Tab or a click on a thumbnail lets Up and Down turn pages instead of moving to the next file. An accent outline marks the current page while they do. Tab, Shift-Tab, a click on the page or choosing another file returns to moving through files.
+
 ## 1.18.2 - 2026-12-15
 
 ### Fixes
