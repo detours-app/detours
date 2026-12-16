@@ -193,6 +193,9 @@ The census is mechanically audited by `qualification.sh audit-matrix`: main-menu
 | `261012-command-p-navigation` | NAV-001, NAV-009, ACCESS-001 |
 | `261016-prompt-application-quit` | APP-004, REMOTE-005 |
 | `261022-copy-destinations` | EDIT-005, DRAG-001, XFER-001..002 |
+| `261103-remote-git-badge-refresh` | REFRESH-004, REMOTE-001 |
+| `261104-open-with-accent-icons` | VIEW-011, PREF-006 |
+| `261104-remote-volume-trash` | FILE-015, REMOTE-001..002 |
 | `261105-pdf-annotation-preview` | VIEW-009..010 |
 | `261202-alternate-dock-icons` | PREF-006 |
 | `261202-code-audit-repairs` | FILE-009..010, FILE-015, EDIT-001..002, VIEW-001..002, VIEW-009..010, DRAG-001, REFRESH-004, SESSION-001, REMOTE-005, SAFETY-003, REL-004 |
