@@ -326,7 +326,11 @@ final class DetoursPDFPreviewTests: XCTestCase {
         let bounds = thumbnails.bounds
         let firstThumbnail = NSPoint(x: bounds.midX, y: thumbnails.isFlipped ? bounds.minY + 60 : bounds.maxY - 60)
 
+        let hitPoint = thumbnails.superview.map { thumbnails.convert(firstThumbnail, to: $0) } ?? firstThumbnail
+        let hit = thumbnails.superview?.hitTest(hitPoint)
+        print("DIAG key=\(window.isKeyWindow) active=\(NSApp.isActive) hit=\(hit.map { String(describing: type(of: $0)) } ?? "nil") hitAcceptsFirstMouse=\(hit?.acceptsFirstMouse(for: nil) ?? false) hitAcceptsFirstResponder=\(hit?.acceptsFirstResponder ?? false) before=\(String(describing: type(of: window.firstResponder)))")
         try click(thumbnails, at: firstThumbnail)
+        print("DIAG after=\(String(describing: type(of: window.firstResponder))) page=\(document.index(for: pdfView.currentPage ?? PDFPage()))")
 
         XCTAssertTrue(preview.isNavigatingPDFPages, "A click on a thumbnail gives the thumbnails keyboard focus")
         XCTAssertTrue(preview.handleKeyDown(try key(.down)))
