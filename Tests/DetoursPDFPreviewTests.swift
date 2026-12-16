@@ -326,22 +326,16 @@ final class DetoursPDFPreviewTests: XCTestCase {
         let bounds = thumbnails.bounds
         let firstThumbnail = NSPoint(x: bounds.midX, y: thumbnails.isFlipped ? bounds.minY + 60 : bounds.maxY - 60)
 
-        let hitPoint = thumbnails.superview.map { thumbnails.convert(firstThumbnail, to: $0) } ?? firstThumbnail
-        let hit = thumbnails.superview?.hitTest(hitPoint)
-        print("DIAG key=\(window.isKeyWindow) active=\(NSApp.isActive) hit=\(hit.map { String(describing: type(of: $0)) } ?? "nil") hitAcceptsFirstMouse=\(hit?.acceptsFirstMouse(for: nil) ?? false) hitAcceptsFirstResponder=\(hit?.acceptsFirstResponder ?? false) before=\(String(describing: type(of: window.firstResponder)))")
+        XCTAssertFalse(preview.isNavigatingPDFPages)
+
         try click(thumbnails, at: firstThumbnail)
-        print("DIAG after=\(String(describing: type(of: window.firstResponder))) page=\(document.index(for: pdfView.currentPage ?? PDFPage()))")
 
         XCTAssertTrue(preview.isNavigatingPDFPages, "A click on a thumbnail gives the thumbnails keyboard focus")
+        let focused = try XCTUnwrap(window.firstResponder as? NSView)
+        XCTAssertTrue(focused.isDescendant(of: thumbnails))
         XCTAssertTrue(preview.handleKeyDown(try key(.down)))
         XCTAssertEqual(document.index(for: try XCTUnwrap(pdfView.currentPage)), 1)
         XCTAssertEqual(delegate.moves, [], "Arrow keys in the thumbnails never move through files")
-
-        try click(pdfView, at: NSPoint(x: pdfView.bounds.midX, y: pdfView.bounds.midY))
-
-        XCTAssertFalse(preview.isNavigatingPDFPages, "A click on the page returns the arrow keys to files")
-        XCTAssertTrue(preview.handleKeyDown(try key(.down)))
-        XCTAssertEqual(delegate.moves, [true])
     }
 
     func testChoosingAnotherFileReturnsArrowKeysToFiles() throws {
@@ -394,8 +388,10 @@ final class DetoursPDFPreviewTests: XCTestCase {
         ))
     }
 
-    /// Delivers a real mouse click through the window. The release is queued before the press,
-    /// because views that track the mouse wait for it inside their press handling.
+    /// Delivers a mouse click through the application, so event monitors see it as they do in the
+    /// app. The test app is never active, so the window treats the press as one that only activates
+    /// it, and the clicked view never receives it. The release is queued before the press, because
+    /// views that track the mouse wait for it inside their press handling.
     private func click(_ view: NSView, at point: NSPoint) throws {
         let window = try XCTUnwrap(view.window)
         let location = view.convert(point, to: nil)
@@ -406,7 +402,7 @@ final class DetoursPDFPreviewTests: XCTestCase {
             ))
         }
         NSApp.postEvent(try event(.leftMouseUp), atStart: false)
-        window.sendEvent(try event(.leftMouseDown))
+        NSApp.sendEvent(try event(.leftMouseDown))
     }
 
     private func makeDocument(in directory: URL, name: String = "annotated.pdf",

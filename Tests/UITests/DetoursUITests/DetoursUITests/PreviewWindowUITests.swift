@@ -125,6 +125,71 @@ final class PreviewWindowUITests: BaseUITest {
         try performFixtureMutation(action: "importFile", relativePath: name, contents: staged.path)
     }
 
+    /// Clicking a page thumbnail hands the arrow keys to the pages, as Tab does. A thumbnail never
+    /// takes focus itself, so without that the click changed nothing and Down left the document.
+    func testClickingAPDFThumbnailTurnsPagesInsteadOfFiles() throws {
+        let pdfName = "zzz-r.pdf"
+        let nextName = "zzz-s.log"
+        try writePDF(named: pdfName, pageCount: 3)
+        try performFixtureMutation(action: "write", relativePath: nextName, contents: body("NEXT"))
+
+        let outline = app.fileListOutlineView
+        XCTAssertTrue(outline.existsOrWait(timeout: 5), "File list should be present")
+        let row = outline.outlineRow(withStaticText: pdfName)
+        XCTAssertTrue(row.existsOrWait(timeout: 10), "\(pdfName) should be listed")
+        row.staticTexts[pdfName].click()
+        pressKey(.space)
+
+        let preview = app.windows[pdfName]
+        XCTAssertTrue(preview.existsOrWait(timeout: 15), "The PDF should open; windows were \(windowTitles())")
+        let thumbnails = preview.descendants(matching: .any)["pdfPageThumbnails"]
+        XCTAssertTrue(thumbnails.existsOrWait(timeout: 10), "A three-page PDF shows page thumbnails")
+
+        thumbnails.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).click()
+        pressKey(.downArrow)
+        pressKey(.downArrow)
+
+        XCTAssertFalse(
+            app.windows[nextName].existsOrWait(timeout: 3),
+            "After a thumbnail click, Down must turn pages, not move to \(nextName)"
+        )
+        XCTAssertTrue(preview.exists, "The PDF stays in the preview; windows were \(windowTitles())")
+        attachScreenshot("Third page after thumbnail click and two Down presses", of: preview)
+
+        preview.descendants(matching: .any)["pdfPreview"].click()
+        pressKey(.downArrow)
+
+        XCTAssertTrue(
+            app.windows[nextName].existsOrWait(timeout: 15),
+            "After a click on the page, Down moves to \(nextName); windows were \(windowTitles())"
+        )
+
+        pressKey(.escape)
+    }
+
+    /// Each page carries its number in large type, so a screenshot shows which page is on screen.
+    private func writePDF(named name: String, pageCount: Int) throws {
+        let staged = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+        var mediaBox = CGRect(x: 0, y: 0, width: 612, height: 792)
+        let context = try XCTUnwrap(CGContext(staged as CFURL, mediaBox: &mediaBox, nil))
+        for page in 1...pageCount {
+            context.beginPDFPage(nil)
+            NSGraphicsContext.saveGraphicsState()
+            NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
+            NSColor.white.setFill()
+            mediaBox.fill()
+            let label = NSAttributedString(
+                string: "Page \(page)",
+                attributes: [.font: NSFont.boldSystemFont(ofSize: 96), .foregroundColor: NSColor.black]
+            )
+            label.draw(at: NSPoint(x: 120, y: 360))
+            NSGraphicsContext.restoreGraphicsState()
+            context.endPDFPage()
+        }
+        context.closePDF()
+        try performFixtureMutation(action: "importFile", relativePath: name, contents: staged.path)
+    }
+
     func testPreviewWindowOpensAndArrowKeysMoveThroughFiles() throws {
         try performFixtureMutation(action: "write", relativePath: firstName, contents: body("ALPHA"))
         try performFixtureMutation(action: "write", relativePath: secondName, contents: body("BRAVO"))

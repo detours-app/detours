@@ -54,6 +54,7 @@ final class DetoursPreviewWindowController: NSWindowController {
     private let spinner = NSProgressIndicator()
     private let spinnerPlate: SpinnerPlate
     private var keyMonitor: Any?
+    private var mouseMonitor: Any?
     private var spinnerDelay: Timer?
     /// True while keyboard focus is in a multi-page PDF's page thumbnails, whether Tab or a click put
     /// it there. Up and Down then turn pages instead of moving through files.
@@ -215,12 +216,31 @@ final class DetoursPreviewWindowController: NSWindowController {
             guard let self, self.window?.isKeyWindow == true else { return event }
             return self.handleKeyDown(event) ? nil : event
         }
+        // A thumbnail is an image that never takes focus itself, so a click on one would leave
+        // focus wherever it was. The thumbnail list takes it instead, as Tab would give it.
+        mouseMonitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] event in
+            self?.focusThumbnailsIfClicked(event)
+            return event
+        }
     }
 
     private func stopWatchingKeys() {
-        guard let keyMonitor else { return }
-        NSEvent.removeMonitor(keyMonitor)
-        self.keyMonitor = nil
+        if let keyMonitor {
+            NSEvent.removeMonitor(keyMonitor)
+            self.keyMonitor = nil
+        }
+        if let mouseMonitor {
+            NSEvent.removeMonitor(mouseMonitor)
+            self.mouseMonitor = nil
+        }
+    }
+
+    private func focusThumbnailsIfClicked(_ event: NSEvent) {
+        guard let window, event.window === window, canNavigatePDFPages,
+              let focusable = pdfPreview.thumbnails.firstFocusableView else { return }
+        let point = pdfPreview.thumbnails.convert(event.locationInWindow, from: nil)
+        guard pdfPreview.thumbnails.bounds.contains(point) else { return }
+        window.makeFirstResponder(focusable)
     }
 
     /// Starts waiting on a preview. Covers both halves of the wait: preparing the file, and the
