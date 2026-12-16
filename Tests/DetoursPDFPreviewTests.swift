@@ -265,8 +265,103 @@ final class DetoursPDFPreviewTests: XCTestCase {
         XCTAssertTrue(preview.pdfView.document === current)
     }
 
+    func testTabMovesArrowKeysBetweenFilesAndPDFPages() throws {
+        let directory = try createTempDirectory()
+        defer { cleanupTempDirectory(directory) }
+        let source = try makeDocument(in: directory, pageCount: 3)
+        let preview = DetoursPreviewWindowController(theme: .dark, frameAutosaveName: UUID().uuidString)
+        defer { preview.close(notifyingDelegate: false) }
+        let delegate = RecordingPreviewDelegate()
+        preview.previewDelegate = delegate
+        preview.present(previewURL: source, title: source.lastPathComponent, theme: .dark)
+        let pdfView = try XCTUnwrap(preview.window?.firstResponder as? PDFView)
+        let document = try XCTUnwrap(pdfView.document)
+        func pageIndex() throws -> Int { document.index(for: try XCTUnwrap(pdfView.currentPage)) }
+
+        XCTAssertTrue(preview.handleKeyDown(try key(.down)))
+        XCTAssertEqual(delegate.moves, [true], "Before Tab, Down moves to the next file")
+        XCTAssertEqual(try pageIndex(), 0)
+
+        XCTAssertTrue(preview.handleKeyDown(try key(.tab)))
+        XCTAssertTrue(preview.isNavigatingPDFPages)
+        let thumbnails = try XCTUnwrap(pdfView.superview?.subviews.compactMap { $0 as? PDFThumbnailView }.first)
+        let focused = try XCTUnwrap(preview.window?.firstResponder as? NSView)
+        XCTAssertTrue(focused.isDescendant(of: thumbnails), "Tab moves keyboard focus to the page thumbnails")
+
+        XCTAssertTrue(preview.handleKeyDown(try key(.down)))
+        XCTAssertTrue(preview.handleKeyDown(try key(.down)))
+        XCTAssertEqual(try pageIndex(), 2)
+        XCTAssertTrue(preview.handleKeyDown(try key(.down)))
+        XCTAssertEqual(try pageIndex(), 2, "Down on the last page stays there")
+        XCTAssertTrue(preview.handleKeyDown(try key(.up)))
+        XCTAssertEqual(try pageIndex(), 1)
+        XCTAssertEqual(delegate.moves, [true], "Page keys never move through files")
+
+        XCTAssertTrue(preview.handleKeyDown(try key(.tab, modifiers: .shift)))
+        XCTAssertFalse(preview.isNavigatingPDFPages)
+        XCTAssertTrue(preview.window?.firstResponder === pdfView)
+        XCTAssertTrue(preview.handleKeyDown(try key(.up)))
+        XCTAssertEqual(delegate.moves, [true, false])
+        XCTAssertEqual(try pageIndex(), 1)
+
+        XCTAssertTrue(preview.handleKeyDown(try key(.tab)))
+        XCTAssertTrue(preview.isNavigatingPDFPages)
+        XCTAssertTrue(preview.handleKeyDown(try key(.tab)))
+        XCTAssertFalse(preview.isNavigatingPDFPages, "Tab also returns to moving through files")
+    }
+
+    func testChoosingAnotherFileReturnsArrowKeysToFiles() throws {
+        let directory = try createTempDirectory()
+        defer { cleanupTempDirectory(directory) }
+        let source = try makeDocument(in: directory, pageCount: 3)
+        let other = try makeDocument(in: directory, name: "other.pdf", pageCount: 3)
+        let preview = DetoursPreviewWindowController(theme: .dark, frameAutosaveName: UUID().uuidString)
+        defer { preview.close(notifyingDelegate: false) }
+        let delegate = RecordingPreviewDelegate()
+        preview.previewDelegate = delegate
+        preview.present(previewURL: source, title: source.lastPathComponent, theme: .dark)
+        XCTAssertTrue(preview.handleKeyDown(try key(.tab)))
+        XCTAssertTrue(preview.isNavigatingPDFPages)
+
+        preview.update(previewURL: other, title: other.lastPathComponent, theme: .dark)
+
+        XCTAssertFalse(preview.isNavigatingPDFPages)
+        XCTAssertTrue((preview.window?.firstResponder as? PDFView)?.document?.documentURL == other)
+        XCTAssertTrue(preview.handleKeyDown(try key(.down)))
+        XCTAssertEqual(delegate.moves, [true])
+    }
+
+    func testTabLeavesSinglePagePDFMovingThroughFiles() throws {
+        let directory = try createTempDirectory()
+        defer { cleanupTempDirectory(directory) }
+        let source = try makeDocument(in: directory, pageCount: 1)
+        let preview = DetoursPreviewWindowController(theme: .dark, frameAutosaveName: UUID().uuidString)
+        defer { preview.close(notifyingDelegate: false) }
+        let delegate = RecordingPreviewDelegate()
+        preview.previewDelegate = delegate
+        preview.present(previewURL: source, title: source.lastPathComponent, theme: .dark)
+
+        XCTAssertFalse(preview.handleKeyDown(try key(.tab)), "A single page has no thumbnails to move to")
+        XCTAssertFalse(preview.isNavigatingPDFPages)
+        XCTAssertTrue(preview.handleKeyDown(try key(.down)))
+        XCTAssertEqual(delegate.moves, [true])
+    }
+
+    private enum Key: UInt16 {
+        case tab = 48
+        case down = 125
+        case up = 126
+    }
+
+    private func key(_ key: Key, modifiers: NSEvent.ModifierFlags = []) throws -> NSEvent {
+        try XCTUnwrap(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0, windowNumber: 0,
+            context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: key.rawValue
+        ))
+    }
+
     private func makeDocument(in directory: URL, name: String = "annotated.pdf",
-                              note contents: String = "Blue annotation") throws -> URL {
+                              note contents: String = "Blue annotation", pageCount: Int = 2) throws -> URL {
         let document = PDFDocument()
         let first = PDFPage()
         first.setBounds(NSRect(x: 0, y: 0, width: 612, height: 792), for: .mediaBox)
@@ -282,9 +377,23 @@ final class DetoursPDFPreviewTests: XCTestCase {
         link.url = URL(string: "https://example.com")
         first.addAnnotation(link)
         document.insert(first, at: 0)
-        document.insert(PDFPage(), at: 1)
+        for index in 1..<max(pageCount, 1) {
+            let page = PDFPage()
+            page.setBounds(NSRect(x: 0, y: 0, width: 612, height: 792), for: .mediaBox)
+            document.insert(page, at: index)
+        }
         let source = directory.appendingPathComponent(name)
         XCTAssertTrue(document.write(to: source))
         return source
     }
+}
+
+@MainActor
+private final class RecordingPreviewDelegate: DetoursPreviewWindowDelegate {
+    private(set) var moves: [Bool] = []
+
+    func previewWindowDidRequestClose() {}
+    func previewWindowDidRequestMoveSelection(down: Bool) { moves.append(down) }
+    func previewWindowDidRequestWrapToggle() {}
+    func previewWindowDidRequestSystemPreview() {}
 }

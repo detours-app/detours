@@ -55,6 +55,9 @@ final class DetoursPreviewWindowController: NSWindowController {
     private let spinnerPlate: SpinnerPlate
     private var keyMonitor: Any?
     private var spinnerDelay: Timer?
+    /// Set while Tab has moved focus to a multi-page PDF's page thumbnails. Up and Down then turn
+    /// pages instead of moving through files. Any newly loaded file starts out moving through files.
+    private(set) var isNavigatingPDFPages = false
 
     /// How long a preview may take before it is worth saying anything. Below this the file is on
     /// screen almost at once, and a spinner appearing and vanishing again is just a flicker.
@@ -261,6 +264,7 @@ final class DetoursPreviewWindowController: NSWindowController {
         readinessTask = nil
         dismissSnapshotCover()
         previewGeneration &+= 1
+        isNavigatingPDFPages = false
         endLoading()
         stopWatchingKeys()
         pdfPreview.clear()
@@ -298,6 +302,7 @@ final class DetoursPreviewWindowController: NSWindowController {
         readinessTask = nil
         previewGeneration &+= 1
         previewNavigation = nil
+        isNavigatingPDFPages = false
         if previewURL.pathExtension.lowercased() == "pdf" {
             do {
                 try pdfPreview.load(previewURL)
@@ -503,20 +508,54 @@ final class DetoursPreviewWindowController: NSWindowController {
         (window?.contentView as? BackgroundView)?.color = theme.content
     }
 
-    private func handleKeyDown(_ event: NSEvent) -> Bool {
+    /// A PDF shows page thumbnails only when it has more than one page, and only then is there
+    /// anything for Tab to move to.
+    private var canNavigatePDFPages: Bool {
+        !pdfPreview.isHidden && !pdfPreview.thumbnails.isHidden
+            && (pdfPreview.pdfView.document?.pageCount ?? 0) > 1
+    }
+
+    /// Tab and Shift-Tab move between the two places the arrow keys can act: the files in the list
+    /// and the pages of the PDF being shown. With only two stops, either direction reaches the other.
+    private func togglePDFPageNavigation() -> Bool {
+        if isNavigatingPDFPages {
+            isNavigatingPDFPages = false
+            window?.makeFirstResponder(pdfPreview.pdfView)
+            return true
+        }
+        guard canNavigatePDFPages else { return false }
+        isNavigatingPDFPages = true
+        window?.makeFirstResponder(pdfPreview.thumbnails.firstFocusableView ?? pdfPreview.pdfView)
+        return true
+    }
+
+    private func turnPDFPage(down: Bool) {
+        let pdfView = pdfPreview.pdfView
+        if down, pdfView.canGoToNextPage {
+            pdfView.goToNextPage(nil)
+        } else if !down, pdfView.canGoToPreviousPage {
+            pdfView.goToPreviousPage(nil)
+        }
+    }
+
+    func handleKeyDown(_ event: NSEvent) -> Bool {
         let modifiers = event.modifierFlags.intersection([.command, .shift, .control, .option])
         switch event.keyCode {
         case 53, 49: // Escape, Space
             guard modifiers.isEmpty else { return false }
             previewDelegate?.previewWindowDidRequestClose()
             return true
-        case 126: // Up arrow
+        case 48: // Tab
+            guard modifiers.isEmpty || modifiers == .shift else { return false }
+            return togglePDFPageNavigation()
+        case 126, 125: // Up arrow, Down arrow
             guard modifiers.isEmpty else { return false }
-            previewDelegate?.previewWindowDidRequestMoveSelection(down: false)
-            return true
-        case 125: // Down arrow
-            guard modifiers.isEmpty else { return false }
-            previewDelegate?.previewWindowDidRequestMoveSelection(down: true)
+            let down = event.keyCode == 125
+            if isNavigatingPDFPages {
+                turnPDFPage(down: down)
+            } else {
+                previewDelegate?.previewWindowDidRequestMoveSelection(down: down)
+            }
             return true
         case 13: // W
             guard modifiers == .option else { return false }
@@ -595,4 +634,16 @@ private final class PreviewSnapshotView: NSImageView {
 
 private final class PreviewWindow: NSWindow {
     override var canBecomeKey: Bool { true }
+}
+
+private extension NSView {
+    /// The view itself or its first descendant that takes keyboard focus. The thumbnail view keeps
+    /// its focusable list inside it, so focus goes to whichever one accepts it.
+    var firstFocusableView: NSView? {
+        if acceptsFirstResponder { return self }
+        for subview in subviews {
+            if let focusable = subview.firstFocusableView { return focusable }
+        }
+        return nil
+    }
 }

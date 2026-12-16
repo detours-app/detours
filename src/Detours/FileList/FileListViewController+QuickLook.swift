@@ -475,6 +475,23 @@ extension FileListViewController {
         detoursPreviewSourceURL = nil
     }
 
+    @objc func applicationWillResignActive(_ notification: Notification) {
+        closePreviewsForDeactivation()
+    }
+
+    /// Closes both preview surfaces and abandons any preview still being prepared, so nothing
+    /// reappears when Detours is brought back. Focus is left alone: ordering the file list's window
+    /// forward now would pull it over the app that is becoming active.
+    func closePreviewsForDeactivation() {
+        detoursPreviewWindow?.close(notifyingDelegate: false)
+        detoursPreviewSourceURL = nil
+        clearQuickLookPreviewState()
+        // Never create the shared panel just to close it.
+        if QLPreviewPanel.sharedPreviewPanelExists() {
+            QLPreviewPanel.shared()?.orderOut(nil)
+        }
+    }
+
     /// Hands the file being previewed to the macOS panel, for the times its viewer is the better
     /// one: page thumbnails for a document, or a format Detours draws more plainly than macOS does.
     ///

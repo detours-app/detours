@@ -217,7 +217,7 @@ Remote selections offer installed Redmargin, Visual Studio Code, Cursor and Zed 
 
 ## Previews (Space)
 
-Select a file and press **Space** to inspect it without opening another app. Supported files appear in a Detours window using the active theme. Press **Up** or **Down** to preview the previous or next file in the listing, and **Space** or **Escape** to close the preview. Switching between Markdown, images and PDFs keeps the preview in the same position and size.
+Select a file and press **Space** to inspect it without opening another app. Supported files appear in a Detours window using the active theme. Press **Up** or **Down** to preview the previous or next file in the listing, and **Space** or **Escape** to close the preview. Switching to another app closes the preview. Switching between Markdown, images and PDFs keeps the preview in the same position and size.
 
 ### Text, Markdown and HTML
 
@@ -237,7 +237,7 @@ Excel **.xlsx** previews show the first non-hidden worksheet, or the first sheet
 
 ### Preview controls and limits
 
-PDFs open at the top of the first page in a native reader with continuous scrolling and zoom. Multipage documents have a thumbnail sidebar. Notes and signatures scale with the page without changing the original file.
+PDFs open at the top of the first page in a native reader with continuous scrolling and zoom. Multipage documents have a thumbnail sidebar. Press **Tab** to move to the thumbnails, where **Up** and **Down** turn pages. Press **Tab** or **Shift-Tab** to return to moving through files. Choosing another file does the same. Notes and signatures scale with the page without changing the original file.
 
 ![A two-page financial report in the native PDF reader with page thumbnails](assets/preview-pdf.png)
 
