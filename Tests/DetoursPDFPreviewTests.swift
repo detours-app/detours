@@ -287,6 +287,7 @@ final class DetoursPDFPreviewTests: XCTestCase {
         let thumbnails = try XCTUnwrap(pdfView.superview?.subviews.compactMap { $0 as? PDFThumbnailView }.first)
         let focused = try XCTUnwrap(preview.window?.firstResponder as? NSView)
         XCTAssertTrue(focused.isDescendant(of: thumbnails), "Tab moves keyboard focus to the page thumbnails")
+        XCTAssertTrue(focused is NSCollectionView, "Focus is on the page list, so its selection shows as focused")
 
         XCTAssertTrue(preview.handleKeyDown(try key(.down)))
         XCTAssertTrue(preview.handleKeyDown(try key(.down)))
@@ -333,6 +334,7 @@ final class DetoursPDFPreviewTests: XCTestCase {
         XCTAssertTrue(preview.isNavigatingPDFPages, "A click on a thumbnail gives the thumbnails keyboard focus")
         let focused = try XCTUnwrap(window.firstResponder as? NSView)
         XCTAssertTrue(focused.isDescendant(of: thumbnails))
+        XCTAssertTrue(focused is NSCollectionView, "Focus is on the page list, so its selection shows as focused")
         XCTAssertTrue(preview.handleKeyDown(try key(.down)))
         XCTAssertEqual(document.index(for: try XCTUnwrap(pdfView.currentPage)), 1)
         XCTAssertEqual(delegate.moves, [], "Arrow keys in the thumbnails never move through files")
