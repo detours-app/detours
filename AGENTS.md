@@ -118,6 +118,13 @@ Bounded single-case and blocking XCUI commands on Foundry do not need a separate
 - Docs live in `resources/docs/`
 - Use `/docs-update` to reconcile maintained documentation. Use `/release` for versioned changelog entries.
 
+### Public Release Text
+
+Marco checks the text of every public release before it goes out.
+
+- **Write the text before publishing.** It is what GitHub shows on the release page. Cover every change people will notice since the last public release, not only the newest changelog entry. Write for people who use Detours and leave out internal work. Run `writing-english` and fix every finding it reports.
+- **Open it for Marco.** Save it as `.build/releases/<version>/PUBLIC_NOTES.md` and open it with `open`, which shows it in Marco's Markdown app. Wait for his approval, and publish exactly the approved text as the release notes.
+
 ### App Icon
 
 `resources/icons/Detours.icon` is the sole app icon. It contains `icon.json` and `Assets/Artwork.png`, the approved teal "d" artwork from proposal 18 prepared as a full-bleed 1024 by 1024 image. Use lowercase "d" when describing the icon. Preserve that artwork and teal colour. Additional glass, specular and internal shadow are disabled because the approved image already contains its material treatment. macOS supplies the enclosure and platform renditions. There is no icon picker, saved icon setting or runtime replacement.
