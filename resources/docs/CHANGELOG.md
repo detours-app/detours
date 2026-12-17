@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.18.4 - 2026-12-17
+
+### Fixes
+
+- Ejecting a file server unmounts every share the sidebar lists under it. Before, a share whose host name carried an underscore suffix, such as vancouver_smb, stayed mounted.
+
 ## 1.18.3 - 2026-12-16
 
 ### Fixes
