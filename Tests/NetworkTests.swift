@@ -55,50 +55,29 @@ final class NetworkTests: XCTestCase {
 
     // MARK: - VolumeInfo Tests
 
-    func testVolumeInfoMatchesServer() {
-        let server = NetworkServer(name: "NAS", host: "nas.local", port: 445, protocol: .smb)
+    /// The sidebar groups shares under a server and ejecting that server unmounts them with this one rule.
+    func testVolumeBelongsToTheServerTheSidebarListsItUnder() {
+        func volume(serverHost: String?) -> VolumeInfo {
+            VolumeInfo(
+                url: URL(fileURLWithPath: "/Volumes/Share"),
+                name: "Share",
+                icon: NSImage(size: NSSize(width: 16, height: 16)),
+                capacity: nil,
+                availableCapacity: nil,
+                isEjectable: true,
+                isNetwork: serverHost != nil,
+                serverHost: serverHost
+            )
+        }
 
-        // Create a placeholder image for testing
-        let icon = NSImage(size: NSSize(width: 16, height: 16))
-
-        // Volume with matching host (case-insensitive)
-        let matchingVolume = VolumeInfo(
-            url: URL(fileURLWithPath: "/Volumes/Share"),
-            name: "Share",
-            icon: icon,
-            capacity: nil,
-            availableCapacity: nil,
-            isEjectable: true,
-            isNetwork: true,
-            serverHost: "NAS.local"
-        )
-        XCTAssertTrue(matchingVolume.matchesServer(server))
-
-        // Volume with different host
-        let differentHostVolume = VolumeInfo(
-            url: URL(fileURLWithPath: "/Volumes/Other"),
-            name: "Other",
-            icon: icon,
-            capacity: nil,
-            availableCapacity: nil,
-            isEjectable: true,
-            isNetwork: true,
-            serverHost: "other.local"
-        )
-        XCTAssertFalse(differentHostVolume.matchesServer(server))
-
-        // Volume with no server host (local volume)
-        let localVolume = VolumeInfo(
-            url: URL(fileURLWithPath: "/Volumes/Local"),
-            name: "Local",
-            icon: icon,
-            capacity: nil,
-            availableCapacity: nil,
-            isEjectable: false,
-            isNetwork: false,
-            serverHost: nil
-        )
-        XCTAssertFalse(localVolume.matchesServer(server))
+        XCTAssertTrue(volume(serverHost: "NAS.local").belongs(toServerHost: "nas.local"))
+        XCTAssertTrue(volume(serverHost: "NAS.local._smb._tcp.local").belongs(toServerHost: "NAS.local"))
+        XCTAssertTrue(volume(serverHost: "nas").belongs(toServerHost: "NAS.local"))
+        XCTAssertTrue(volume(serverHost: "vancouver_smb").belongs(toServerHost: "Vancouver"))
+        XCTAssertTrue(volume(serverHost: "vancouver").belongs(toServerHost: "vancouver_smb"))
+        XCTAssertFalse(volume(serverHost: "other.local").belongs(toServerHost: "nas.local"))
+        XCTAssertFalse(volume(serverHost: "nasty.local").belongs(toServerHost: "nas"))
+        XCTAssertFalse(volume(serverHost: nil).belongs(toServerHost: "nas.local"))
     }
 
     // MARK: - SyntheticServer Tests

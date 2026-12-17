@@ -270,9 +270,7 @@ final class SidebarViewController: NSViewController {
         for volume in netVolumes {
             if let host = volume.serverHost {
                 // Check if this volume matches any discovered server
-                let matchesDiscovered = discoveredServers.contains { server in
-                    volumeHostMatchesServer(volumeHost: host, serverHost: server.host)
-                }
+                let matchesDiscovered = discoveredServers.contains { volume.belongs(toServerHost: $0.host) }
                 if !matchesDiscovered && !matchedVolumeHosts.contains(host.lowercased()) {
                     let synthetic = SyntheticServer(host: host)
                     items.append(synthetic)
@@ -293,31 +291,9 @@ final class SidebarViewController: NSViewController {
         return items
     }
 
-    /// Check if a volume's host matches a server's host
-    /// Handles cases like "vancouver._smb._tcp.local" matching "Vancouver"
-    private func volumeHostMatchesServer(volumeHost: String, serverHost: String) -> Bool {
-        let vHost = volumeHost.lowercased()
-        let sHost = serverHost.lowercased()
-
-        // Exact match
-        if vHost == sHost { return true }
-
-        // Volume host starts with server name (e.g., "vancouver._smb._tcp.local" starts with "vancouver")
-        if vHost.hasPrefix(sHost + ".") || vHost.hasPrefix(sHost + "_") { return true }
-
-        // Server host starts with volume host
-        if sHost.hasPrefix(vHost + ".") || sHost.hasPrefix(vHost + "_") { return true }
-
-        return false
-    }
-
     /// Get mounted volumes for a specific server (discovered or synthetic)
     func mountedVolumes(forHost host: String) -> [VolumeInfo] {
-        let netVolumes = networkVolumes()
-        let realVolumes = netVolumes.filter { volume in
-            guard let volumeHost = volume.serverHost else { return false }
-            return volumeHostMatchesServer(volumeHost: volumeHost, serverHost: host)
-        }
+        let realVolumes = networkVolumes().filter { $0.belongs(toServerHost: host) }
 #if DETOURS_SCREENSHOT_FIXTURES
         return realVolumes + screenshotVolumes(forHost: host)
 #else
@@ -347,7 +323,7 @@ final class SidebarViewController: NSViewController {
 
     private func screenshotVolumes(forHost host: String) -> [VolumeInfo] {
         screenshotFileServers()
-            .filter { volumeHostMatchesServer(volumeHost: $0.host, serverHost: host) }
+            .filter { VolumeInfo.host($0.host, belongsTo: host) }
             .flatMap { server in
                 server.shares.map { share in
                     let path = share.path ?? "/Volumes/\(share.name)"
