@@ -230,7 +230,11 @@ SDK_VERSION="$(xcrun --sdk macosx --show-sdk-version)"
 BUILD_ARGS+=(-Xlinker -platform_version -Xlinker macos -Xlinker "$DEPLOYMENT_TARGET.0" -Xlinker "$SDK_VERSION")
 if [ "$UNIVERSAL" = true ]; then
     log_info "Swift build ($BUILD_CONFIG, universal arm64+x86_64)"
-    BUILD_ARGS+=(--arch arm64 --arch x86_64)
+    # Build only the app. Building every product universally makes SwiftPM warn that
+    # x86_64 is deprecated for a macOS 27 deployment target, although every shipped
+    # binary targets macOS 14. The bundled Mac helper comes from build-server-darwin.sh,
+    # and qualification uses the native build's tools.
+    BUILD_ARGS+=(--arch arm64 --arch x86_64 --product Detours)
 else
     log_info "Swift build ($BUILD_CONFIG)"
 fi
