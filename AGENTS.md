@@ -122,7 +122,8 @@ Bounded single-case and blocking XCUI commands on Foundry do not need a separate
 
 Marco checks the text of every public release before it goes out.
 
-- **Write the text before publishing.** It is what GitHub shows on the release page. Cover every change people will notice since the last public release, not only the newest changelog entry. Write for people who use Detours and leave out internal work. Run `writing-english` and fix every finding it reports.
+- **Write the text before publishing.** It is what GitHub shows on the release page. Cover every change people will notice since the last public release, not only the newest changelog entry. Write for people who use Detours and leave out internal work.
+- **Use both writing skills.** The text goes out under Marco's name, so invoke `writing-english` and `writing-marco` and complete every step of each. That includes the sentence-by-sentence read, which catches what the checker cannot.
 - **Open it for Marco.** Save it as `.build/releases/<version>/PUBLIC_NOTES.md` and open it with `open`, which shows it in Marco's Markdown app. Wait for his approval, and publish exactly the approved text as the release notes.
 
 ### App Icon
