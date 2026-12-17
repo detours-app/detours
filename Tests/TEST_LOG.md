@@ -2,6 +2,7 @@
 
 | Check | Commit | Result |
 | --- | --- | --- |
+| Shared server share rule, 2026-12-17 | `316887c2` | PASS on Foundry. The signed build installed cleanly in 67.73 seconds. NetworkTests, VolumeEjectorTests and SidebarTests ran 33 tests with 0 failures. The new rule check covers exact names, Bonjour service names, short names, underscore suffixes in both directions and look-alike hosts. |
 | 1.18.3 delivery to Enigma, 2026-12-16 | `c2fcdd43` | PASS. The app archive and DMG matched Foundry's checksums. Detours was quit once, and the signed universal app was installed and relaunched in the background. The installed copy reports version 1.18.3, passes the strict signature check and its executable hash matches the verified build. |
 | 1.18.3 download verification, 2026-12-16 | `c2fcdd43` | PASS on Foundry. Separate arm64 and x86_64 checks pass. Strict app and DMG signatures, image checksum and staple validation pass. Gatekeeper accepts the download and its mounted app as Notarized Developer ID. The mounted app reports 1.18.3 and its executable matches the verified build. The read-only verification mount was ejected. |
 | 1.18.3 universal release, 2026-12-16 | `c2fcdd43` | PASS on Foundry. The universal build completed in 72.64 seconds. Apple accepted notarization and the DMG staple validated. The annotated v1.18.3 tag was created on Enigma and pushed to origin, and the release script found it at HEAD. The script stopped at its publication prompt. Neither main nor the tag reached the public repository. |
