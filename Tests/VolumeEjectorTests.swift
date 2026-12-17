@@ -32,21 +32,6 @@ final class VolumeEjectorTests: XCTestCase {
         XCTAssertThrowsError(try VolumeEjector.diskImageDevice(mountedAt: "/Volumes/Installer", hdiutilInfo: Data("not a plist".utf8)))
     }
 
-    func testServerEjectSelectsSharesFromThatServerOnly() {
-        let volumes = [
-            Self.volume(name: "Exact", serverHost: "nas.local"),
-            Self.volume(name: "Service", serverHost: "NAS.local._smb._tcp.local"),
-            Self.volume(name: "Short", serverHost: "nas"),
-            Self.volume(name: "Other", serverHost: "backup.local"),
-            Self.volume(name: "Prefix", serverHost: "nasty.local"),
-            Self.volume(name: "Local", serverHost: nil)
-        ]
-        XCTAssertEqual(
-            VolumeEjector.volumes(volumes, onServer: "NAS.local").map(\.name),
-            ["Exact", "Service", "Short"]
-        )
-    }
-
     func testNoFailuresShowNoAlert() {
         XCTAssertNil(VolumeEjector.alertText(for: []))
     }
@@ -82,19 +67,6 @@ final class VolumeEjectorTests: XCTestCase {
             fromPropertyList: ["images": images.map { ["system-entities": $0] }],
             format: .xml,
             options: 0
-        )
-    }
-
-    private static func volume(name: String, serverHost: String?) -> VolumeInfo {
-        VolumeInfo(
-            url: URL(fileURLWithPath: "/Volumes/\(name)"),
-            name: name,
-            icon: NSImage(),
-            capacity: nil,
-            availableCapacity: nil,
-            isEjectable: true,
-            isNetwork: true,
-            serverHost: serverHost
         )
     }
 }

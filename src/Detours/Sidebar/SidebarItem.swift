@@ -140,10 +140,21 @@ struct VolumeInfo {
         }
     }
 
-    /// Check if this volume belongs to a server (case-insensitive host match)
-    func matchesServer(_ server: NetworkServer) -> Bool {
-        guard let host = serverHost else { return false }
-        return host.caseInsensitiveCompare(server.host) == .orderedSame
+    /// Whether the sidebar lists this volume under the server `host`, which also decides what ejecting
+    /// that server unmounts.
+    func belongs(toServerHost host: String) -> Bool {
+        guard let serverHost else { return false }
+        return Self.host(serverHost, belongsTo: host)
+    }
+
+    /// Case-insensitive host match that also accepts service names such as "vancouver._smb._tcp.local"
+    /// or "vancouver_smb" for the server "Vancouver".
+    static func host(_ volumeHost: String, belongsTo serverHost: String) -> Bool {
+        let volumeHost = volumeHost.lowercased()
+        let serverHost = serverHost.lowercased()
+        return volumeHost == serverHost ||
+            volumeHost.hasPrefix(serverHost + ".") || volumeHost.hasPrefix(serverHost + "_") ||
+            serverHost.hasPrefix(volumeHost + ".") || serverHost.hasPrefix(volumeHost + "_")
     }
 }
 

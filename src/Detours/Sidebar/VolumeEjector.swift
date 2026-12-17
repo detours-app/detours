@@ -30,9 +30,9 @@ enum VolumeEjector {
         }
     }
 
-    /// Unmounts every mounted share from `host` and returns the shares that stayed mounted.
+    /// Unmounts every share the sidebar lists under `host` and returns the shares that stayed mounted.
     static func ejectServer(host: String, mountedVolumes: [VolumeInfo]) -> [Failure] {
-        volumes(mountedVolumes, onServer: host).compactMap { volume in
+        mountedVolumes.filter { $0.belongs(toServerHost: host) }.compactMap { volume in
             do {
                 try unmountNetworkVolume(volume.url)
                 return nil
@@ -40,16 +40,6 @@ enum VolumeEjector {
                 logger.error("Failed to eject server volume: \(String(describing: error))")
                 return Failure(volumeName: volume.name, error: error)
             }
-        }
-    }
-
-    static func volumes(_ volumes: [VolumeInfo], onServer host: String) -> [VolumeInfo] {
-        let serverHost = host.lowercased()
-        return volumes.filter { volume in
-            guard let volumeHost = volume.serverHost?.lowercased() else { return false }
-            return volumeHost == serverHost ||
-                volumeHost.hasPrefix(serverHost + ".") ||
-                serverHost.hasPrefix(volumeHost + ".")
         }
     }
 
