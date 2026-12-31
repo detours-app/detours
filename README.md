@@ -2,7 +2,7 @@
   <img src="resources/icons/Detours.png" width="112" alt="Detours d icon">
 </p>
 
-<h1 align="center">Detours</h1>
+<h1 align="center">Detours File Manager</h1>
 
 Detours is a keyboard-first file manager for the Mac. Work in two panes with tabs, jump to a file, look inside it and search inside documents. Copy or move files to the other pane with one key, edit server files on your Mac, see what changed in Git and undo a delete, even on a server. Open encrypted disk images and lock them again, reuse last year's folders without the files and send archives with a password.
 
