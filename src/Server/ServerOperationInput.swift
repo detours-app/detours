@@ -43,7 +43,8 @@ enum ServerOperationInput: Sendable {
         #else
         var information = stat()
         guard fstat(source.fileDescriptor, &information) == 0,
-              fchmod(output.fileDescriptor, information.st_mode & ~mode_t(S_IFMT)) == 0 else {
+              fchmod(output.fileDescriptor, information.st_mode & ~mode_t(S_IFMT)) == 0,
+              futimens(output.fileDescriptor, [information.st_atim, information.st_mtim]) == 0 else {
             throw OperationFilesystemError.system(errno)
         }
         #endif

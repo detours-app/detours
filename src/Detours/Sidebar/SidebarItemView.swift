@@ -9,9 +9,9 @@ final class SidebarItemView: NSTableCellView {
 
         var name: String {
             switch self {
-            case .sparseBundle: return "mounted sparse bundle"
-            case .diskImage: return "mounted disk image"
-            case .networkShare: return "mounted file server"
+            case .sparseBundle: return "disk image"
+            case .diskImage: return "disk image"
+            case .networkShare: return "network share"
             case .localDevice: return "local device"
             }
         }
@@ -282,7 +282,7 @@ final class SidebarItemView: NSTableCellView {
 
         let descriptor = "\(volume.name), \(displayKind.name)"
         toolTip = volumeToolTip(for: volume, kind: displayKind)
-        setAccessibilityLabel(volume.isEjectable ? "\(descriptor), ejectable" : descriptor)
+        setAccessibilityLabel(volume.isEjectable ? "\(descriptor), can eject" : descriptor)
         resetNameLeading()
     }
 
@@ -371,7 +371,7 @@ final class SidebarItemView: NSTableCellView {
 
         // Show eject button when server has mounted volumes
         ejectButton.isHidden = !hasVolumes
-        configureAccessoryButton(symbolName: "eject.fill", accessibilityDescription: "Eject mounted shares from \(server.name)")
+        configureAccessoryButton(symbolName: "eject.fill", accessibilityDescription: "Disconnect network shares on \(server.name)")
         setAccessoryTrailing(Layout.accessoryTrailingInset)
         setNameTrailing(to: protocolBadge.leadingAnchor, constant: -4)
         protocolBadgeTrailingConstraint?.isActive = false
@@ -385,8 +385,8 @@ final class SidebarItemView: NSTableCellView {
         }
         protocolBadgeTrailingConstraint?.isActive = true
 
-        toolTip = isOffline ? "\(server.name) is offline" : "\(server.name) \(server.protocol.displayName) file server"
-        setAccessibilityLabel(hasVolumes ? "\(server.name), file server, mounted shares ejectable" : "\(server.name), file server")
+        toolTip = isOffline ? "\(server.name) is offline" : "\(server.name), " + (hasVolumes ? "network shares connected" : "network shares")
+        setAccessibilityLabel(hasVolumes ? "\(server.name), network shares connected" : "\(server.name), network share server")
         resetNameLeading()
     }
 
@@ -407,7 +407,7 @@ final class SidebarItemView: NSTableCellView {
         if isInProgress {
             statusSpinner.startAnimation(nil)
         }
-        toolTip = statusTooltip(for: state) ?? "\(host.displayName), remote host"
+        toolTip = statusTooltip(for: state) ?? "\(host.displayName), SSH server"
 
         nameLabel.stringValue = host.displayName
         nameLabel.font = theme.uiFont(size: 13)
@@ -421,12 +421,12 @@ final class SidebarItemView: NSTableCellView {
         capacityLabel.isHidden = true
         protocolBadge.isHidden = true
         ejectButton.isHidden = false
-        configureAccessoryButton(symbolName: "eject.fill", accessibilityDescription: "Remove \(host.displayName)")
+        configureAccessoryButton(symbolName: "minus.circle", accessibilityDescription: "Remove \(host.displayName) from Sidebar...")
         setAccessoryTrailing(Layout.accessoryTrailingInset)
         setNameTrailing(to: ejectButton.leadingAnchor, constant: -4)
         applyAccessoryTint(theme)
 
-        setAccessibilityLabel("\(host.displayName), remote host, \(statusAccessibilityDescription(for: state)), removable")
+        setAccessibilityLabel("\(host.displayName), SSH server, \(statusAccessibilityDescription(for: state))")
         resetNameLeadingToStatusDot()
 
         resetNameCenterY()
@@ -463,7 +463,7 @@ final class SidebarItemView: NSTableCellView {
         case .disconnected:
             return "disconnected"
         case .failed:
-            return "connection failed"
+            return "connection failed. Select the server to reconnect"
         }
     }
 
@@ -488,7 +488,7 @@ final class SidebarItemView: NSTableCellView {
 
         // Show eject button when server has mounted volumes
         ejectButton.isHidden = !hasVolumes
-        configureAccessoryButton(symbolName: "eject.fill", accessibilityDescription: "Eject mounted shares from \(server.displayName)")
+        configureAccessoryButton(symbolName: "eject.fill", accessibilityDescription: "Disconnect network shares on \(server.displayName)")
         setAccessoryTrailing(Layout.accessoryTrailingInset)
         setNameTrailing(to: protocolBadge.leadingAnchor, constant: -4)
         protocolBadgeTrailingConstraint?.isActive = false
@@ -502,8 +502,8 @@ final class SidebarItemView: NSTableCellView {
         }
         protocolBadgeTrailingConstraint?.isActive = true
 
-        toolTip = "\(server.displayName), mounted file server"
-        setAccessibilityLabel(hasVolumes ? "\(server.displayName), mounted file server, shares ejectable" : "\(server.displayName), file server")
+        toolTip = "\(server.displayName), " + (hasVolumes ? "network shares connected" : "network shares")
+        setAccessibilityLabel(hasVolumes ? "\(server.displayName), network shares connected" : "\(server.displayName), network share server")
         resetNameLeading()
     }
 
@@ -544,7 +544,7 @@ final class SidebarItemView: NSTableCellView {
 
         let descriptor = "\(volume.name), \(displayKind.name)"
         toolTip = volumeToolTip(for: volume, kind: displayKind)
-        setAccessibilityLabel(volume.isEjectable ? "\(descriptor), ejectable" : descriptor)
+        setAccessibilityLabel(volume.isEjectable ? "\(descriptor), can eject" : descriptor)
         // Subtle indent for child items - enough to show hierarchy without feeling nested
         resetNameLeading(indent: indented ? Layout.childIndent : 0)
     }
@@ -556,8 +556,15 @@ final class SidebarItemView: NSTableCellView {
         nameLabel.textColor = theme.textSecondary
         capacityLabel.isHidden = true
         protocolBadge.isHidden = true
-        toolTip = placeholder.text
+        toolTip = placeholder.help
         setAccessibilityLabel(placeholder.text)
+        setAccessibilityHelp(placeholder.help)
+        if placeholder != .noServersFound {
+            setNameTrailing(to: trailingAnchor, constant: -8)
+            nameLabel.lineBreakMode = .byWordWrapping
+            nameLabel.maximumNumberOfLines = 3
+            nameLabel.textColor = .linkColor
+        }
 
         // Adjust leading constraint for placeholder (no icon, indented)
         for constraint in constraints where constraint.firstAnchor == nameLabel.leadingAnchor {
@@ -587,7 +594,7 @@ final class SidebarItemView: NSTableCellView {
         iconView.contentTintColor = theme.textSecondary
 
         toolTip = url.path
-        setAccessibilityLabel(FileManager.default.fileExists(atPath: url.path) ? "\(url.lastPathComponent), favorite" : "\(url.lastPathComponent), missing favorite")
+        setAccessibilityLabel(FileManager.default.fileExists(atPath: url.path) ? "\(url.lastPathComponent), favorite" : "Couldn’t find the favorite “\(url.lastPathComponent)”. Check its location.")
         resetNameLeading()
     }
 
@@ -615,7 +622,7 @@ final class SidebarItemView: NSTableCellView {
             parts.append("\(capacity) available")
         }
         if volume.isEjectable {
-            parts.append("ejectable")
+            parts.append("can eject")
         }
         return parts.joined(separator: ", ")
     }

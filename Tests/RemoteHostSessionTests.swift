@@ -74,7 +74,7 @@ final class RemoteHostSessionTests: XCTestCase {
             let reason = RemoteHostSession.reason(for: error)
             XCTAssertFalse(SSHReconnectPolicy.isRetryable(reason))
             XCTAssertEqual(reason.displayMessage,
-                "Detours and this computer's file service use incompatible versions. Update Detours, then reconnect.")
+                "This version of Detours can’t connect to the server. Update Detours and reconnect.")
         }
         let transport = ControlledHostTransport()
         let states = SessionStateRecorder()

@@ -11,6 +11,13 @@ extension WindowsOperationScripts {
         try {
             $names = @()
             if ($Format -eq 'zip') {
+                $header = [byte[]]::new(8)
+                $read = $inputStream.Read($header, 0, $header.Length)
+                $inputStream.Position = 0
+                if ($read -eq 8 -and [BitConverter]::ToUInt32($header, 0) -eq 0x04034b50 -and ($header[6] -band 1)) {
+                    if (-not (Get-Command '7z.exe','7z' -CommandType Application -ErrorAction SilentlyContinue)) { throw 'ENCRYPTED_ZIP' }
+                    throw 'Unsupported compression method.'
+                }
                 Add-Type -AssemblyName System.IO.Compression
                 $archive = [System.IO.Compression.ZipArchive]::new($inputStream, [System.IO.Compression.ZipArchiveMode]::Read, $true)
                 try { $names = @($archive.Entries | ForEach-Object { $_.FullName }) } finally { $archive.Dispose() }

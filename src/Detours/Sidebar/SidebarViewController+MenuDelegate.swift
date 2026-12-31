@@ -22,7 +22,7 @@ extension SidebarViewController: NSMenuDelegate {
             let volumes = mountedVolumes(forHost: server.host)
             if !volumes.isEmpty {
                 // Allow mounting additional shares
-                let connectItem = NSMenuItem(title: "Connect to Share...", action: #selector(handleConnectToShare(_:)), keyEquivalent: "")
+                let connectItem = NSMenuItem(title: "Connect to Network Share...", action: #selector(handleConnectToShare(_:)), keyEquivalent: "")
                 connectItem.target = self
                 connectItem.representedObject = server
                 menu.addItem(connectItem)
@@ -35,13 +35,20 @@ extension SidebarViewController: NSMenuDelegate {
                 menu.addItem(ejectItem)
             }
             // Show "Forget Password" if credentials are stored
-            if KeychainCredentialStore.shared.hasCredential(server: server.host) {
+            if let url = server.url, let account = KeychainCredentialStore.account(for: url) {
+                do {
+                    guard try KeychainCredentialStore.shared.hasCredential(server: account) else { return }
+                } catch {
+                    FileProblem.log(String(reflecting: error))
+                    menu.addItem(withTitle: "Couldn’t check the password for “\(account)”", action: nil, keyEquivalent: "")
+                    return
+                }
                 if !menu.items.isEmpty && menu.items.last != NSMenuItem.separator() {
                     menu.addItem(NSMenuItem.separator())
                 }
                 let forgetItem = NSMenuItem(title: "Forget Password", action: #selector(handleForgetPassword(_:)), keyEquivalent: "")
                 forgetItem.target = self
-                forgetItem.representedObject = server
+                forgetItem.representedObject = account
                 menu.addItem(forgetItem)
             }
         } else if let synthetic = item as? SyntheticServer {
@@ -52,15 +59,19 @@ extension SidebarViewController: NSMenuDelegate {
             ejectItem.representedObject = synthetic.host
             menu.addItem(ejectItem)
         } else if let remoteHost = item as? RemoteHost {
-            let removeItem = NSMenuItem(title: "Eject", action: #selector(handleRemoveRemoteHost(_:)), keyEquivalent: "")
-            removeItem.target = self
-            removeItem.representedObject = remoteHost
-            menu.addItem(removeItem)
+            menu.addItem(removeServerItem(for: remoteHost))
         } else if let url = item as? URL {
             let removeItem = NSMenuItem(title: "Remove from Favorites", action: #selector(handleRemoveFavorite(_:)), keyEquivalent: "")
             removeItem.target = self
             removeItem.representedObject = url
             menu.addItem(removeItem)
         }
+    }
+
+    func removeServerItem(for host: RemoteHost) -> NSMenuItem {
+        let item = NSMenuItem(title: "Remove from Sidebar...", action: #selector(handleRemoveRemoteHost(_:)), keyEquivalent: "")
+        item.target = self
+        item.representedObject = host
+        return item
     }
 }

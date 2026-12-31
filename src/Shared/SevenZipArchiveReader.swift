@@ -168,6 +168,7 @@ public enum SevenZipArchiveReader {
             guard recordedFailure == nil, listed.indices.contains(Int(index)), let output else { return -1 }
             do {
                 let handle = try output(listed[Int(index)])
+                if handle === FileHandle.nullDevice { return -2 }
                 defer { try? handle.close() }
                 let descriptor = dup(handle.fileDescriptor)
                 guard descriptor >= 0 else { throw SevenZipArchiveError.inputFailure(errno) }

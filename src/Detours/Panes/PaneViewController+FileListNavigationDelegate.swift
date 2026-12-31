@@ -3,6 +3,10 @@ import AppKit
 // MARK: - FileListNavigationDelegate
 
 extension PaneViewController: FileListNavigationDelegate {
+    func fileListDidMountImage(_ image: URL, at mount: URL) {
+        navigate(to: mount, returningTo: image)
+    }
+
     func fileListDidRequestNavigation(to url: URL) {
         let mode: ICloudListingMode = selectedTab?.iCloudListingMode == .sharedTopLevel ? .sharedTopLevel : .normal
         navigate(to: url, iCloudListingMode: mode)
@@ -79,7 +83,8 @@ extension PaneViewController: FileListNavigationDelegate {
         )
     }
 
-    func fileListDidChangeSelection() {
+    func fileListDidChangeSelection(userInitiated: Bool) {
+        if userInitiated { clearOperationResults() }
         updateStatusBar()
         scheduleSessionSave()
     }
@@ -91,24 +96,20 @@ extension PaneViewController: FileListNavigationDelegate {
         view.window?.makeFirstResponder(controller.tableView)
     }
 
+    func fileListDidChangeDestination(_ controller: FileListViewController, via link: Location?) {
+        guard let tab = tabs.first(where: { $0.fileListViewControllerIfLoaded === controller }) else { return }
+        let previous = tab.location
+        tab.synchronizeDestination(from: controller, via: link)
+        guard tab.location != previous else { return }
+        if tab === selectedTab { clearOperationResults() }
+        reloadTabBar()
+        updateRemoteHostBadge()
+        scheduleSessionSave()
+    }
+
     func fileListDidLoadDirectory(_ controller: FileListViewController) {
         invalidateStatusMetadata()
-        // A remote tab's title comes from the remote path, which only changes
-        // when the directory actually loads; rebuild the tab bar only when it does.
-        if let tab = tabs.first(where: { $0.fileListViewControllerIfLoaded === controller }) {
-            let previousTitle = tab.remoteTitle
-            let previousPath = tab.remoteFullPath
-            tab.synchronizeDestination(from: controller)
-            if previousTitle != tab.remoteTitle || previousPath != tab.remoteFullPath {
-                reloadTabBar()
-                updateRemoteHostBadge()
-                updatePathControl()
-                updateStatusBar()
-                return
-            }
-        }
         updatePathControl()
         updateStatusBar()
     }
-
 }

@@ -42,6 +42,7 @@ extension FileOperationQueue {
                     destination: Location.remoteFileURL(targetLocation.path), cachedChoice: plan.cachedChoice)
                 if resolution.applyToAll { plan.cachedChoice = resolution.choice }
                 switch resolution.choice {
+                case .stop: throw FileOperationError.cancelled
                 case .skip: conflict = .skip
                 case .replace:
                     let checked = try await coordinator.lookup(targetPath, hostID: hostID, proveContent: true)

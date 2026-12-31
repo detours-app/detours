@@ -6,7 +6,7 @@ cd "$(dirname "$0")/../.."
 SERVER_BINARY="resources/Servers/detours-server-x86_64-linux"
 SERVER_HASH_FILE="resources/Servers/.cache-hash-linux"
 HASH="$(resources/scripts/server-cache-hash.sh)"
-DOCKER_IMAGE="${DETOURS_SERVER_DOCKER_IMAGE:-swift:6.2-noble}"
+DOCKER_IMAGE="${DETOURS_SERVER_DOCKER_IMAGE:-swift:6.2-jammy}"
 REMOTE_HOST="devtest"
 REMOTE_DIR="detours-server-build-$HASH-$(date +%s)-$$"
 REMOTE_TMP="/tmp/$REMOTE_DIR"
@@ -41,6 +41,8 @@ COPYFILE_DISABLE=1 tar --no-xattrs -czf - \
     LinuxStaticFoundationGuard \
     -C .. \
     Tests/DetoursProcessTests \
+    resources/Servers/pdftotext resources/Servers/poppler-data.zip \
+    resources/fixtures/content-search \
     resources/fixtures/rar \
     Tests/ServerArchiveOperationsTests.swift \
     Tests/ServerArchiveStreamTests.swift \
@@ -88,6 +90,7 @@ let package = Package(
             name: "DetoursProcess",
             dependencies: ["ArchiveStreamBridge", "RemoteOperationSupport"],
             path: "Shared",
+            swiftSettings: [.unsafeFlags(["-Xcc", "-D_GNU_SOURCE"])],
             linkerSettings: [.linkedLibrary("util")]
         ),
         .target(
@@ -122,8 +125,9 @@ let package = Package(
     cxxLanguageStandard: .cxx17
 )
 EOF
+scp resources/scripts/build-server-container.sh "$REMOTE_HOST:$REMOTE_TMP/build-server-container.sh"
 # shellcheck disable=SC2029
-ssh "$REMOTE_HOST" "cd $REMOTE_TMP_Q && docker run --rm -e HOME=/tmp -v \"\$PWD:/workspace\" -w /workspace $DOCKER_IMAGE_Q sh -c 'owner=\"\$(stat -c %u:%g /workspace)\"; trap \"chown -R \$owner /workspace\" EXIT; apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get -o Dpkg::Options::=--path-include=/usr/share/man/\\* install -y -qq zip unzip p7zip-full bzip2 xz-utils && swift test --filter DetoursProcessTests && swift test --filter ServerArchiveOperationsTests && swift build -c release --product detours-server -Xswiftc -static-stdlib'"
+ssh "$REMOTE_HOST" "cd $REMOTE_TMP_Q && docker run --rm -e DETOURS_PDF_TOOLS=/workspace/resources/Servers -e HOME=/tmp -v \"\$PWD:/workspace\" -w /workspace $DOCKER_IMAGE_Q bash build-server-container.sh"
 scp "$REMOTE_HOST:$REMOTE_TMP/.build/release/detours-server" "$SERVER_BINARY"
 chmod 0755 "$SERVER_BINARY"
 echo "$HASH" > "$SERVER_HASH_FILE"

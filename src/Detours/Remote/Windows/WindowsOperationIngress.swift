@@ -17,13 +17,14 @@ extension WindowsOperationScripts {
             if ($Kind -eq 'prepareIngress') {
                 if ($null -ne $Context.record.receipt) { throw 'Operation preparation already started.' }
                 $workspace = New-WindowsWorkspace $Context $destination
-                $path = Join-Path $workspace 'ingress'
+                $path = [IO.Path]::Combine($workspace, 'ingress')
                 $stream = [DetoursOperationFiles]::CreateNewFile($path)
                 try {
                     $observed = [DetoursOperationFiles]::ObserveStream($stream)
                     $Context.record.workspace.objects = @(New-WindowsOwnedObject 'ingress' $observed)
                     Save-WindowsWorkspace $Context
                 } finally { $stream.Dispose() }
+                [DetoursOperationFiles]::CheckTransferPath($path)
                 $receipt = New-WindowsReceipt $Context 'preparing' 'running'
                 $receipt.preparedPayload = @{ location = (Get-WindowsOperationLocation $path $Context.account); observation = $observed }
                 Save-WindowsReceipt $Context $receipt | Out-Null
@@ -49,12 +50,14 @@ extension WindowsOperationScripts {
                     while (($count = $inputStream.Read($buffer, 0, $buffer.Length)) -gt 0) {
                         Assert-WindowsOperationActive $Context
                         $output.Write($buffer, 0, $count)
+                    Add-WindowsCopyProgress $Context $count
                     }
                     $output.Flush($true)
                 } finally { $output.Dispose() }
                 Assert-WindowsObservation ([DetoursOperationFiles]::ObserveStream($inputStream)) $opened
             } finally { $inputStream.Dispose() }
-            $payload = Join-Path $Context.record.windowsWorkspacePath 'payload'
+            $payload = [IO.Path]::Combine($Context.record.windowsWorkspacePath, 'payload')
+            Set-WindowsCopyDate $intent $payload
             $proof = (Get-WindowsContentProof $payload)
             if ($proof.byteCount -ne $intent.payloadProof.byteCount -or $proof.sha256 -cne $intent.payloadProof.sha256) {
                 throw 'Operation ingress content verification failed.'
@@ -66,7 +69,7 @@ extension WindowsOperationScripts {
             $receipt.contentVerified = $true
             Save-WindowsReceipt $Context $receipt
         } catch {
-            $failure = $_.Exception.Message
+            $failure = Get-DetoursFailure $_ $source
             $outcome = 'failedUnchanged'; $recovery = @()
             if ($null -ne $Context.record.workspace) {
                 try { Remove-WindowsWorkspace $Context }

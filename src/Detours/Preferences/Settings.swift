@@ -147,6 +147,16 @@ enum FileListColumnMetrics {
     static let dateWidth: CGFloat = 104
     static let headerHeight: CGFloat = 26
     static let headerFontSize: CGFloat = 11
+
+    /// The size and date columns grow with the font, so a value like 999.9 MB is never cut off.
+    static func sizeWidth(font: NSFont) -> CGFloat { width(for: "999.9 MB", font: font, atLeast: sizeWidth) }
+    static func dateWidth(font: NSFont) -> CGFloat { width(for: "30. Nov 23:59", font: font, atLeast: dateWidth) }
+
+    private static func width(for widest: String, font: NSFont, atLeast standard: CGFloat) -> CGFloat {
+        let label = NSTextField(labelWithString: widest)
+        label.font = font
+        return max(standard, ceil(label.intrinsicContentSize.width) + 2 * FileListRowMetrics.cellPadding)
+    }
 }
 
 // MARK: - Settings
@@ -354,6 +364,7 @@ enum ShortcutAction: String, Codable, CaseIterable {
     case openInNewTab
     case toggleHiddenFiles
     case quickOpen
+    case findInFiles
     case refresh
     case toggleSidebar
     case filter
@@ -361,21 +372,22 @@ enum ShortcutAction: String, Codable, CaseIterable {
 
     var displayName: String {
         switch self {
-        case .quickLook: return "Quick Look"
+        case .quickLook: return "Preview"
         case .openInEditor: return "Open in Editor"
         case .copyToOtherPane: return "Copy to Other Pane"
         case .moveToOtherPane: return "Move to Other Pane"
         case .newFolder: return "New Folder"
-        case .deleteToTrash: return "Delete to Trash"
+        case .deleteToTrash: return "Move to Trash"
         case .deleteImmediately: return "Delete Immediately"
         case .rename: return "Rename"
         case .openInNewTab: return "Open in New Tab"
-        case .toggleHiddenFiles: return "Toggle Hidden Files"
+        case .toggleHiddenFiles: return "Show or Hide Hidden Files"
         case .quickOpen: return "Quick Open"
+        case .findInFiles: return "Find in Files"
         case .refresh: return "Refresh"
-        case .toggleSidebar: return "Toggle Sidebar"
+        case .toggleSidebar: return "Show or Hide Sidebar"
         case .filter: return "Filter"
-        case .connectToServer: return "Add Remote Host"
+        case .connectToServer: return "Add SSH Server"
         }
     }
 }

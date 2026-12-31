@@ -81,7 +81,7 @@ final class ThemeTests: XCTestCase {
                 for status in [GitStatus.modified, .staged, .untracked, .conflict] {
                     let placements: [(RowSelectionState, NSColor)] = [
                         (.none, theme.content),
-                        (.active, theme.selectionFill),
+                        (.active, theme.content), // the disc behind the mark
                         (.inactive, theme.inactiveSelection),
                     ]
                     for (selection, surface) in placements {
@@ -144,8 +144,8 @@ final class ThemeTests: XCTestCase {
                 assertNormalTextContrast(ChromeContrast.fileListSelectedSecondaryForeground(for: theme), on: theme.selectionFill, "\(label) selection size and date")
                 assertStateIndicatorContrast(
                     FileListCell.gitMarkColor(for: .modified, theme: theme, selection: .active),
-                    on: theme.selectionFill,
-                    "\(label) git mark on the selection"
+                    on: theme.content,
+                    "\(label) git mark on its disc"
                 )
             }
         }

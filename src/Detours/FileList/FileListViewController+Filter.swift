@@ -104,7 +104,7 @@ extension FileListViewController {
         }
 
         // Update status bar counts after filter change
-        navigationDelegate?.fileListDidChangeSelection()
+        navigationDelegate?.fileListDidChangeSelection(userInitiated: false)
     }
 
     /// Recursively expand folders that contain matching descendants
@@ -172,11 +172,15 @@ extension FileListViewController {
     // MARK: - Open in Editor
 
     func openInEditor() {
-        guard let url = selectedURLs.first else { return }
+        guard let item = selectedItems.first else { return }
+        if item.isRemote { openRemoteItem(item); return }
+        let url = item.url
         NSWorkspace.shared.open(
             [url],
             withApplicationAt: URL(fileURLWithPath: "/System/Applications/TextEdit.app"),
             configuration: NSWorkspace.OpenConfiguration()
-        )
+        ) { _, error in
+            if let error { Task { @MainActor in FileOperationQueue.shared.presentError(error) } }
+        }
     }
 }

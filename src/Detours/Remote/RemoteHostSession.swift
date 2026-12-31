@@ -22,9 +22,9 @@ enum RemoteHostSessionError: Error, LocalizedError, Sendable {
     var errorDescription: String? {
         switch self {
         case .failed(let reason): return reason.displayMessage
-        case .retired: return "This remote session has been closed."
-        case .obsoleteGeneration: return "The remote connection changed while the request was running."
-        case .invalidHandshake: return "The remote host did not return a compatible operation handshake."
+        case .retired: return "The connection to the server has closed."
+        case .obsoleteGeneration: return "The connection to the server changed during the request."
+        case .invalidHandshake: return "The server did not return a compatible operation handshake."
         }
     }
 }
@@ -130,7 +130,7 @@ actor RemoteHostSession: RemoteConnectionHandle {
         for worker in active { worker.requestStop() }
         for worker in active {
             do { try await worker.stop() } catch {
-                Self.logger.error("Owned remote worker shutdown failed: \(error.localizedDescription, privacy: .public)")
+                Self.logger.error("Owned remote worker shutdown failed: \(error.localizedDescription, privacy: .private)")
             }
         }
     }
@@ -322,14 +322,26 @@ actor RemoteHostSession: RemoteConnectionHandle {
         }
         if let trust = error as? SSHHostTrustError {
             switch trust {
-            case .hostKeyChanged, .hostKeyRejected: return .hostKeyChanged
+            case .hostKeyChanged: return .hostKeyChanged
+            case .hostKeyRejected, .noSupportedHostKey: return .hostKeyUnverified
+            case .keyScanFailed(let detail) where detail.isEmpty: return .timedOut
             default: break
             }
         }
+        if case RemoteProcessWorkerError.timedOut = error { return .timedOut }
         if case PowerShellChannelError.timeout = error { return .timedOut }
-        let message = (error as? PowerShellChannelError)?.failureReason ?? error.localizedDescription
+        let message: String
+        if case PowerShellChannelError.processFailed(let detail) = error {
+            message = detail
+        } else if case RemoteFileProviderError.invalidResponse(let detail) = error {
+            message = detail
+        } else {
+            message = error.localizedDescription
+        }
         let lower = message.lowercased()
-        if lower.contains("host key verification failed") || lower.contains("host identification has changed") { return .hostKeyChanged }
+        if lower.contains("host identification has changed") || lower.contains("host key has changed") { return .hostKeyChanged }
+        if lower.contains("host key verification failed") || lower.contains("unknown host key") ||
+            lower.contains("host key is known for") { return .hostKeyUnverified }
         if lower.contains("permission denied (publickey") || lower.contains("authentication failed") { return .authentication(message) }
         return .transport(message)
     }

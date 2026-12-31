@@ -125,9 +125,9 @@ final class SpotlightSearch {
             }
 
             // Skip system paths
-            if path.hasPrefix("/System") ||
-               path.hasPrefix("/Library") ||
-               path.hasPrefix("/private") ||
+            if path.isPath(atOrBelow: "/System") ||
+               path.isPath(atOrBelow: "/Library") ||
+               path.isPath(atOrBelow: "/private") ||
                path.contains(".app/") ||
                path.contains(".xcodeproj/") ||
                path.contains(".xcworkspace/") ||

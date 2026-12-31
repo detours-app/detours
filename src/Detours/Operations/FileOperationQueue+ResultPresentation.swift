@@ -2,11 +2,24 @@ import Foundation
 import RemoteOperationSupport
 
 extension FileOperationQueue {
+    func showServerTransfer(_ progress: ServerTransferProgress) {
+        let id = progress.operation
+        guard activeRemoteResultIDs.contains(id), currentRemoteResultID == id else { return }
+        let snapshot = remoteOperationResults[id] ?? .init(operation: id)
+        guard !snapshot.record.cancellationRequested else { return }
+        if let previous = serverTransfer, previous.operation == id, previous.name == progress.name, previous.finishing {
+            return
+        }
+        serverTransfer = progress
+        onRemoteResultUpdate?(remotePresentation(snapshot))
+    }
+
     func remotePresentation(_ snapshot: RemoteOperationStore.Snapshot) -> RemoteOperationPresentation {
         let reversed = Set(remoteOperationResults.values.flatMap(\.items).filter { $0.outcome == .committed }
             .compactMap { $0.result.intent.reverses })
         return .init(snapshot: snapshot, active: activeRemoteResultIDs.contains(snapshot.record.operation),
-            hostNames: (snapshot.hostNames ?? [:]).merging(remoteHostNames, uniquingKeysWith: { _, current in current }), reversedItems: reversed)
+            hostNames: (snapshot.hostNames ?? [:]).merging(remoteHostNames, uniquingKeysWith: { _, current in current }), reversedItems: reversed,
+            transfer: serverTransfer?.operation == snapshot.record.operation ? serverTransfer : nil)
     }
 
     func beginRemoteResult(_ operation: UUID, coordinator: RemoteOperationCoordinator) async throws {
@@ -25,6 +38,7 @@ extension FileOperationQueue {
     }
 
     func finishRemoteResult(_ operation: UUID) {
+        if serverTransfer?.operation == operation { serverTransfer = nil }
         activeRemoteResultIDs.remove(operation)
         if let snapshot = remoteOperationResults[operation] { onRemoteResultUpdate?(remotePresentation(snapshot)) }
     }
@@ -46,7 +60,7 @@ extension FileOperationQueue {
         let coordinator = try operationCoordinator()
         if var snapshot = remoteOperationResults[operation] {
             snapshot.record.requestCancellation()
-            onRemoteResultUpdate?(remotePresentation(snapshot))
+            remoteOperationResults[operation] = snapshot
         }
         cancelCurrentOperation()
         try await coordinator.cancel(operation)

@@ -4,6 +4,7 @@ import RemoteOperationSupport
 
 extension FileOperationQueue {
     func performAcceptedRename(_ source: Location, name: String, undoManager: UndoManager? = nil) async throws -> Location {
+        if isWindowsDestination(source) { try WindowsPath.validateName(name) }
         try validateSinglePathComponent(name)
         if source.lastPathComponent == name { return source }
         let hostID = Self.operationHostID(source)
@@ -12,7 +13,9 @@ extension FileOperationQueue {
         let observed = try await coordinator.lookup(provider.operationPath(source), hostID: hostID, proveContent: true)
         let destination = source.deletingLastPathComponent().appendingPathComponent(name)
         let target = try await coordinator.lookup(provider.operationPath(destination), hostID: hostID)
-        try requireMissingDestination(target.result, location: destination)
+        if !observed.location.isCaseChange(to: target.location, observed: observed.result, target: target.result) {
+            try requireMissingDestination(target.result, location: destination)
+        }
         let operation = try await coordinator.create()
         let proof: OperationObservation?
         if case .found(let value) = observed.result { proof = value } else { proof = nil }
@@ -109,7 +112,7 @@ extension FileOperationQueue {
         case .missing: return
         case .found: throw FileOperationError.destinationExists(Location.remoteFileURL(location.path))
         case .denied: throw FileProviderError.unsupportedOperation("The destination could not be inspected: access denied.")
-        case .disconnected: throw FileProviderError.unsupportedOperation("The destination host disconnected.")
+        case .disconnected: throw FileProviderError.unsupportedOperation("The destination server disconnected.")
         case .unsupported: throw FileProviderError.unsupportedOperation("The destination cannot be inspected safely.")
         }
     }

@@ -6,6 +6,7 @@ import os.log
 
 extension FileListViewController {
     func handleKeyDown(_ event: NSEvent) -> Bool {
+        guard viewIfLoaded?.window?.attachedSheet == nil else { return false }
         let modifiers = event.modifierFlags.intersection([.command, .shift, .control, .option])
         let sm = ShortcutManager.shared
 
@@ -73,7 +74,11 @@ extension FileListViewController {
                 deleteSelectionImmediately()
                 return true
             }
-            if modifiers.isEmpty || modifiers == .command {
+            if modifiers.isEmpty {
+                NSSound.beep()
+                return true
+            }
+            if modifiers == .command {
                 deleteSelection()
                 return true
             }
@@ -144,20 +149,21 @@ extension FileListViewController {
             return true
         }
 
-        // Arrow key expand/collapse (when folder expansion is enabled)
-        if SettingsManager.shared.folderExpansionEnabled {
-            // Right arrow: expand folder or move to first child
-            if event.keyCode == 124 && (modifiers.isEmpty || modifiers == .option) {
-                if handleRightArrow(recursive: modifiers.contains(.option)) {
-                    return true
+        if event.keyCode == KeyCode.leftArrow.rawValue || event.keyCode == KeyCode.rightArrow.rawValue {
+            guard !(event.window?.firstResponder is NSTextView) else { return false }
+            let right = event.keyCode == KeyCode.rightArrow.rawValue
+            if modifiers == .option {
+                if right {
+                    navigationDelegate?.selectNextTab()
+                } else {
+                    navigationDelegate?.selectPreviousTab()
                 }
+                return true
             }
 
-            // Left arrow: collapse folder or move to parent
-            if event.keyCode == 123 && (modifiers.isEmpty || modifiers == .option) {
-                if handleLeftArrow(recursive: modifiers.contains(.option)) {
-                    return true
-                }
+            let recursive = modifiers == [.shift, .option]
+            if SettingsManager.shared.folderExpansionEnabled && (modifiers.isEmpty || recursive) {
+                return right ? handleRightArrow(recursive: recursive) : handleLeftArrow(recursive: recursive)
             }
         }
 

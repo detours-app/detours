@@ -45,6 +45,10 @@ struct SSHHostTrust: Sendable {
         self.knownHostsURL = knownHostsURL
     }
 
+    var independentArguments: [String] {
+        ["-o", "ControlMaster=no", "-o", "ControlPath=none"] + sshArguments
+    }
+
     var sshArguments: [String] {
         [
             "-o", "BatchMode=yes",
@@ -90,32 +94,18 @@ struct SSHHostTrust: Sendable {
 
     @MainActor
     func scanHostKey(for sshTarget: String) async throws -> SSHScannedHostKey {
-        // The key scan waits up to eight seconds for an unresponsive host. That
-        // wait belongs on a dispatch queue, which grows threads when they block,
-        // rather than on a Swift concurrency executor, where several hosts
-        // scanning at once would consume the pool's fixed thread budget.
-        try await withCheckedThrowingContinuation { continuation in
-            DispatchQueue.global(qos: .userInitiated).async {
-                do {
-                    let endpoint = try Self.resolvedEndpoint(for: sshTarget)
-                    let keyScan = try Self.run(
-                        executable: "/usr/bin/ssh-keyscan",
-                        arguments: ["-T", "8", "-p", endpoint.port, endpoint.hostname]
-                    )
-                    guard keyScan.status == 0 else {
-                        throw SSHHostTrustError.keyScanFailed(
-                            keyScan.stderr.trimmingCharacters(in: .whitespacesAndNewlines)
-                        )
-                    }
-                    guard let scannedKey = Self.preferredHostKey(from: keyScan.stdout) else {
-                        throw SSHHostTrustError.noSupportedHostKey(sshTarget)
-                    }
-                    continuation.resume(returning: scannedKey)
-                } catch {
-                    continuation.resume(throwing: error)
-                }
-            }
+        let endpoint = try await Self.resolvedEndpoint(for: sshTarget)
+        let keyScan = try await Self.run(
+            executable: "/usr/bin/ssh-keyscan",
+            arguments: ["-T", "8", "-p", endpoint.port, endpoint.hostname]
+        )
+        guard keyScan.status == 0 else {
+            throw SSHHostTrustError.keyScanFailed(keyScan.stderr.trimmingCharacters(in: .whitespacesAndNewlines))
         }
+        guard let scannedKey = Self.preferredHostKey(from: keyScan.stdout) else {
+            throw SSHHostTrustError.noSupportedHostKey(sshTarget)
+        }
+        return scannedKey
     }
 
     func recordTrustedHostKey(_ hostKey: SSHScannedHostKey, hostID: UUID) throws {
@@ -151,9 +141,11 @@ struct SSHHostTrust: Sendable {
         store.updateFingerprint(id: hostID, fingerprint: fingerprint)
     }
 
-    private static func resolvedEndpoint(for sshTarget: String) throws -> (hostname: String, port: String) {
-        let resolved = try run(executable: "/usr/bin/ssh", arguments: ["-G", sshTarget])
+    private static func resolvedEndpoint(for sshTarget: String) async throws -> (hostname: String, port: String) {
+        let resolved = try await run(executable: "/usr/bin/ssh", arguments: ["-G", sshTarget])
         guard resolved.status == 0 else {
+            let details = resolved.stderr.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !details.isEmpty { throw SSHHostTrustError.keyScanFailed(details) }
             throw SSHHostTrustError.targetResolutionFailed(sshTarget)
         }
         var hostname: String?
@@ -201,21 +193,23 @@ struct SSHHostTrust: Sendable {
         )
     }
 
-    private static func run(executable: String, arguments: [String]) throws -> (status: Int32, stdout: String, stderr: String) {
+    private static func run(executable: String, arguments: [String]) async throws -> (status: Int32, stdout: String, stderr: String) {
         let process = Process()
-        let stdout = Pipe()
-        let stderr = Pipe()
         process.executableURL = URL(fileURLWithPath: executable)
         process.arguments = arguments
-        process.standardOutput = stdout
-        process.standardError = stderr
-        try process.run()
-        process.waitUntilExit()
-        return (
-            process.terminationStatus,
-            String(data: stdout.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? "",
-            String(data: stderr.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
-        )
+        return try await RemoteProcessWorker(process: process).perform { worker in
+            try worker.start()
+            worker.closeInput()
+            var output = Data()
+            while true {
+                let bytes = try worker.read(maximumBytes: 8192, timeout: .seconds(10))
+                if bytes.isEmpty { break }
+                output.append(bytes)
+            }
+            let status = try worker.waitForExit()
+            worker.finishDiagnostics()
+            return (status, String(data: output, encoding: .utf8) ?? "", worker.diagnostics)
+        }
     }
 }
 

@@ -43,6 +43,71 @@ final class WindowsRemoteLiveTests: XCTestCase {
         XCTAssertEqual(kind, .windows)
     }
 
+    func testLargeServerCopyReusesOneProgressProcess() async throws {
+        try await withFixture { fixture in
+            let root = fixture.root
+            try await fixture.run(operation: "MakeLargeSample", source: """
+                param($Arguments)
+                [IO.Directory]::CreateDirectory((Join-Path $Arguments.path 'out')) | Out-Null
+                $file = [IO.File]::Create((Join-Path $Arguments.path 'large.bin'))
+                try { $file.SetLength(1500000000) } finally { $file.Dispose() }
+                $true
+                """, arguments: PathArguments(path: try await fixture.nativePath(root)))
+            let before = await fixture.channel.processStarts
+            let start = ContinuousClock.now
+            let copies = try await FileOperationQueue.shared.copy(items: [root.appendingPathComponent("large.bin")],
+                                                                  to: root.appendingPathComponent("out"))
+            let starts = await fixture.channel.processStarts - before
+            let readings = await fixture.channel.progressRequests
+            print("W21 1.5 GB copy \(start.duration(to: .now)), \(starts) PowerShell starts, \(readings) progress requests")
+            XCTAssertEqual(starts, 1)
+            XCTAssertGreaterThan(readings, 1)
+            let entry = try await fixture.provider.stat(try XCTUnwrap(copies.first))
+            XCTAssertEqual(entry.fileSize, 1_500_000_000)
+        }
+    }
+
+    func testListWhileCopyingAndMeasureSmallChanges() async throws {
+        try await withFixture { fixture in
+            let root = fixture.root
+            try await fixture.run(operation: "MakeSamples", source: """
+                param($Arguments)
+                $folder = $Arguments.path
+                [IO.Directory]::CreateDirectory((Join-Path $folder 'out')) | Out-Null
+                [IO.File]::WriteAllBytes((Join-Path $folder 'small'), [byte[]](1..50))
+                $file = [IO.File]::Create((Join-Path $folder 'large'))
+                try { $file.SetLength(64MB) } finally { $file.Dispose() }
+                $true
+                """, arguments: PathArguments(path: try await fixture.nativePath(root)))
+            let queue = FileOperationQueue.shared
+            let out = root.appendingPathComponent("out")
+            let start = ContinuousClock.now
+            let renamed = try await queue.rename(item: root.appendingPathComponent("small"), to: "renamed")
+            let afterRename = ContinuousClock.now
+            let copies = try await queue.copy(items: [renamed], to: out)
+            let afterCopy = ContinuousClock.now
+            print("W12 rename \(start.duration(to: afterRename)), copy \(afterRename.duration(to: afterCopy))")
+            XCTAssertEqual(copies.count, 1)
+            let large = root.appendingPathComponent("large")
+            let copying = Task { try await queue.copy(items: [large], to: out) }
+            let deadline = ContinuousClock.now.advanced(by: .seconds(15))
+            var sawWorkspace = false
+            while ContinuousClock.now < deadline {
+                let items = try await fixture.provider.list(out, showHidden: true)
+                if items.contains(where: { $0.name.hasPrefix(".detours-partial-") }) {
+                    sawWorkspace = true
+                    break
+                }
+                if items.contains(where: { $0.name == "large" }) { break }
+                try await Task.sleep(for: .milliseconds(40))
+            }
+            let result = try await copying.value
+            XCTAssertTrue(sawWorkspace, "No listing returned while Windows was staging the copy")
+            let entry = try await fixture.provider.stat(try XCTUnwrap(result.first))
+            XCTAssertEqual(entry.fileSize, 64 * 1024 * 1024)
+        }
+    }
+
     func testCreateRenameCopyMoveDelete() async throws {
         try await withFixture { fixture in
             let source = fixture.root.appendingPathComponent("source")
@@ -65,6 +130,129 @@ final class WindowsRemoteLiveTests: XCTestCase {
         }
     }
 
+    func testLockedWindowsFileNamesProgramConflict() async throws {
+        try await withFixture { fixture in
+            let file = fixture.root.appendingPathComponent("open.txt")
+            let args = PathArguments(path: try await fixture.nativePath(file))
+            try await fixture.run(operation: "HoldFile", source: """
+                param($Arguments)
+                $global:heldSample = [IO.File]::Open($Arguments.path,'CreateNew','ReadWrite','None')
+                $true
+                """, arguments: args)
+            do {
+                _ = try await FileOperationQueue.shared.rename(item: file, to: "new.txt")
+                XCTFail("Renamed a locked file")
+            } catch {
+                XCTAssertTrue(error.localizedDescription.contains("open.txt"), error.localizedDescription)
+                XCTAssertTrue(error.localizedDescription.contains("open in another program"), error.localizedDescription)
+            }
+            do {
+                _ = try await fixture.provider.openForQuickLook(file)
+                XCTFail("Preview opened a locked file")
+            } catch {
+                XCTAssertTrue(error.localizedDescription.contains("open.txt"), error.localizedDescription)
+                XCTAssertTrue(error.localizedDescription.contains("open in another program"), error.localizedDescription)
+            }
+            try await fixture.run(operation: "ReleaseFile", source: """
+                param($Arguments)
+                if ($global:heldSample) { $global:heldSample.Dispose() }
+                $true
+                """, arguments: args)
+        }
+    }
+
+    func testMissingFolderAndJunctionGiveDifferentReasons() async throws {
+        try await withFixture { fixture in
+            let args = PathArguments(path: try await fixture.nativePath(fixture.root))
+            try await fixture.run(operation: "MakeJunction", source: #"""
+                param($Arguments)
+                $target = Join-Path $Arguments.path 'missing'
+                [IO.Directory]::CreateDirectory($target) | Out-Null
+                New-Item -ItemType Junction -Path (Join-Path $Arguments.path 'broken') -Target $target | Out-Null
+                [IO.Directory]::Delete($target)
+                $true
+                """#, arguments: args)
+            let link = try await fixture.provider.readSymlink(fixture.root.appendingPathComponent("broken"))
+            XCTAssertEqual(link, fixture.root.appendingPathComponent("missing"))
+            let size = try await fixture.provider.folderSize(for: fixture.root)
+            XCTAssertEqual(size, 0, "Folder size must skip junctions")
+            for (name, reason) in [("missing", "no longer exists"), ("broken", "target")] {
+                do {
+                    _ = try await fixture.provider.list(fixture.root.appendingPathComponent(name), showHidden: true)
+                    XCTFail("Unexpected listing of \(name)")
+                } catch {
+                    XCTAssertTrue((name == "missing" || error.localizedDescription.contains(name)) && error.localizedDescription.contains(reason),
+                                  error.localizedDescription)
+                }
+            }
+        }
+    }
+
+    func testWindowsCaseOnlyRenameAndUndo() async throws {
+        try await withFixture { fixture in
+            let queue = FileOperationQueue.shared
+            let file = fixture.root.appendingPathComponent("report.txt")
+            try await fixture.upload(Data("original".utf8), to: file)
+            let undo = OperationUndoManager()
+            _ = try await queue.rename(item: file, to: "Report.txt", undoManager: undo)
+            let renamed = try await fixture.provider.list(fixture.root, showHidden: true)
+            XCTAssertEqual(renamed.map(\.name), ["Report.txt"])
+            try await undoAndWait(undo, operationName: "Rename")
+            let restored = try await fixture.provider.list(fixture.root, showHidden: true)
+            XCTAssertEqual(restored.map(\.name), ["report.txt"])
+            try await fixture.upload(Data("other".utf8), to: fixture.root.appendingPathComponent("other.txt"))
+            do {
+                _ = try await queue.rename(item: file, to: "OTHER.txt")
+                XCTFail("Replaced a different file")
+            } catch FileOperationError.destinationExists {}
+        }
+    }
+
+    func testReadOnlyTrashRenameAndReplace() async throws {
+        try await withFixture { fixture in
+            let root = fixture.root
+            let queue = FileOperationQueue.shared
+            let args = PathArguments(path: try await fixture.nativePath(root))
+            try await fixture.run(operation: "ReadOnlySamples", source: #"""
+                param($Arguments)
+                $root = $Arguments.path
+                [IO.Directory]::CreateDirectory((Join-Path $root 'folder')) | Out-Null
+                [IO.Directory]::CreateDirectory((Join-Path $root 'source')) | Out-Null
+                [IO.File]::WriteAllText((Join-Path $root 'source\item.txt'), 'new')
+                foreach ($name in @('item.txt','folder\child.txt')) {
+                    $path = Join-Path $root $name
+                    [IO.File]::WriteAllText($path,'original')
+                    [IO.File]::SetAttributes($path,[IO.FileAttributes]::ReadOnly)
+                }
+                $true
+                """#, arguments: args)
+            func verify(_ name: String) async throws {
+                let path = try await fixture.nativePath(root.appendingPathComponent(name))
+                let result = try await fixture.run(operation: "ReadOnly", source: """
+                    param($Arguments)
+                    [bool]([IO.File]::GetAttributes($Arguments.path) -band 1) -and [IO.File]::ReadAllText($Arguments.path) -eq 'original'
+                    """, arguments: PathArguments(path: path))
+                XCTAssertEqual(String(bytes: result, encoding: .utf8), "true", name)
+            }
+            let item = root.appendingPathComponent("item.txt")
+            for file in [item, root.appendingPathComponent("folder")] {
+                let undo = OperationUndoManager()
+                try await queue.delete(items: [file], undoManager: undo)
+                try await undoAndWait(undo, operationName: "Trash")
+                try await verify(file == item ? "item.txt" : "folder/child.txt")
+            }
+            let renamed = try await queue.rename(item: item, to: "other.txt")
+            try await verify("other.txt")
+            _ = try await queue.rename(item: renamed, to: "item.txt")
+            let undo = OperationUndoManager()
+            queue.conflictChoiceOverrideForTesting = .replace
+            defer { queue.conflictChoiceOverrideForTesting = nil }
+            _ = try await queue.copy(items: [root.appendingPathComponent("source/item.txt")], to: root, undoManager: undo)
+            try await undoAndWait(undo, operationName: "Replace")
+            try await verify("item.txt")
+        }
+    }
+
     func testTrashRestoreBestEffort() async throws {
         try await withFixture { fixture in
             let file = fixture.root.appendingPathComponent("restore-me.txt")
@@ -77,6 +265,21 @@ final class WindowsRemoteLiveTests: XCTestCase {
             try await undoAndWait(undoManager, operationName: "Trash")
             let entry = try await fixture.provider.stat(file)
             XCTAssertEqual(entry.name, "restore-me.txt")
+        }
+    }
+
+    func testDamagedWindowsArchivesNameTheFile() async throws {
+        try await withFixture { fixture in
+            for name in ["broken.zip", "fake.tar.gz"] {
+                let archive = fixture.root.appendingPathComponent(name)
+                try await fixture.upload(Data("bad archive".utf8), to: archive)
+                do {
+                    _ = try await FileOperationQueue.shared.performProviderExtract(archive: archive, password: nil)
+                    XCTFail("Opened a damaged archive")
+                } catch {
+                    XCTAssertEqual(error.localizedDescription, "“\(name)” is damaged or is not an archive.")
+                }
+            }
         }
     }
 
@@ -137,6 +340,127 @@ final class WindowsRemoteLiveTests: XCTestCase {
         }
     }
 
+    func testCancelActiveWindowsUploadStopsSFTPAndRemovesScratch() async throws {
+        try await withFixture { fixture in
+            let process = Process()
+            let client = ProcessWindowsSFTPClient(sshTarget: fixture.target, controlDirectory: fixture.controlDirectory,
+                hostTrust: SSHHostTrust(), powerShellChannel: fixture.channel, processFactory: { process })
+            client.bandwidthLimitForTesting = 512
+            let transfer = WindowsTransferChannel(powerShellChannel: fixture.channel, sftpClient: client)
+            let queue = FileOperationQueue.shared
+            queue.registerRemoteFileProvider(fixture.provider, for: fixture.hostID, operationEndpoint: .init(
+                session: fixture.session, request: fixture.endpoint.request,
+                upload: { try await transfer.prepareAcceptedUpload(localURL: $0, identity: $1, sftpAvailable: true) }))
+            let remote = fixture.root.appendingPathComponent("stopped.bin")
+            let upload = Task { try await fixture.upload(Data(repeating: 1, count: 2_097_152), to: remote) }
+            defer { upload.cancel() }
+            let deadline = ContinuousClock.now.advanced(by: .seconds(15))
+            while !process.isRunning && ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(30)) }
+            XCTAssertTrue(process.isRunning)
+            let reportingDeadline = ContinuousClock.now.advanced(by: .seconds(8))
+            while (queue.serverTransfer?.bytes ?? 0) == 0 && ContinuousClock.now < reportingDeadline {
+                try await Task.sleep(for: .milliseconds(100))
+            }
+            let reading = try XCTUnwrap(queue.serverTransfer)
+            XCTAssertEqual(reading.name, "stopped.bin")
+            XCTAssertGreaterThan(reading.bytes, 0)
+            XCTAssertLessThan(reading.bytes, reading.total)
+            let operation = try XCTUnwrap(queue.currentRemoteResultID)
+            try await queue.cancelRemoteResult(operation)
+            do {
+                try await upload.value
+                XCTFail("Cancelled upload succeeded")
+            } catch FileOperationError.cancelled {}
+            XCTAssertFalse(process.isRunning)
+            let snapshot = try XCTUnwrap(queue.remoteOperationResults[operation])
+            XCTAssertEqual(queue.remotePresentation(snapshot).summary, "Cancelled. No files changed.")
+            let items = try await fixture.provider.list(fixture.root, showHidden: true)
+            XCTAssertTrue(items.isEmpty, "\(items.map(\.name))")
+        }
+    }
+
+    func testLongWindowsPath() async throws {
+        try await withFixture { fixture in
+            let provider = fixture.provider
+            let queue = FileOperationQueue.shared
+            let parent = fixture.root.appendingPathComponent(String(repeating: "a", count: 110))
+            let deep = parent.appendingPathComponent(String(repeating: "b", count: 110))
+            let args = PathArguments(path: try await fixture.nativePath(deep))
+            try await fixture.run(operation: "MakeLongDirectory", source: #"""
+                param($Arguments)
+                [IO.Directory]::CreateDirectory('\\?\' + $Arguments.path) | Out-Null
+                $true
+                """#, arguments: args)
+            let name = "preview.txt"
+            let source = fixture.root.appendingPathComponent(name)
+            try await fixture.upload(Data("hello".utf8), to: source)
+            let target = deep.appendingPathComponent(name)
+            let initial = try await provider.list(deep, showHidden: true)
+            XCTAssertTrue(initial.isEmpty)
+            _ = try await queue.copy(items: [source], to: deep)
+            let contents = try await provider.list(deep, showHidden: true)
+            XCTAssertEqual(contents.map(\.location), [target])
+            let info = try await provider.stat(target)
+            XCTAssertEqual(info.fileSize, 5)
+            let size = try await provider.folderSize(for: deep)
+            XCTAssertEqual(size, 5)
+            let preview = try await provider.openForQuickLook(target)
+            XCTAssertEqual(try Data(contentsOf: preview), Data("hello".utf8))
+            var found: [FoundItem] = []
+            for try await batch in provider.find(query: name, cap: 20, root: deep) {
+                found.append(contentsOf: batch)
+            }
+            XCTAssertTrue(found.contains { $0.location == target })
+            let renamed = try await queue.rename(item: target, to: "renamed.txt")
+            let undo = OperationUndoManager()
+            try await queue.delete(items: [renamed], undoManager: undo)
+            try await undoAndWait(undo, operationName: "Trash")
+            let restored = try await provider.stat(renamed)
+            XCTAssertEqual(restored.fileSize, 5)
+
+            let binary = deep.appendingPathComponent("large.bin")
+            let bytes = Data(repeating: 42, count: 1_048_577)
+            try await fixture.upload(bytes, to: binary)
+            let downloaded = try await fixture.read(binary)
+            XCTAssertEqual(downloaded, bytes)
+        }
+    }
+
+    func testWindowsCopyReportsNestedMacName() async throws {
+        try await withFixture { fixture in
+            let folder = try createTempDirectory()
+            defer { cleanupTempDirectory(folder) }
+            let name = #"double "q".txt"#
+            let file = try createTestFile(in: folder, name: name)
+            for item in [file, folder] {
+                do {
+                    _ = try await FileOperationQueue.shared.copy(items: [.local(item)], to: fixture.root)
+                    XCTFail("Copied an invalid Windows name")
+                } catch {
+                    let message = FileOperationQueue.errorPresentation(for: error)
+                    XCTAssertTrue(message.title.contains(name), message.title)
+                    XCTAssertEqual(message.body, "Rename the file on your Mac and copy it again.")
+                }
+            }
+            let listing = try await fixture.provider.list(fixture.root, showHidden: true)
+            XCTAssertTrue(listing.isEmpty)
+        }
+    }
+
+    func testUnavailableSearchAndGit() async throws {
+        try await withFixture { fixture in
+            let statuses = try await fixture.provider.gitStatus(for: fixture.root)
+            XCTAssertTrue(statuses.isEmpty)
+            let missing = fixture.root.appendingPathComponent("missing")
+            do {
+                for try await _ in fixture.provider.find(query: "file", cap: 10, root: missing) {}
+                XCTFail("Missing search root produced a clean result")
+            } catch {
+                XCTAssertTrue(error.localizedDescription.contains("incomplete"), error.localizedDescription)
+            }
+        }
+    }
+
     func testQuickLookAndFind() async throws {
         try await withFixture { fixture in
             let name = "quicklook-find-\(UUID().uuidString).txt"
@@ -144,7 +468,11 @@ final class WindowsRemoteLiveTests: XCTestCase {
             try await fixture.upload(Data("preview".utf8), to: remote)
             _ = try await fixture.provider.list(fixture.root, showHidden: true)
 
+            let info = try await fixture.provider.stat(remote)
             let quickLookURL = try await fixture.provider.openForQuickLook(remote)
+            let attributes = try FileManager.default.attributesOfItem(atPath: quickLookURL.path)
+            let date = try XCTUnwrap(attributes[.modificationDate] as? Date)
+            XCTAssertEqual(date.timeIntervalSince1970, info.contentModificationDate.timeIntervalSince1970, accuracy: 0.001)
             let quickLookData = try Data(contentsOf: quickLookURL)
             var found: [FoundItem] = []
             for try await batch in fixture.provider.find(query: name, cap: 20, root: fixture.root) {
@@ -280,7 +608,7 @@ final class WindowsRemoteLiveTests: XCTestCase {
 
     @MainActor
     func testCopyMoveUploadConflictAndUndoOnExistingTarget() async throws {
-        try await withMainFixture { fixture in
+        try await withFixture { fixture in
             let queue = FileOperationQueue.shared
             queue.registerRemoteFileProvider(fixture.provider, for: fixture.hostID)
             queue.conflictChoiceOverrideForTesting = .replace
@@ -450,32 +778,15 @@ final class WindowsRemoteLiveTests: XCTestCase {
         defer { FileOperationQueue.shared.unregisterRemoteFileProvider(for: fixture.hostID) }
         do {
             try await body(fixture)
-            try await fixture.cleanup()
         } catch {
-            try? await fixture.cleanup()
+            do {
+                try await Task.detached { try await fixture.cleanup() }.value
+            } catch {
+                XCTFail("Windows fixture cleanup failed: \(error)")
+            }
             throw error
         }
-    }
-
-    @MainActor
-    private func withMainFixture(_ body: @MainActor (WindowsLiveFixture) async throws -> Void) async throws {
-        guard let target else {
-            throw XCTSkip("Set DETOURS_WINDOWS_TEST_TARGET to run Windows live tests.")
-        }
-        guard try await Self.canReachWindowsHost(target: target) else {
-            throw XCTSkip("Windows host \(target) is unreachable.")
-        }
-        let fixture = try await Task.detached { try await WindowsLiveFixture(target: target) }.value
-        FileOperationQueue.shared.registerRemoteFileProvider(fixture.provider, for: fixture.hostID,
-            operationEndpoint: fixture.endpoint)
-        defer { FileOperationQueue.shared.unregisterRemoteFileProvider(for: fixture.hostID) }
-        do {
-            try await body(fixture)
-            try await fixture.cleanup()
-        } catch {
-            try? await fixture.cleanup()
-            throw error
-        }
+        try await Task.detached { try await fixture.cleanup() }.value
     }
 
     private static func canReachWindowsHost(target: String) async throws -> Bool {
@@ -503,7 +814,7 @@ private actor LiveWatchRecorder {
     }
 }
 
-private actor WindowsLiveFixture {
+actor WindowsLiveFixture {
     nonisolated let target: String
     nonisolated let hostID = UUID()
     nonisolated let controlDirectory: URL
@@ -583,11 +894,22 @@ private actor WindowsLiveFixture {
         do {
             try await run(
                 operation: "Cleanup",
-                source: """
+                source: #"""
                 param($Arguments)
+                $profilePath = [Environment]::GetFolderPath('UserProfile')
+                $leaf = [IO.Path]::GetFileName($Arguments.path)
+                if ($leaf -notmatch '^DetoursLiveTests-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' -or
+                    $Arguments.path -ne [IO.Path]::Combine($profilePath, $leaf)) { throw 'Unexpected fixture root' }
+                $extended = '\\?\' + $Arguments.path
                 Remove-Item -LiteralPath $Arguments.path -Recurse -Force -ErrorAction SilentlyContinue
+                if ([IO.Directory]::Exists($extended)) {
+                    [IO.Directory]::Delete($extended, $true)
+                }
+                if ([IO.Directory]::GetFileSystemEntries($profilePath, $leaf).Length -ne 0) {
+                    throw 'Windows test folder still exists after cleanup'
+                }
                 $true
-                """,
+                """#,
                 arguments: PathArguments(path: try nativePath(root))
             )
             await channel.disconnect()
@@ -600,7 +922,7 @@ private actor WindowsLiveFixture {
     private static func closeControlConnection(target: String, controlDirectory: URL) {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/ssh")
-        process.arguments = ["-o", "ControlPath=\(controlDirectory.path)/%C", "-O", "exit", target]
+        process.arguments = ["-o", SSHControlSocket.option(controlDirectory, target), "-O", "exit", target]
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
         try? process.run()

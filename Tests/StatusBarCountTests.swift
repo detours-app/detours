@@ -119,7 +119,22 @@ final class StatusBarCountTests: XCTestCase {
         vc.tableView.reloadData()
 
         XCTAssertEqual(vc.tableView.numberOfRows, 1, "Should show 1 item after filter")
-        XCTAssertEqual(ds.totalItemCount, 3, "totalItemCount should be unfiltered root count")
+        XCTAssertEqual(ds.totalItemCount, 3, "The total ignores the filter")
+    }
+
+    func testFilterTotalIncludesTheFolderContentsItSearches() {
+        let folder = makeFolder(name: "2027", children: [
+            makeFile(name: "receipt-1.txt"),
+            makeFile(name: "receipt-2.txt"),
+            makeFile(name: "invoice.txt"),
+        ])
+        let (vc, ds) = makeViewController(rootItems: [folder, makeFile(name: "notes.txt")])
+        vc.showFilterBar()
+        vc.filterBar.searchField.stringValue = "receipt"
+        vc.updateFilter("receipt")
+
+        XCTAssertEqual(ds.totalItemCount, 5)
+        XCTAssertEqual(vc.filterBar.countLabel.stringValue, "2 of 5")
     }
 
     // MARK: - Selection size uses correct items via item(at:)

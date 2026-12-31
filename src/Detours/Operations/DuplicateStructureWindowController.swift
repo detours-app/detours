@@ -63,26 +63,21 @@ final class DuplicateStructureWindowController: NSWindowController {
     }
 
     func present(from parentWindow: NSWindow) {
-        guard let window else { return }
-        // Retain self while sheet is presented
-        objc_setAssociatedObject(parentWindow, "duplicateStructureController", self, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+        guard parentWindow.attachedSheet == nil, let window else { return }
         installUITestHooksIfNeeded()
         installEscapeMonitorIfNeeded()
-        parentWindow.beginSheet(window) { [weak self, weak parentWindow] _ in
-            // Release when sheet ends
-            if let parentWindow {
-                objc_setAssociatedObject(parentWindow, "duplicateStructureController", nil, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
-            }
-            self?.removeEscapeMonitor()
-            self?.acknowledgeUITestDismissalIfNeeded()
-            self?.onComplete = nil
+        parentWindow.beginSheet(window) { _ in
+            self.removeEscapeMonitor()
+            self.acknowledgeUITestDismissalIfNeeded()
+            self.onComplete = nil
         }
     }
 
     private func installEscapeMonitorIfNeeded() {
         guard escapeMonitor == nil else { return }
         escapeMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            guard let self, event.keyCode == 53, self.window?.sheetParent != nil else {
+            guard let self, event.keyCode == 53, let window = self.window, event.window === window,
+                  window.sheetParent?.attachedSheet === window, window.attachedSheet == nil else {
                 return event
             }
             self.cancelDuplicate()

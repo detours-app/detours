@@ -33,7 +33,7 @@ struct AppearanceSettingsView: View {
                     SettingsManager.shared.fontSize = newValue
                 }
 
-                Picker("File list density", selection: $fileListRowDensity) {
+                Picker("Row spacing", selection: $fileListRowDensity) {
                     ForEach(FileListRowDensity.allCases, id: \.self) { density in
                         Text(density.displayName).tag(density)
                     }
@@ -44,7 +44,7 @@ struct AppearanceSettingsView: View {
                     SettingsManager.shared.fileListRowDensity = newValue
                 }
 
-                Toggle("Row stripes", isOn: $fileListBanding)
+                Toggle("Shade alternate rows", isOn: $fileListBanding)
                     .accessibilityIdentifier("rowStripesToggle")
                     .onChange(of: fileListBanding) { _, newValue in
                         SettingsManager.shared.fileListBanding = newValue
@@ -113,7 +113,7 @@ struct AppearanceSettingsView: View {
 
     /// Returns nil if valid, or an error message if invalid
     private func validateDateFormat(_ format: String) -> String? {
-        guard !format.isEmpty else { return "Format cannot be empty" }
+        guard !format.isEmpty else { return "Enter a date format such as dd.MM.yyyy." }
 
         // Valid DateFormatter field symbols and their max lengths
         let validPatterns: [Character: Int] = [
@@ -151,7 +151,7 @@ struct AppearanceSettingsView: View {
             } else if let maxLen = validPatterns[char] {
                 // Specifier must be preceded by separator (or start of string)
                 if lastWasSpecifier {
-                    return "Missing separator between format specifiers"
+                    return "Separate date parts with spaces, dots or slashes."
                 }
                 // Valid field symbol - consume run of same character
                 hasDateComponent = true
@@ -161,7 +161,7 @@ struct AppearanceSettingsView: View {
                     i = format.index(after: i)
                 }
                 if count > maxLen {
-                    return "Too many '\(char)' characters (max \(maxLen))"
+                    return "Use no more than \(maxLen) copies of “\(char)” in a row."
                 }
                 lastWasSpecifier = true
             } else if let scalar = char.unicodeScalars.first, allowedLiterals.contains(scalar) {
@@ -170,12 +170,12 @@ struct AppearanceSettingsView: View {
                 lastWasSpecifier = false
             } else {
                 // Invalid character
-                return "Invalid character '\(char)'"
+                return "Remove “\(char)” or try dd.MM.yyyy."
             }
         }
 
         if !hasDateComponent {
-            return "Must contain at least one date component"
+            return "Include a day, month or year."
         }
         return nil
     }
@@ -289,9 +289,9 @@ struct FileRowPreview: View {
     let fontSize: Int
     let density: FileListRowDensity
 
-    private var icon: NSImage {
+    var icon: NSImage {
         isDirectory
-            ? NSWorkspace.shared.icon(for: .folder)
+            ? FileItem.tintedFolderIcon(NSWorkspace.shared.icon(for: .folder), onSelection: isSelected, accent: theme.accent)
             : NSWorkspace.shared.icon(for: .plainText)
     }
 

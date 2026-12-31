@@ -26,7 +26,7 @@ struct UnsupportedArchitectureError: Error, Equatable, LocalizedError, Sendable 
     let machine: String
 
     var errorDescription: String? {
-        "Remote helper supports x86_64 Linux and x86_64 macOS only. This host reported \(system) \(machine)."
+        "The server helper supports x86_64 Linux and x86_64 macOS only. This server reported \(system) \(machine)."
     }
 }
 
@@ -168,7 +168,7 @@ struct SSHServerDeploymentClient: ServerDeploymentClient {
         let stderrPipe = Pipe()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/scp")
         try hostTrust.prepareKnownHostsFile()
-        process.arguments = hostTrust.sshArguments + [localFile.path, "\(sshTarget):\(remotePath)"]
+        process.arguments = hostTrust.independentArguments + [localFile.path, "\(sshTarget):\(remotePath)"]
         process.standardError = stderrPipe
 
         try process.run()
@@ -186,6 +186,29 @@ struct SSHServerDeploymentClient: ServerDeploymentClient {
 
     func finalizeBinary(tempPath: String, finalPath: String) async throws {
         _ = try await run("chmod 700 \(tempPath) && mv -f \(tempPath) \(finalPath) && chmod 700 \(finalPath)")
+    }
+
+    func checkedHashes(in directory: String, owner: String) async throws -> [String: String] {
+        let output = try await run("""
+            cd \(directory) || exit 1
+            for FILE in pdftotext poppler-data.zip; do
+                if [ -f "$FILE" ] && [ ! -L "$FILE" ] && [ -x "$FILE" ]; then
+                    stat -c '%U %a %n' "$FILE"
+                    sha256sum "$FILE"
+                fi
+            done
+            """)
+        let lines = output.split(separator: "\n")
+        var hashes = [String: String]()
+        for i in stride(from: 0, to: lines.count - 1, by: 2) {
+            let info = lines[i].split(separator: " ")
+            let hash = lines[i + 1].split(separator: " ")
+            if info.count == 3, hash.count == 2, info[0] == owner, info[2] == hash[1],
+               let mode = Int(info[1], radix: 8), mode & 0o022 == 0 {
+                hashes[String(info[2])] = String(hash[0])
+            }
+        }
+        return hashes
     }
 
     /// Runs one command on the host and returns its output.
@@ -230,7 +253,7 @@ struct SSHServerDeploymentClient: ServerDeploymentClient {
         let stderrPipe = Pipe()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/ssh")
         try hostTrust.prepareKnownHostsFile()
-        process.arguments = hostTrust.sshArguments + [sshTarget, command]
+        process.arguments = hostTrust.independentArguments + [sshTarget, command]
         process.standardOutput = stdoutPipe
         process.standardError = stderrPipe
 
@@ -250,7 +273,7 @@ struct SSHServerDeploymentClient: ServerDeploymentClient {
     }
 }
 
-struct ServerDeployer {
+struct ServerDeployer: Sendable {
     static let defaultInstallDirectory = "~/.detours-server"
     static let binaryName = "detours-server"
 
@@ -289,7 +312,7 @@ struct ServerDeployer {
         self.installDirectory = installDirectory
     }
 
-    func deployIfNeeded() async throws -> ServerDeploymentResult {
+    func deployIfNeeded(includeReaders: Bool = true) async throws -> ServerDeploymentResult {
         let architecture = try await client.architecture()
         guard architecture.isSupported else {
             throw UnsupportedArchitectureError(system: architecture.system, machine: architecture.machine)
@@ -306,6 +329,7 @@ struct ServerDeployer {
         try await client.removePartialBinary(at: remoteTempPath)
 
         let username = try await client.currentUsername()
+        if includeReaders { await placeReaders(architecture, username) }
         let installedInfo = try await client.installedBinaryInfo(at: remoteBinaryPath)
 
         if let installedInfo {
@@ -329,6 +353,59 @@ struct ServerDeployer {
             expectedOwner: username,
             reason: .missing
         )
+    }
+
+    func prepareReaders() async {
+        do {
+            let architecture = try await client.architecture()
+            guard architecture.system == "Linux" else { return }
+            await placeReaders(architecture, try await client.currentUsername())
+        } catch { NSLog("Detours could not check the PDF tools on the host") }
+    }
+
+    private func placeReaders(_ architecture: RemoteArchitecture, _ username: String) async {
+        let bundledBinaryURL = bundledBinaryURLProvider(architecture)
+        if architecture.system == "Linux" {
+            let folder = bundledBinaryURL.deletingLastPathComponent()
+            let names = ["pdftotext", "poppler-data.zip"]
+            if let ssh = client as? SSHServerDeploymentClient {
+                do {
+                    let hashes = try await ssh.checkedHashes(in: installDirectory, owner: username)
+                    if try names.allSatisfy({ try hashes[$0] == Self.sha256Hex(of: folder.appendingPathComponent($0)) }) { return }
+                } catch { NSLog("Detours will check the PDF tools separately") }
+            }
+            for name in names {
+                let source = folder.appendingPathComponent(name)
+                guard FileManager.default.fileExists(atPath: source.path) else { continue }
+                do { try await placeTool(source, owner: username) } catch {
+                    FileProblem.log("Couldn’t install \(name) on Linux. \(error)")
+                }
+            }
+        }
+    }
+
+    private func placeTool(_ source: URL, owner: String) async throws {
+        let path = installDirectory + "/" + source.lastPathComponent
+        let expected = try Self.sha256Hex(of: source)
+        if let current = try await client.installedBinaryInfo(at: path) {
+            try validateInstalledBinary(current, expectedOwner: owner)
+            if current.mode & 0o100 != 0, try await client.installedBinaryHash(at: path) == expected { return }
+        }
+        let temp = path + ".tmp"
+        try await client.removePartialBinary(at: temp)
+        do {
+            try await client.uploadBinary(localFile: source, remotePath: temp)
+            try await client.finalizeBinary(tempPath: temp, finalPath: path)
+            guard let info = try await client.installedBinaryInfo(at: path) else {
+                throw ServerDeployerError.deployedHashMismatch(expected: expected, actual: nil)
+            }
+            try validateInstalledBinary(info, expectedOwner: owner)
+            let actual = try await client.installedBinaryHash(at: path)
+            guard actual == expected else { throw ServerDeployerError.deployedHashMismatch(expected: expected, actual: actual) }
+        } catch {
+            try? await client.removePartialBinary(at: temp)
+            throw error
+        }
     }
 
     static func sha256Hex(of fileURL: URL) throws -> String {

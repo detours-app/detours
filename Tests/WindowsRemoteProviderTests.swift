@@ -162,7 +162,7 @@ final class WindowsRemoteProviderTests: XCTestCase {
             )
         )
 
-        let statuses = await provider.gitStatus(for: .remote(hostID: hostID, path: "/C:/Users/sans/repo"))
+        let statuses = try await provider.gitStatus(for: .remote(hostID: hostID, path: "/C:/Users/sans/repo"))
         let requests = await transport.requests
 
         XCTAssertEqual(statuses[.remote(hostID: hostID, path: "/C:/Users/sans/repo/changed.txt")], .modified)

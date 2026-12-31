@@ -47,7 +47,7 @@ final class VolumeMonitor {
     @objc private func handleVolumeMount(_ notification: Notification) {
         DispatchQueue.main.async { [weak self] in
             if let volumeURL = notification.userInfo?[NSWorkspace.volumeURLUserInfoKey] as? URL {
-                logger.info("Volume mounted: \(volumeURL.path, privacy: .public)")
+                logger.info("Volume mounted: \(volumeURL.path, privacy: .private)")
                 Self.invalidateCaches(for: volumeURL)
             } else {
                 logger.info("Volume mounted (unknown path)")
@@ -59,7 +59,7 @@ final class VolumeMonitor {
     @objc private func handleVolumeUnmount(_ notification: Notification) {
         DispatchQueue.main.async { [weak self] in
             if let volumeURL = notification.userInfo?[NSWorkspace.volumeURLUserInfoKey] as? URL {
-                logger.info("Volume unmounted: \(volumeURL.path, privacy: .public)")
+                logger.info("Volume unmounted: \(volumeURL.path, privacy: .private)")
                 Self.invalidateCaches(for: volumeURL)
             } else {
                 logger.info("Volume unmounted (unknown path)")
@@ -74,7 +74,7 @@ final class VolumeMonitor {
         let volumePath = volumeURL.path
         let cache = FolderSizeCache.shared
         for url in cache.allURLs() {
-            if url.path.hasPrefix(volumePath) {
+            if url.path.isPath(atOrBelow: volumePath) {
                 cache.invalidate(url: url)
             }
         }
@@ -165,11 +165,11 @@ final class VolumeMonitor {
                     let existing = newVolumes[existingIdx]
                     if volume.isNetwork && !existing.isNetwork {
                         // Zombie network mount mirrors a local volume — skip it
-                        logger.warning("Skipping zombie mount '\(name, privacy: .public)' at \(url.path, privacy: .public) (same UUID as \(existing.url.path, privacy: .public))")
+                        logger.warning("Skipping zombie mount '\(name, privacy: .private)' at \(url.path, privacy: .private) (same UUID as \(existing.url.path, privacy: .private))")
                         continue
                     } else if !volume.isNetwork && existing.isNetwork {
                         // Local volume found after a zombie was added — replace the zombie
-                        logger.warning("Replacing zombie mount at \(existing.url.path, privacy: .public) with local volume at \(url.path, privacy: .public)")
+                        logger.warning("Replacing zombie mount at \(existing.url.path, privacy: .private) with local volume at \(url.path, privacy: .private)")
                         newVolumes[existingIdx] = volume
                         continue
                     }
@@ -180,9 +180,9 @@ final class VolumeMonitor {
                     seenUUIDs[uuid] = newVolumes.count - 1
                 }
 
-                logger.debug("Volume: '\(name, privacy: .public)' at \(url.path, privacy: .public) local=\(isLocal) network=\(isNetwork) ejectable=\(isEjectable)")
+                logger.debug("Volume: '\(name, privacy: .private)' at \(url.path, privacy: .private) local=\(isLocal) network=\(isNetwork) ejectable=\(isEjectable)")
             } catch {
-                logger.warning("Failed to get volume info for \(url.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+                logger.warning("Failed to get volume info for \(url.path, privacy: .private): \(error.localizedDescription, privacy: .private)")
             }
         }
 

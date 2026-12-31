@@ -7,6 +7,8 @@ extension FileOperationQueue {
 
     func performDuplicateStructure(source: URL, destination: URL, yearSubstitution: (String, String)?) async throws -> URL {
         let fileManager = FileManager.default
+        startOperation(.duplicate(items: [source]), totalCount: 1)
+        defer { finishOperation() }
 
         enterProtectedPaths([source, destination])
         defer { leaveProtectedPaths([source, destination]) }
@@ -70,7 +72,8 @@ extension FileOperationQueue {
         }
     }
 
-    func performArchive(items: [URL], format: ArchiveFormat, archiveName: String, password: String?) async throws -> URL {
+    func performArchive(items: [URL], format: ArchiveFormat, archiveName: String, password: String?,
+                        protection: ZipProtection = .strong) async throws -> URL {
         guard format.supportsCreation else {
             throw FileProviderError.unsupportedOperation("RAR archives can only be extracted.")
         }
@@ -78,7 +81,7 @@ extension FileOperationQueue {
             guard format.supportsPassword else {
                 throw FileOperationError.archivePasswordInvalid("\(format.displayName) does not support passwords")
             }
-            try ArchivePasswordValidation.validate(password, format: format)
+            try ArchivePasswordValidation.validate(password, format: format, protection: protection)
         }
         let operation = FileOperation.archive(items: items, format: format)
         startOperation(operation, totalCount: items.count)
@@ -108,7 +111,7 @@ extension FileOperationQueue {
         // Build and run the compression process
         switch format {
         case .zip:
-            try await runZip(items: items, destination: archiveURL, password: password, sourceSize: sourceSize)
+            try await runZip(items: items, destination: archiveURL, password: password, protection: protection, sourceSize: sourceSize)
         case .sevenZ:
             try await runSevenZip(items: items, destination: archiveURL, password: password, sourceSize: sourceSize)
         case .tarGz:
@@ -155,11 +158,12 @@ extension FileOperationQueue {
         return total
     }
 
-    private func runZip(items: [URL], destination: URL, password: String?, sourceSize: Int64) async throws {
+    private func runZip(items: [URL], destination: URL, password: String?, protection: ZipProtection, sourceSize: Int64) async throws {
         let layout = ArchiveSourceLayout(items: items)
         if let password, !password.isEmpty {
             try await runEncryptedZip(
                 destination: destination,
+                protection: protection,
                 password: password,
                 sourceSize: sourceSize,
                 layout: layout
@@ -183,16 +187,21 @@ extension FileOperationQueue {
 
     private func runEncryptedZip(
         destination: URL,
+        protection: ZipProtection,
         password: String,
         sourceSize: Int64,
         layout: ArchiveSourceLayout
     ) async throws {
         let invocation = PtyProcessInvocation(
-            executable: CompressionTool.zip.path,
-            arguments: ["-er", "-q", "-nw", destination.path, "--"] + layout.relativePaths,
+            executable: protection == .strong ? CompressionTool.sevenZip.path : CompressionTool.zip.path,
+            arguments: (protection == .strong
+                ? ["a", "-tzip", "-mem=AES256", "-p", "-spd", "--", destination.path]
+                : ["-er", "-q", "-nw", destination.path, "--"]) + layout.relativePaths,
             currentDirectory: layout.workingDirectory,
             password: password,
-            responses: [.password, .password]
+            responses: [.password, .password],
+            minimumResponses: protection == .strong ? 1 : 2,
+            passwordEchoPolicy: protection == .strong ? .disableBeforeResponse : .requireToolDisabled
         )
         let runnerTask = Task {
             try await PtyProcessRunner().run(invocation)
@@ -285,7 +294,7 @@ extension FileOperationQueue {
             password: password,
             responses: [.password, .password],
             minimumResponses: 1,
-            passwordEchoPolicy: sevenZipPasswordEchoPolicy
+            passwordEchoPolicy: .disableBeforeResponse
         )
         let parser = ArchivePercentageParser()
         let runnerTask = Task { [weak self] in
@@ -321,12 +330,6 @@ extension FileOperationQueue {
             try? FileManager.default.removeItem(at: destination)
             throw error
         }
-    }
-
-    private var sevenZipPasswordEchoPolicy: PtyPasswordEchoPolicy {
-        URL(fileURLWithPath: CompressionTool.sevenZip.path).lastPathComponent == "7zz"
-            ? .disableBeforeResponse
-            : .requireToolDisabled
     }
 
     private func runTar(items: [URL], destination: URL, flag: String, sourceSize: Int64) async throws {

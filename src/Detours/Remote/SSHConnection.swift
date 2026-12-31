@@ -289,7 +289,7 @@ actor SSHConnection {
             let message = error.localizedDescription
             retirementFailure = message
             transition(to: .failed(reason: .transport(message)))
-            Self.logger.error("SSH worker shutdown failed: \(message, privacy: .public)")
+            Self.logger.error("SSH worker shutdown failed: \(message, privacy: .private)")
         }
     }
 
@@ -349,7 +349,8 @@ actor SSHConnection {
             "-o", "ServerAliveInterval=30",
             "-o", "ServerAliveCountMax=3",
             "-o", "ControlMaster=auto",
-            "-o", "ControlPath=\(controlDirectory.path)/%C",
+            "-o", "ControlPersist=no",
+            "-o", SSHControlSocket.option(controlDirectory, configuration.sshTarget),
         ] + hostTrust.sshArguments + [
             configuration.sshTarget,
             configuration.remoteCommand,

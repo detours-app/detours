@@ -35,7 +35,7 @@ extension FileOperationQueue {
         var conflictChoice: ConflictChoice?
         var bytesCopied: Int64 = 0
 
-        for (index, source) in items.enumerated() {
+        transfer: for (index, source) in items.enumerated() {
             try checkCancelled()
 
             updateProgress(
@@ -67,6 +67,9 @@ extension FileOperationQueue {
                         }
 
                         switch resolution.choice {
+                        case .stop:
+                            conflictChoice = .stop
+                            break transfer
                         case .skip:
                             skipped = true
                             destinationURL = initialDestination
@@ -147,17 +150,7 @@ extension FileOperationQueue {
         if failures.isEmpty, !successes.isEmpty, let undoManager {
             let copiedFiles = successes.map(\.destination)
             let displacedItems = successes.compactMap(\.displaced)
-            undoManager.registerUndo(withTarget: self) { target in
-                do {
-                    try target.undoLocalReplacementSync(
-                        createdItems: copiedFiles,
-                        displacedItems: displacedItems
-                    )
-                    target.announceRestored(displacedItems.map(\.original))
-                } catch {
-                    target.presentUndoError(error, using: undoManager)
-                }
-            }
+            registerCopyUndo(copiedFiles, displaced: displacedItems, using: undoManager)
             let actionName = successes.count == 1
                 ? "Copy \"\(successes[0].destination.lastPathComponent)\""
                 : "Copy \(successes.count) Items"
@@ -168,6 +161,7 @@ extension FileOperationQueue {
 
         let copiedItems = successes.map(\.destination)
         try handleFailures(successes: copiedItems, failures: failures)
+        if conflictChoice == .stop { throw FileOperationError.cancelled }
         return copiedItems
     }
 
@@ -191,7 +185,7 @@ extension FileOperationQueue {
         var conflictChoice: ConflictChoice?
         var bytesMoved: Int64 = 0
 
-        for (index, source) in items.enumerated() {
+        transfer: for (index, source) in items.enumerated() {
             try checkCancelled()
 
             updateProgress(
@@ -226,6 +220,9 @@ extension FileOperationQueue {
                         }
 
                         switch resolution.choice {
+                        case .stop:
+                            conflictChoice = .stop
+                            break transfer
                         case .skip:
                             skipped = true
                             destinationURL = initialDestination
@@ -296,19 +293,7 @@ extension FileOperationQueue {
         if failures.isEmpty, !successes.isEmpty, let undoManager {
             let movedItems = successes
             let displacedItems = successes.compactMap(\.displaced)
-            undoManager.registerUndo(withTarget: self) { target in
-                do {
-                    for item in movedItems {
-                        try target.moveSync(from: item.destination, to: item.source)
-                    }
-                    for item in displacedItems.reversed() {
-                        try Self.restoreLocalDisplacementSync(item)
-                    }
-                    target.announceRestored(movedItems.map(\.source))
-                } catch {
-                    target.presentUndoError(error, using: undoManager)
-                }
-            }
+            registerMoveUndo(movedItems.map { ($0.destination, $0.source) }, displaced: displacedItems, using: undoManager)
             let actionName = successes.count == 1 ? "Move \"\(successes[0].destination.lastPathComponent)\"" : "Move \(successes.count) Items"
             undoManager.setActionName(actionName)
         } else {
@@ -316,6 +301,7 @@ extension FileOperationQueue {
         }
 
         try handleFailures(successes: successes.map { $0.destination }, failures: failures)
+        if conflictChoice == .stop { throw FileOperationError.cancelled }
         return successes.map { $0.destination }
     }
 
@@ -358,23 +344,7 @@ extension FileOperationQueue {
         // Only register undo if all items succeeded
         if failures.isEmpty, !successes.isEmpty, let undoManager {
             let itemsToRestore = successes
-            undoManager.registerUndo(withTarget: self) { target in
-                // Perform restore synchronously for proper redo registration
-                do {
-                    let restoredURLs = try target.restoreFromTrashSync(items: itemsToRestore)
-                    target.announceRestored(restoredURLs)
-                    // Register redo (delete again) - synchronous, no undoManager to prevent infinite chain
-                    undoManager.registerUndo(withTarget: target) { target2 in
-                        do {
-                            try target2.recycleSync(items: restoredURLs)
-                        } catch {
-                            target2.presentUndoError(error, using: undoManager)
-                        }
-                    }
-                } catch {
-                    target.presentUndoError(error, using: undoManager)
-                }
-            }
+            registerRestore(itemsToRestore, using: undoManager)
             let actionName = successes.count == 1 ? "Delete \"\(successes[0].original.lastPathComponent)\"" : "Delete \(successes.count) Items"
             undoManager.setActionName(actionName)
         }

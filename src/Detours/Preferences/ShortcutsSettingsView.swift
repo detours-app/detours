@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct ShortcutsSettingsView: View {
+    static let instructions = "Click a shortcut to change it. Press Escape to cancel or Delete to restore the original shortcut."
+
     @State private var recordingAction: ShortcutAction?
 
     var body: some View {
@@ -24,7 +26,7 @@ struct ShortcutsSettingsView: View {
             } header: {
                 Text("Keyboard Shortcuts")
             } footer: {
-                Text("Click a shortcut to change it. Press Escape to cancel, Delete to clear.")
+                Text(Self.instructions)
                     .font(Font(ThemeManager.shared.currentTheme.uiFont(size: 11)))
                     .foregroundColor(Color(ThemeManager.shared.currentTheme.textSecondary))
             }
@@ -62,7 +64,7 @@ private struct ShortcutRow: View {
                         .foregroundColor(Color(ThemeManager.shared.currentTheme.textSecondary))
                 }
                 .buttonStyle(.plain)
-                .help("Reset to default")
+                .help("Restore Original Shortcut")
             }
         }
     }

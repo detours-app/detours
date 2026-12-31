@@ -30,6 +30,9 @@ let package = Package(
             targets: ["detours-qualification-smb-mounter"]
         ),
     ],
+    dependencies: [
+        .package(url: "https://github.com/sparkle-project/Sparkle.git", exact: "2.11.2")
+    ],
     targets: [
         .target(
             name: "SevenZip", path: "src/SevenZip",
@@ -65,9 +68,13 @@ let package = Package(
         ),
         .executableTarget(
             name: "Detours",
-            dependencies: ["DetoursProcess", "RemoteOperationSupport"],
+            dependencies: [
+                "DetoursProcess", "RemoteOperationSupport",
+                .product(name: "Sparkle", package: "Sparkle")
+            ],
             path: "src/Detours",
-            swiftSettings: detoursSwiftSettings
+            swiftSettings: detoursSwiftSettings,
+            linkerSettings: [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])]
         ),
         .executableTarget(
             name: "detours-server",

@@ -388,6 +388,12 @@ final class FileListDataSource: NSObject, NSOutlineViewDataSource, NSOutlineView
     var localGitStatusTask: Task<Void, Never>?
     var remoteGitStatuses: [Location: GitStatus] = [:]
     var remoteGitStatusesByDirectory: [Location: [Location: GitStatus]] = [:]
+    var unavailableGitDirectories = Set<Location>() {
+        didSet {
+            if oldValue.isEmpty != unavailableGitDirectories.isEmpty { onGitAvailabilityChange?() }
+        }
+    }
+    var onGitAvailabilityChange: (() -> Void)?
     var remoteGitStatusTasks: [Location: Task<Void, Never>] = [:]
 
     /// Active directory load task (cancelled when navigating away)
@@ -418,6 +424,8 @@ final class FileListDataSource: NSObject, NSOutlineViewDataSource, NSOutlineView
 
     /// Currently expanded folder URLs (for persistence)
     var expandedFolders: Set<URL> = []
+    var restoringExpansion = false
+    var presentExpansionError: (Error) -> Void = { FileOperationQueue.shared.presentError($0) }
 
     /// Flag to suppress collapse notifications during reload
     var suppressCollapseNotifications = false

@@ -133,6 +133,24 @@ public struct OperationIntent: Codable, Equatable, Sendable {
         self.treeProof = treeProof
     }
 
+    /// Read the timestamp from the same observation that proved the bytes.
+    public var copiedFileDate: Date? {
+        guard action == .copy, sources.count == 1, let observation = sourceObservations.first,
+              observation.kind == .file, let bytes = observation.contentVersion else { return nil }
+        switch sources[0].path {
+        case .windows:
+            guard bytes.count == 20 else { return nil }
+            let ticks = bytes.withUnsafeBytes { Int64(littleEndian: $0.loadUnaligned(as: Int64.self)) }
+            guard ticks >= 0 else { return nil }
+            return Date(timeIntervalSince1970: Double(ticks - 116_444_736_000_000_000) / 10_000_000)
+        case .unix:
+            guard let raw = String(data: bytes, encoding: .utf8) else { return nil }
+            let fields = raw.split(separator: ":")
+            guard fields.count == 6, let seconds = Int64(fields[1]), let nanos = UInt32(fields[2]), nanos < 1_000_000_000 else { return nil }
+            return Date(timeIntervalSince1970: Double(seconds) + Double(nanos) / 1_000_000_000)
+        }
+    }
+
     public func canonicalData() throws -> Data {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]

@@ -1,7 +1,4 @@
 import AppKit
-import os.log
-
-private let logger = Logger(subsystem: "com.detours", category: "fileopen")
 
 enum RemoteOpenConflictKind: Equatable, Sendable {
     case content
@@ -44,13 +41,10 @@ final class RemoteOpenWithCoordinator {
                     hostID: hostID,
                     opener: { localURL in
                         if let applicationURL {
-                            NSWorkspace.shared.open(
-                                [localURL],
-                                withApplicationAt: applicationURL,
-                                configuration: NSWorkspace.OpenConfiguration()
-                            ) { _, _ in }
-                        } else {
-                            NSWorkspace.shared.open(localURL)
+                            _ = try await NSWorkspace.shared.open([localURL], withApplicationAt: applicationURL,
+                                                              configuration: NSWorkspace.OpenConfiguration())
+                        } else if !NSWorkspace.shared.open(localURL) {
+                            throw FileItemOpeningError.failedToOpen(localURL.lastPathComponent)
                         }
                     }
                 )
@@ -149,7 +143,23 @@ enum FileOpenHelper {
     /// File types that should use hdiutil instead of NSWorkspace.open
     static let diskImageExtensions: Set<String> = ["dmg", "iso", "sparsebundle", "sparseimage"]
 
-    /// Returns true if the URL should be mounted as a disk image
+    @MainActor
+    static func openOrReport(_ url: URL) {
+        guard !NSWorkspace.shared.open(url) else { return }
+        FileOperationQueue.shared.presentError(localReadError(url) ?? FileItemOpeningError.failedToOpen(url.lastPathComponent))
+    }
+
+    static func localReadError(_ url: URL) -> FileItemOpeningError? {
+        guard access(url.path, R_OK) != 0 else { return nil }
+        let code = errno
+        if code == EACCES || code == EPERM { return .permissionDenied(url.lastPathComponent) }
+        if code == ENOENT || code == ENOTDIR,
+           let target = try? FileManager.default.destinationOfSymbolicLink(atPath: url.path) {
+            return .missingTarget(url.lastPathComponent, target)
+        }
+        return nil
+    }
+
     static func isDiskImage(_ url: URL) -> Bool {
         let ext = url.pathExtension.lowercased()
         return diskImageExtensions.contains(ext)
@@ -172,7 +182,7 @@ enum FileOpenHelper {
     /// The caller can use this to navigate to the mounted volume.
     static func openAndMount(_ url: URL) async -> URL? {
         guard isDiskImage(url) else {
-            await MainActor.run { _ = NSWorkspace.shared.open(url) }
+            await MainActor.run { openOrReport(url) }
             return nil
         }
         return await mountDiskImageAndGetPath(url)
@@ -182,14 +192,14 @@ enum FileOpenHelper {
         location: Location,
         provider: any FileProvider,
         hostID: UUID,
-        opener: @MainActor (URL) -> Void = { NSWorkspace.shared.open($0) }
+        opener: @MainActor (URL) async throws -> Void = {
+            guard NSWorkspace.shared.open($0) else { throw FileItemOpeningError.failedToOpen($0.lastPathComponent) }
+        }
     ) async throws -> RemoteOpenWithSession {
         let localURL = try RemoteFileCache.makeSessionFile(hostID: hostID, remotePath: location.path)
         let version = try await provider.version(of: location)
         try await provider.download(location, to: localURL)
-        await MainActor.run {
-            opener(localURL)
-        }
+        try await opener(localURL)
         return RemoteOpenWithSession(remoteLocation: location, localURL: localURL, originalVersion: version)
     }
 
@@ -220,14 +230,14 @@ enum FileOpenHelper {
     @MainActor
     static func presentRemoteOpenConflict(_ kind: RemoteOpenConflictKind, fileName: String) async -> RemoteOpenConflictChoice {
         let alert = NSAlert()
-        alert.messageText = "Remote file changed"
-        alert.informativeText = "The remote copy of \"\(fileName)\" changed while it was open. The mismatch is \(kind.description)."
+        alert.messageText = "“\(fileName)” changed on the server while you were editing it."
+        alert.informativeText = "Keep Mine replaces the server copy. Keep Server Copy leaves it unchanged. Cancel lets you decide later."
         alert.alertStyle = .warning
         alert.addButton(withTitle: "Keep Mine")
-        alert.addButton(withTitle: "Keep Remote")
-        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: "Keep Server Copy")
+        alert.addDefaultCancelButton()
 
-        switch alert.runModal() {
+        switch alert.runDismissibleModal(onReturn: .cancel) {
         case .alertFirstButtonReturn:
             return .keepMine
         case .alertSecondButtonReturn:
@@ -255,27 +265,38 @@ enum FileOpenHelper {
 
         let pipe = Pipe()
         process.standardOutput = pipe
-        process.standardError = FileHandle.nullDevice
-
+        let diagnostics = Pipe()
+        process.standardError = diagnostics
+        process.environment = ProcessInfo.processInfo.environment.merging(["LC_ALL": "C"]) { _, value in value }
         do {
             try process.run()
         } catch {
-            logger.error("Failed to mount disk image: \(error.localizedDescription)")
+            FileProblem.log(String(reflecting: error))
+            await FileOperationQueue.shared.presentError(FileItemOpeningError.diskImage(url.lastPathComponent, "Try opening it in Disk Utility."))
             return nil
         }
-
-        process.waitUntilExit()
-
-        guard process.terminationStatus == 0 else {
-            logger.error("hdiutil attach failed with status \(process.terminationStatus)")
-            return nil
-        }
-
+        let stderr = Task.detached { diagnostics.fileHandleForReading.readDataToEndOfFile() }
         let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        return parseMountPoint(from: data)
+        process.waitUntilExit()
+        let message = (String(data: await stderr.value, encoding: .utf8) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if process.terminationStatus == 0, let point = parseMountPoint(from: data) { return point }
+        if let error = diskImageFailure(url, status: process.terminationStatus, message: message) {
+            await FileOperationQueue.shared.presentError(error)
+        }
+        return nil
     }
 
-    /// Parses hdiutil -plist output to extract the mount point path.
+    static func diskImageFailure(_ url: URL, status: Int32, message: String) -> FileItemOpeningError? {
+        FileProblem.log(message)
+        let reason = message.components(separatedBy: "attach failed - ").last ?? message
+        let lower = reason.lowercased()
+        if status == 128 || lower.contains("cancelled") || lower.contains("canceled") { return nil }
+        if lower.contains("not recognized") || lower.contains("not recognised") || lower.contains("no mountable file systems") {
+            return .diskImage(url.lastPathComponent, "It may be damaged or in a format this Mac can’t read. Try another copy.")
+        }
+        return .diskImage(url.lastPathComponent, "Try opening it in Disk Utility.")
+    }
+
     private static func parseMountPoint(from data: Data) -> URL? {
         guard let plist = try? PropertyListSerialization.propertyList(
             from: data, options: [], format: nil
@@ -291,18 +312,5 @@ enum FileOpenHelper {
             }
         }
         return nil
-    }
-}
-
-private extension RemoteOpenConflictKind {
-    var description: String {
-        switch self {
-        case .content:
-            return "content"
-        case .timestamp:
-            return "timestamp"
-        case .contentAndTimestamp:
-            return "content and timestamp"
-        }
     }
 }

@@ -4,9 +4,9 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 {
-    for DETOURS_PATH in src/Server src/Shared src/RemoteOperationSupport src/FilesystemPrimitives src/SevenZip src/ArchiveStreamBridge src/LinuxStaticFoundationGuard Tests/DetoursProcessTests resources/fixtures/rar; do
+    for DETOURS_PATH in src/Server src/Shared src/RemoteOperationSupport src/FilesystemPrimitives src/SevenZip src/ArchiveStreamBridge src/LinuxStaticFoundationGuard Tests/DetoursProcessTests resources/fixtures/rar resources/fixtures/content-search; do
         if [ -d "$DETOURS_PATH" ]; then
-            find "$DETOURS_PATH" -type f -print0 | sort -z | xargs -0 shasum -a 256
+            find "$DETOURS_PATH" -type f -print0 | LC_ALL=C sort -z | xargs -0 shasum -a 256
         fi
     done
     shasum -a 256 Tests/ServerArchiveOperationsTests.swift
@@ -27,6 +27,7 @@ cd "$(dirname "$0")/../.."
     shasum -a 256 Tests/ServerOperationPermanentDeleteTests.swift
     shasum -a 256 Tests/ServerOperationTrashTests.swift
     shasum -a 256 Tests/ServerOperationBackupTests.swift
-    shasum -a 256 resources/scripts/build-server-linux.sh
+    if [ -f resources/Servers/.pdf-hash ]; then shasum -a 256 resources/Servers/.pdf-hash; fi
+    shasum -a 256 resources/scripts/build-server-linux.sh resources/scripts/build-server-container.sh
     shasum -a 256 resources/scripts/build-server-darwin.sh
 } | shasum -a 256 | awk '{print $1}'

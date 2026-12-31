@@ -156,6 +156,7 @@ final class RefreshAuthorityRemoteRenameUITests: BaseUITest {
         XCTAssertTrue(waitForCondition(timeout: 8) { !FileManager.default.fileExists(atPath: failureControl.path) })
         let label = app.staticTexts["remoteRefreshErrorLabel"]
         let retry = app.buttons["remoteRefreshRetryButton"]
+        XCTAssertEqual(retry.label, "Try Again")
         XCTAssertEqual(label.value as? String ?? label.label, "Could not refresh this folder. Try again.")
         XCTAssertLessThanOrEqual(banner.frame.maxY, outline.frame.minY)
         XCTAssertLessThan(retry.frame.width, 90)

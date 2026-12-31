@@ -69,7 +69,7 @@ struct LocalTransferService: Sendable {
             return .accepted(try journal.accept(intent, digest: identity.intentDigest, ownership: ownership))
         case .status(let identity):
             try validate(identity)
-            let current = try read(identity)
+            let current = try journal.finishCancelledPreparation(read(identity))
             guard let receipt = current.receipt, [.preparing, .committing, .rollingBack].contains(receipt.phase),
                   let ownership = try journal.tryAcquireItem(identity.id) else { return .status(current) }
             guard try read(identity) == current else { return .status(try read(identity)) }

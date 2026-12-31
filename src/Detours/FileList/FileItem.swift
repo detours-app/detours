@@ -361,7 +361,8 @@ final class FileItem {
     /// Loads children for this directory. Returns nil for files.
     /// Empty array means directory is empty (not same as nil which means not loaded).
     /// If children are already loaded, returns existing children without reloading.
-    func loadChildren(showHidden: Bool, sortDescriptor: SortDescriptor = .defaultSort, foldersOnTop: Bool = true) -> [FileItem]? {
+    func loadChildren(showHidden: Bool, sortDescriptor: SortDescriptor = .defaultSort, foldersOnTop: Bool = true,
+                      onFailure: ((Error) -> Void)? = nil) -> [FileItem]? {
         guard isNavigableFolder else { return nil }
 
         // Return existing children if already loaded to preserve object identity
@@ -398,9 +399,8 @@ final class FileItem {
             children = items
             return items
         } catch {
-            // Permission denied or other error - return empty array (not nil)
-            children = []
-            return []
+            onFailure?(error)
+            return nil
         }
     }
 
@@ -599,15 +599,15 @@ extension FileItem: Hashable {
 
 extension FileItem {
     /// The folder icon filled with the accent colour, as Detours drew folders before the redesign.
-    /// The accent is read when the icon is drawn, so it follows the appearance and the macOS accent.
+    /// Without a given accent, the current one is read when the icon is drawn, so it follows the appearance and the macOS accent.
     /// On an active selection the folder takes a lighter accent so it stays visible on the accent-filled row.
-    static func tintedFolderIcon(_ icon: NSImage, onSelection: Bool = false) -> NSImage {
+    static func tintedFolderIcon(_ icon: NSImage, onSelection: Bool = false, accent givenAccent: NSColor? = nil) -> NSImage {
         let size = icon.size
         guard size.width > 0, size.height > 0 else { return icon }
         return NSImage(size: size, flipped: false) { rect in
             guard let context = NSGraphicsContext.current?.cgContext else { return false }
             icon.draw(in: rect)
-            let accent = Theme.currentSnapshot().accent
+            let accent = givenAccent ?? Theme.currentSnapshot().accent
             let tint = onSelection ? (accent.blended(withFraction: 0.6, of: .white) ?? accent) : accent
             context.setBlendMode(.sourceAtop)
             context.setFillColor(tint.cgColor)

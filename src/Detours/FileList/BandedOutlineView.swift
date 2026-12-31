@@ -165,6 +165,7 @@ final class BandedOutlineView: NSOutlineView {
             }
         }
     }
+    private(set) var isUserSelection = false
     private(set) var activeSelectionOrigin: FileListSelectionOrigin?
     private(set) var latestSelectionOrigin: FileListSelectionOrigin = .automatic
 
@@ -172,6 +173,9 @@ final class BandedOutlineView: NSOutlineView {
         _ indexes: IndexSet,
         byExtendingSelection extend: Bool
     ) {
+        let previous = isUserSelection
+        isUserSelection = activeSelectionOrigin == nil
+        defer { isUserSelection = previous }
         let origin = activeSelectionOrigin ?? .user
         latestSelectionOrigin = origin
         onSelectionOriginChange?(origin)
@@ -303,6 +307,8 @@ final class BandedOutlineView: NSOutlineView {
     }
 
     override func mouseDown(with event: NSEvent) {
+        isUserSelection = true
+        defer { isUserSelection = false }
         let point = convert(event.locationInWindow, from: nil)
         let clickedRow = row(at: point)
         let windowWasKey = window?.isKeyWindow ?? false

@@ -1,0 +1,5 @@
+--- a/utils/pdftotext.cc
++++ b/utils/pdftotext.cc
+@@ -225 +225 @@
+-    globalParams = std::make_unique<GlobalParams>();
++    globalParams = std::make_unique<GlobalParams>(getenv("DETOURS_POPPLER_DATA") ? getenv("DETOURS_POPPLER_DATA") : "");

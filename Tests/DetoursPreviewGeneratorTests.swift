@@ -501,7 +501,7 @@ final class DetoursPreviewGeneratorTests: XCTestCase {
         let previewURL = try await generator().previewURL(for: request(source, displayName: "bad.txt"))
         let html = try String(contentsOf: previewURL, encoding: .utf8)
 
-        XCTAssertTrue(html.contains("decoded lossily"))
+        XCTAssertTrue(html.contains("couldn’t display some characters"))
         XCTAssertTrue(html.contains("\u{FFFD}"))
     }
 
@@ -610,7 +610,7 @@ final class DetoursPreviewGeneratorTests: XCTestCase {
         XCTAssertTrue(html.contains("middle omitted"))
         XCTAssertTrue(html.contains("🧭🧭"))
         XCTAssertFalse(html.contains("\u{FFFD}"))
-        XCTAssertFalse(html.contains("decoded lossily"))
+        XCTAssertFalse(html.contains("couldn’t display some characters"))
     }
 
     func testLargeUTF16ExcerptKeepsSurrogatePairsAtBothEdges() async throws {
@@ -630,7 +630,7 @@ final class DetoursPreviewGeneratorTests: XCTestCase {
         XCTAssertTrue(html.contains("🧭-TAIL"))
         XCTAssertTrue(html.contains("middle omitted"))
         XCTAssertFalse(html.contains("\u{FFFD}"))
-        XCTAssertFalse(html.contains("decoded lossily"))
+        XCTAssertFalse(html.contains("couldn’t display some characters"))
     }
 
     func testLargeBigEndianUTF16ExcerptKeepsItsOriginalByteOrder() async throws {
@@ -948,7 +948,7 @@ final class DetoursPreviewGeneratorTests: XCTestCase {
 
         // The container's own bytes are not text, and putting them through the text decode would
         // raise this notice over a perfectly readable document.
-        XCTAssertFalse(html.contains("decoded lossily"))
+        XCTAssertFalse(html.contains("couldn’t display some characters"))
     }
 
     func testWorkbookPreviewRendersGridWithHeaders() async throws {
@@ -1010,6 +1010,39 @@ final class DetoursPreviewGeneratorTests: XCTestCase {
         let previewURL = try await generator().previewURL(for: request(source, displayName: "wide.csv"))
 
         XCTAssertEqual(previewURL, source)
+    }
+
+    func testDamagedAndEmptyPreviewsExplainTheFileInBothContexts() async throws {
+        let renderer = generator()
+        for (name, bytes, reason) in [
+            ("zero.txt", Data(), "This file is empty."),
+            ("empty.pdf", Data(), "This file is empty."),
+            ("broken.png", Data([0x89]) + Data("PNG broken".utf8), "This picture is damaged"),
+            ("broken.docx", Data("broken".utf8), "This document is damaged"),
+            ("broken.xlsx", Data("broken".utf8), "This document is damaged")
+        ] {
+            let source = try writeData(name, bytes)
+            for context in [DetoursPreviewContext.local, .remote] {
+                var input = request(source, displayName: "<\(name)>")
+                input.context = context
+                let url = try await renderer.previewURL(for: input)
+                XCTAssertNotEqual(url, source)
+                let html = try String(contentsOf: url, encoding: .utf8)
+                XCTAssertTrue(html.contains("&lt;\(name)&gt;"), name)
+                XCTAssertTrue(html.contains(reason), name)
+                XCTAssertFalse(html.contains("couldn’t display some characters"))
+                XCTAssertFalse(html.contains("connection"))
+            }
+        }
+    }
+
+    func testValidPictureStillUsesOriginalImage() async throws {
+        let bitmap = try XCTUnwrap(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 2, pixelsHigh: 2,
+            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+            bytesPerRow: 0, bitsPerPixel: 0))
+        let source = try writeData("valid.png", XCTUnwrap(bitmap.representation(using: .png, properties: [:])))
+        let result = try await generator().previewURL(for: request(source, displayName: "valid.png"))
+        XCTAssertEqual(result, source)
     }
 
     func testEncryptedDocumentFallsBackToTheSystemPreview() async throws {

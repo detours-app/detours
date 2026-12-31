@@ -12,6 +12,33 @@ final class PreviewWindowSpinnerTests: XCTestCase {
         DetoursPreviewWindowController(theme: .dark)
     }
 
+    func testImageIsHiddenBeforeAPermissionFailure() async throws {
+        let image = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("resources/icons/Detours.png")
+        let controller = makeController()
+        defer { controller.close(notifyingDelegate: false) }
+        controller.update(previewURL: image, title: "teal.png", theme: .dark)
+        for _ in 0..<100 where !controller.showsLoadedContent {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        XCTAssertTrue(controller.showsLoadedContent)
+        controller.beginLoading(title: "locked-file.txt")
+        XCTAssertEqual(controller.window?.title, "teal.png")
+        XCTAssertTrue(controller.showsLoadedContent)
+        try await Task.sleep(for: .seconds(DetoursPreviewWindowController.spinnerDelay + 0.25))
+        XCTAssertEqual(controller.window?.title, "locked-file.txt")
+        XCTAssertFalse(controller.isShowingSnapshotCoverForTesting)
+        XCTAssertTrue(controller.previewWebViewsForTesting.allSatisfy { $0.alphaValue == 0 })
+        let error = PowerShellChannelError.remoteError("WIN|5|locked-file.txt|Access denied")
+        controller.showFailure(error.localizedDescription)
+        try await Task.sleep(for: .seconds(DetoursPreviewWindowController.spinnerDelay + 0.25))
+        XCTAssertFalse(controller.showsLoadedContent)
+        XCTAssertFalse(controller.isShowingSpinner)
+        XCTAssertEqual(controller.failureForTesting, "Access to “locked-file.txt” was denied. Check your permissions on the server.")
+        controller.beginLoading()
+        XCTAssertNil(controller.failureForTesting)
+    }
+
     func testNothingIsShownImmediately() {
         let controller = makeController()
 

@@ -50,7 +50,7 @@ actor RemoteSessionRPCClient: RemoteRPCClient, RemoteHostSessionTransport {
             Task {
                 do {
                     while !Task.isCancelled {
-                        try await Task.sleep(for: .seconds(5))
+                        try await Task.sleep(for: .seconds(1))
                         let chunks = try await self.sendOperation(.status(identity), session: session)
                         guard chunks.count == 1, let data = chunks.first,
                               case .status(let snapshot) = try OperationReply.decode(data),

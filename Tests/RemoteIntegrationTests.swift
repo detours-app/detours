@@ -658,7 +658,7 @@ final class RemoteIntegrationTests: XCTestCase {
             """
         )
 
-        let statuses = await session.provider.gitStatus(for: .remote(hostID: session.hostID, path: remoteRoot))
+        let statuses = try await session.provider.gitStatus(for: .remote(hostID: session.hostID, path: remoteRoot))
 
         XCTAssertEqual(statuses[.remote(hostID: session.hostID, path: remoteRoot + "/tracked.txt")], .modified)
     }
@@ -1169,7 +1169,7 @@ struct ProcessRemoteRPCClient: RemoteRPCClient {
             "-o", "ServerAliveInterval=30",
             "-o", "ServerAliveCountMax=3",
             "-o", "ControlMaster=auto",
-            "-o", "ControlPath=\(FileManager.default.homeDirectoryForCurrentUser.path)/.detours/ssh/%C",
+            "-o", SSHControlSocket.option(FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".detours/ssh"), sshTarget),
             "-o", "UserKnownHostsFile=\(FileManager.default.homeDirectoryForCurrentUser.path)/.ssh/known_hosts",
             "-o", "GlobalKnownHostsFile=/dev/null",
             "-o", "StrictHostKeyChecking=ask",

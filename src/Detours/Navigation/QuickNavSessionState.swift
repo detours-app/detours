@@ -16,6 +16,25 @@ final class QuickNavSessionState {
     private(set) var selectedHistoryIdentity: String?
     var fieldSelectionToRestore: NSRange?
     var statusMessage: String?
+    var contentFolder: String?
+    var startContentSearch: ((String) -> Void)?
+    private(set) var contentSelected = false
+    var showsContent: Bool {
+        mode == .files && contentFolder != nil && !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    func searchFinished() {
+        if showsContent && rows.isEmpty { contentSelected = true }
+    }
+
+    func chooseContent() {
+        guard mode == .files, contentFolder != nil else { return }
+        if !recorded {
+            history.record(query, in: context)
+            recorded = true
+        }
+        startContentSearch?(query)
+    }
 
     private struct SavedSearch {
         let query: String
@@ -25,6 +44,7 @@ final class QuickNavSessionState {
         let hasNavigated: Bool
         let edited: Bool
         let recorded: Bool
+        let contentSelected: Bool
     }
 
     private let context: QuickNavHistoryStore.Context
@@ -41,7 +61,7 @@ final class QuickNavSessionState {
         self.history = history
     }
 
-    var selectedResult: QuickNavResult? { rows.first { $0.location == selectedLocation } }
+    var selectedResult: QuickNavResult? { contentSelected ? nil : rows.first { $0.location == selectedLocation } }
     var restoredSearchRows: [QuickNavResult] { preserveRestoredSelection ? rows : [] }
     var selectedHistoryQuery: String? {
         historyRows.first { QuickNavPathHighlight.folded($0) == selectedHistoryIdentity }
@@ -70,6 +90,7 @@ final class QuickNavSessionState {
         edited = !recalled
         recorded = false
         dismissed = false
+        contentSelected = false
         rows = []
         selectedLocation = nil
         hasNavigated = false
@@ -87,7 +108,7 @@ final class QuickNavSessionState {
         let previousSelection = selectedLocation
         var seen = Set<Location>()
         let unique = candidates.filter { seen.insert($0.location).inserted }
-        if hasNavigated || preserveRestoredSelection {
+        if hasNavigated || preserveRestoredSelection || contentSelected {
             let next = Dictionary(uniqueKeysWithValues: unique.map { ($0.location, $0) })
             let oldIDs = Set(rows.map(\.location))
             rows = Array((rows.compactMap { next[$0.location] } + unique.filter { !oldIDs.contains($0.location) }).prefix(limit))
@@ -101,6 +122,7 @@ final class QuickNavSessionState {
 
     func select(_ location: Location) {
         guard mode == .files, rows.contains(where: { $0.location == location }) else { return }
+        contentSelected = false
         hasNavigated = true
         preserveRestoredSelection = false
         selectedLocation = location
@@ -121,7 +143,7 @@ final class QuickNavSessionState {
         guard modifiers.intersection(.deviceIndependentFlagsMask).subtracting(.capsLock) == .command,
               mode == .files, fieldSelection.length == 0, !isComposing,
               let result = selectedResult else { return false }
-        statusMessage = write(result.location.path) ? "Path copied" : "Could not copy path"
+        statusMessage = write(result.location.path) ? "Path copied" : "Couldn’t copy the path to “\(result.location.lastPathComponent)”. Select it and try again."
         return true
     }
 
@@ -135,6 +157,15 @@ final class QuickNavSessionState {
         } else {
             hasNavigated = true
             preserveRestoredSelection = false
+            if contentSelected {
+                if delta < 0, let last = rows.last { select(last.location) }
+                return
+            }
+            if showsContent, delta > 0, let last = rows.last, last.location == selectedLocation {
+                contentSelected = true
+                selectedLocation = nil
+                return
+            }
             let current = rows.firstIndex { $0.location == selectedLocation }
             let next = current.map { $0 + delta } ?? (delta > 0 ? 0 : rows.count - 1)
             guard rows.indices.contains(next) else { return }
@@ -145,7 +176,8 @@ final class QuickNavSessionState {
     func enterHistory(fieldSelection: NSRange) {
         guard mode == .files else { return }
         savedSearch = SavedSearch(query: query, fieldSelection: fieldSelection, rows: rows,
-            selectedLocation: selectedLocation, hasNavigated: hasNavigated, edited: edited, recorded: recorded)
+            selectedLocation: selectedLocation, hasNavigated: hasNavigated, edited: edited, recorded: recorded, contentSelected: contentSelected)
+        contentSelected = false
         generation &+= 1
         mode = .history
         query = ""
@@ -169,6 +201,7 @@ final class QuickNavSessionState {
         hasNavigated = savedSearch.hasNavigated
         edited = savedSearch.edited
         recorded = savedSearch.recorded
+        contentSelected = savedSearch.contentSelected
         fieldSelectionToRestore = savedSearch.fieldSelection
         preserveRestoredSelection = true
         statusMessage = nil

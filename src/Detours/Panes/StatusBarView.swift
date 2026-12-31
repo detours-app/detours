@@ -11,6 +11,7 @@ final class StatusBarView: NSView {
         case normal
         case progress
         case paused
+        case notice
         case completion
         case error
     }
@@ -22,6 +23,13 @@ final class StatusBarView: NSView {
 
     // Progress mode views
     private let progressBar = NSProgressIndicator()
+    private let stopTransfer = NSButton(title: "Cancel", target: nil, action: nil)
+    private var activityTrailing: NSLayoutConstraint?
+    private var transferID: UUID?
+    private let transferVerb = NSTextField(labelWithString: "")
+    private let transferName = NSTextField(labelWithString: "")
+    private let transferBytes = NSTextField(labelWithString: "")
+    private let transferText = NSStackView()
     private let progressLabel = NSTextField(labelWithString: "")
 
     private enum Metrics {
@@ -63,6 +71,8 @@ final class StatusBarView: NSView {
         // Normal label
         label.font = theme.numericFont(size: Self.fontSize)
         label.textColor = theme.textSecondary
+        label.maximumNumberOfLines = 1
+        label.usesSingleLineMode = true
         label.lineBreakMode = .byTruncatingMiddle
         label.setContentHuggingPriority(.defaultLow, for: .horizontal)
         label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
@@ -77,6 +87,31 @@ final class StatusBarView: NSView {
         progressBar.doubleValue = 0
         progressBar.isHidden = true
         addSubview(progressBar)
+        stopTransfer.isHidden = true
+        stopTransfer.bezelStyle = .inline
+        stopTransfer.controlSize = .small
+        stopTransfer.target = self
+        stopTransfer.action = #selector(cancelTransfer)
+        stopTransfer.translatesAutoresizingMaskIntoConstraints = false
+        stopTransfer.setAccessibilityIdentifier("cancelServerTransfer")
+        addSubview(stopTransfer)
+        activityTrailing = progressBar.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Metrics.horizontalInset)
+        activityTrailing?.isActive = true
+
+        transferText.orientation = .horizontal
+        transferText.spacing = 0
+        transferText.isHidden = true
+        transferText.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(transferText)
+        for field in [transferVerb, transferName, transferBytes] {
+            field.font = theme.numericFont(size: Self.fontSize)
+            field.textColor = ChromeContrast.chromeSecondaryText(for: theme)
+            field.lineBreakMode = .byTruncatingMiddle
+            field.setContentCompressionResistancePriority(field === transferName ? .defaultLow : .defaultHigh, for: .horizontal)
+            transferText.addArrangedSubview(field)
+        }
+        let preferredWidth = progressBar.widthAnchor.constraint(equalToConstant: Metrics.progressWidth)
+        preferredWidth.priority = .init(500)
 
         // Progress label
         progressLabel.font = theme.numericFont(size: Self.fontSize)
@@ -106,8 +141,14 @@ final class StatusBarView: NSView {
             label.centerYAnchor.constraint(equalTo: centerYAnchor),
 
             // Activity at the trailing edge: text, then the bar
-            progressBar.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Metrics.horizontalInset),
-            progressBar.widthAnchor.constraint(equalToConstant: Metrics.progressWidth),
+            stopTransfer.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Metrics.horizontalInset),
+            stopTransfer.centerYAnchor.constraint(equalTo: centerYAnchor),
+            preferredWidth,
+            transferName.widthAnchor.constraint(greaterThanOrEqualToConstant: 24),
+            progressBar.widthAnchor.constraint(greaterThanOrEqualToConstant: 28),
+            transferText.trailingAnchor.constraint(equalTo: progressBar.leadingAnchor, constant: -Metrics.progressSpacing),
+            transferText.leadingAnchor.constraint(greaterThanOrEqualTo: leadingAnchor, constant: Metrics.horizontalInset),
+            transferText.centerYAnchor.constraint(equalTo: centerYAnchor),
             progressBar.centerYAnchor.constraint(equalTo: centerYAnchor),
 
             progressLabel.trailingAnchor.constraint(equalTo: progressBar.leadingAnchor, constant: -Metrics.progressSpacing),
@@ -118,7 +159,7 @@ final class StatusBarView: NSView {
         // Accessibility
         label.setAccessibilityIdentifier("operationStatus")
         progressBar.setAccessibilityRole(.progressIndicator)
-        progressBar.setAccessibilityLabel("File operation progress")
+        progressBar.setAccessibilityLabel("File progress")
         progressLabel.setAccessibilityRole(.staticText)
 
         // Click handler
@@ -142,13 +183,17 @@ final class StatusBarView: NSView {
         let theme = ThemeManager.shared.currentTheme
         label.font = theme.numericFont(size: Self.fontSize)
         progressLabel.font = theme.numericFont(size: Self.fontSize)
+        for field in [transferVerb, transferName, transferBytes] {
+            field.font = progressLabel.font
+            field.textColor = ChromeContrast.chromeSecondaryText(for: theme)
+        }
 
         switch mode {
         case .normal:
             label.textColor = ChromeContrast.chromeSecondaryText(for: theme)
         case .progress:
             progressLabel.textColor = ChromeContrast.chromeSecondaryText(for: theme)
-        case .paused:
+        case .paused, .notice:
             label.textColor = ChromeContrast.chromeSecondaryText(for: theme)
         case .completion:
             label.textColor = ChromeContrast.statusCompletionText(for: theme)
@@ -160,7 +205,25 @@ final class StatusBarView: NSView {
     }
 
     /// Shows or hides the trailing activity and lets the summary use the freed width
+    @objc private func cancelTransfer() {
+        guard let transferID else { return }
+        Task { @MainActor in
+            do { try await FileOperationQueue.shared.cancelRemoteResult(transferID) } catch {
+                FileOperationQueue.shared.presentError(error)
+            }
+        }
+    }
+
     private func setActivityVisible(_ visible: Bool) {
+        if progressBar.isIndeterminate {
+            progressBar.stopAnimation(nil)
+            progressBar.isIndeterminate = false
+        }
+        transferID = nil
+        transferText.isHidden = true
+        stopTransfer.isHidden = true
+        activityTrailing?.constant = -Metrics.horizontalInset
+        progressLabel.toolTip = nil
         progressBar.isHidden = !visible
         progressLabel.isHidden = !visible
         // Release the outgoing trailing rule first; the two cannot hold together.
@@ -209,9 +272,13 @@ final class StatusBarView: NSView {
     }
 
     func showPaused(message: String) {
+        showNeutralMessage(message, mode: .paused)
+    }
+
+    private func showNeutralMessage(_ message: String, mode: Mode) {
         completionWorkItem?.cancel()
         completionWorkItem = nil
-        mode = .paused
+        self.mode = mode
 
         setActivityVisible(false)
         label.isHidden = false
@@ -224,21 +291,49 @@ final class StatusBarView: NSView {
         postAccessibilityAnnouncement(message)
     }
 
-    func showRemoteResult(_ result: RemoteOperationPresentation) {
-        let changed = label.stringValue != result.summary
-        completionWorkItem?.cancel()
-        completionWorkItem = nil
-        mode = .paused
-        setActivityVisible(false)
-        label.isHidden = false
-        label.stringValue = result.summary
-        label.textColor = ChromeContrast.chromeSecondaryText(for: ThemeManager.shared.currentTheme)
-        label.lineBreakMode = .byTruncatingMiddle
-        needsDisplay = true
-        if changed { postAccessibilityAnnouncement(result.summary) }
+    func showRemoteResult(_ result: RemoteOperationPresentation, onExpiry: (() -> Void)? = nil) {
+        let message = result.summary
+        if result.active {
+            if result.canCancel, let transfer = result.transfer {
+                completionWorkItem?.cancel()
+                mode = .paused
+                // Hiding the button between mouse-down and mouse-up drops the click.
+                if transferID != result.id {
+                    setActivityVisible(true)
+                    transferID = result.id
+                    label.isHidden = true
+                    labelTrailingToActivity?.isActive = false
+                    progressLabel.isHidden = true
+                    transferText.isHidden = false
+                    stopTransfer.isHidden = false
+                    activityTrailing?.constant = -Metrics.horizontalInset - stopTransfer.intrinsicContentSize.width - Metrics.progressSpacing
+                }
+                transferVerb.stringValue = (transfer.finishing ? "Finishing" : transfer.verb) + " "
+                transferName.stringValue = transfer.name
+                transferBytes.stringValue = String(message.dropFirst(transferVerb.stringValue.count + transfer.name.count))
+                transferText.toolTip = message
+                progressBar.isIndeterminate = transfer.finishing
+                if transfer.finishing { progressBar.startAnimation(nil) }
+                progressBar.setAccessibilityLabel(message)
+                progressBar.doubleValue = transfer.fraction
+                return
+            }
+            if mode != .paused || label.stringValue != message { showPaused(message: message) }
+            return
+        }
+        let selections = result.selections
+        if result.snapshot.cancelledUnchanged {
+            showNeutralMessage(message, mode: .notice)
+        } else if result.needsCheck || selections.contains(where: { $0.unknown || (!$0.completed && !$0.skipped) }) {
+            showError(message: message, announcement: message)
+        } else if selections.contains(where: \.skipped) {
+            showNeutralMessage(message, mode: .notice)
+        } else {
+            showCompletion(message: message, onExpiry: onExpiry)
+        }
     }
 
-    func showCompletion(message: String) {
+    func showCompletion(message: String, onExpiry: (() -> Void)? = nil) {
         completionWorkItem?.cancel()
         mode = .completion
 
@@ -249,17 +344,18 @@ final class StatusBarView: NSView {
         label.textColor = ChromeContrast.statusCompletionText(for: ThemeManager.shared.currentTheme)
         needsDisplay = true
 
-        postAccessibilityAnnouncement("Operation complete")
+        postAccessibilityAnnouncement(message)
 
         let workItem = DispatchWorkItem { [weak self] in
             guard let self else { return }
             self.showNormal()
+            onExpiry?()
         }
         completionWorkItem = workItem
         DispatchQueue.main.asyncAfter(deadline: .now() + 3.0, execute: workItem)
     }
 
-    func showError(message: String) {
+    func showError(message: String, announcement: String? = nil) {
         completionWorkItem?.cancel()
         completionWorkItem = nil
         mode = .error
@@ -267,12 +363,12 @@ final class StatusBarView: NSView {
         setActivityVisible(false)
         label.isHidden = false
 
-        label.stringValue = message
+        label.stringValue = message.split(whereSeparator: { $0.isNewline }).joined(separator: " ")
         label.textColor = ChromeContrast.statusErrorText(for: ThemeManager.shared.currentTheme)
         label.lineBreakMode = .byTruncatingMiddle
         needsDisplay = true
 
-        postAccessibilityAnnouncement("Operation failed")
+        postAccessibilityAnnouncement(announcement ?? message)
     }
 
     private func postAccessibilityAnnouncement(_ message: String) {
@@ -322,9 +418,9 @@ final class StatusBarView: NSView {
 
     @objc private func handleClick(_ sender: Any?) {
         switch mode {
-        case .progress, .paused, .error:
+        case .progress, .paused, .notice, .error, .completion:
             onProgressClick?()
-        case .normal, .completion:
+        case .normal:
             break
         }
     }
@@ -354,6 +450,7 @@ final class StatusBarView: NSView {
 
         // Format progress text
         progressLabel.stringValue = formatProgressText(progress)
+        progressBar.setAccessibilityLabel(progressLabel.stringValue)
     }
 
     func formatProgressText(_ progress: FileOperationProgress) -> String {
@@ -481,6 +578,7 @@ final class TransferSpeedCalculator {
 
     private var samples: [Sample] = []
     private let windowDuration: CFAbsoluteTime = 2.0
+    var now: () -> CFAbsoluteTime = CFAbsoluteTimeGetCurrent
 
     var currentSpeed: Double? {
         pruneOldSamples()
@@ -499,8 +597,8 @@ final class TransferSpeedCalculator {
     }
 
     func addSample(bytesCompleted: Int64) {
-        let now = CFAbsoluteTimeGetCurrent()
-        samples.append(Sample(timestamp: now, bytes: bytesCompleted))
+        let timestamp = now()
+        samples.append(Sample(timestamp: timestamp, bytes: bytesCompleted))
         pruneOldSamples()
     }
 
@@ -509,7 +607,7 @@ final class TransferSpeedCalculator {
     }
 
     private func pruneOldSamples() {
-        let cutoff = CFAbsoluteTimeGetCurrent() - windowDuration
+        let cutoff = now() - windowDuration
         samples.removeAll { $0.timestamp < cutoff }
     }
 }

@@ -113,24 +113,51 @@ final class ArchiveOperationTests: XCTestCase {
     }
 
     func testCreateAndExtractEncryptedZipRoundTrips() async throws {
-        let temp = try createTempDirectory()
-        defer { cleanupTempDirectory(temp) }
-        let source = try createTestFile(in: temp, name: "secret.txt", content: "classified payload")
-
-        let archive = try await FileOperationQueue.shared.archive(
-            items: [source],
-            format: .zip,
-            archiveName: "encrypted",
-            password: "correct horse"
-        )
-        try FileManager.default.removeItem(at: source)
-        let extracted = try await FileOperationQueue.shared.extract(
-            archive: archive,
-            password: "correct horse"
-        )
-
-        XCTAssertEqual(try String(contentsOf: extracted, encoding: .utf8), "classified payload")
-        XCTAssertTrue(FileManager.default.fileExists(atPath: archive.path))
+        for choice in ZipProtection.allCases {
+            let temp = try createTempDirectory()
+            defer { cleanupTempDirectory(temp) }
+            let source = try createTestFile(in: temp, name: "secret.txt", content: "classified payload")
+            let password = choice == .strong ? String(repeating: "a", count: 99) : "correct horse"
+            let undo = UndoManager()
+            undo.groupsByEvent = false
+            undo.beginUndoGrouping()
+            let location = try await FileOperationQueue.shared.archive(
+                items: [.local(source)], format: .zip, archiveName: "encrypted", password: password,
+                protection: choice, undoManager: undo
+            )
+            undo.endUndoGrouping()
+            let archive = location.url
+            XCTAssertTrue(undo.canUndo)
+            undo.undo()
+            XCTAssertFalse(FileManager.default.fileExists(atPath: archive.path))
+            XCTAssertTrue(FileManager.default.fileExists(atPath: source.path))
+            undo.redo()
+            XCTAssertTrue(FileManager.default.fileExists(atPath: archive.path))
+            let metadata = try XCTUnwrap(ZipArchiveMetadata.read(from: archive))
+            XCTAssertTrue(metadata.isEncrypted)
+            XCTAssertEqual(metadata.compressionMethods.contains(99), choice == .strong)
+            let verification = try await PtyProcessRunner().run(PtyProcessInvocation(
+                executable: CompressionTool.sevenZip.path, arguments: ["t", archive.path],
+                password: password, responses: [.password], passwordEchoPolicy: .disableBeforeResponse
+            ))
+            XCTAssertEqual(verification.status, 0)
+            let input = try FileHandle(forReadingFrom: archive)
+            defer { try? input.close() }
+            let output = temp.appendingPathComponent("checked.txt")
+            XCTAssertTrue(FileManager.default.createFile(atPath: output.path, contents: nil))
+            _ = try SevenZipArchiveReader.read(input: input, format: .zip, password: password,
+                                               output: { _ in try FileHandle(forWritingTo: output) }, progress: { _ in })
+            XCTAssertEqual(try String(contentsOf: output, encoding: .utf8), "classified payload")
+            try FileManager.default.removeItem(at: source)
+            do {
+                _ = try await FileOperationQueue.shared.extract(archive: archive, password: "incorrect")
+                XCTFail("Expected a password retry for \(choice)")
+            } catch FileOperationError.archivePasswordRequired {}
+            XCTAssertFalse(FileManager.default.fileExists(atPath: source.path))
+            let extracted = try await FileOperationQueue.shared.extract(archive: archive, password: password)
+            XCTAssertEqual(try String(contentsOf: extracted, encoding: .utf8), "classified payload")
+            XCTAssertTrue(FileManager.default.fileExists(atPath: archive.path))
+        }
     }
 
     func testEncryptedZipWrongPasswordRetriesWithoutPartialOutput() async throws {
@@ -173,7 +200,7 @@ final class ArchiveOperationTests: XCTestCase {
     }
 
     func testCreateListAndExtractEncrypted7zRoundTrips() async throws {
-        guard CompressionTools.isAvailable(.sevenZip) else { throw XCTSkip("7z is unavailable") }
+        XCTAssertTrue(CompressionTools.isAvailable(.sevenZip))
         let temp = try createTempDirectory()
         defer { cleanupTempDirectory(temp) }
         let payload = Data(repeating: 0x5A, count: 2 * 1_024 * 1_024)
@@ -202,7 +229,7 @@ final class ArchiveOperationTests: XCTestCase {
     }
 
     func testEncrypted7zWrongPasswordDiffersFromCorruption() async throws {
-        guard CompressionTools.isAvailable(.sevenZip) else { throw XCTSkip("7z is unavailable") }
+        XCTAssertTrue(CompressionTools.isAvailable(.sevenZip))
         let temp = try createTempDirectory()
         defer { cleanupTempDirectory(temp) }
         let source = try createTestFile(in: temp, name: "secret.txt", content: "seven secret")
@@ -233,7 +260,7 @@ final class ArchiveOperationTests: XCTestCase {
     }
 
     func testEncryptedAESZipPromptsAndRoundTripsThroughSevenZip() async throws {
-        guard CompressionTools.isAvailable(.sevenZip) else { throw XCTSkip("7z is unavailable") }
+        XCTAssertTrue(CompressionTools.isAvailable(.sevenZip))
         let temp = try createTempDirectory()
         defer { cleanupTempDirectory(temp) }
         let source = try createTestFile(in: temp, name: "aes-secret.txt", content: "AES secret")
@@ -274,11 +301,30 @@ final class ArchiveOperationTests: XCTestCase {
 
     func testExtractionFailurePresentationNamesExtraction() {
         let presentation = FileOperationQueue.errorPresentation(
-            for: FileOperationError.archiveExtractionFailed("unsupported compression")
+            for: FileOperationError.extractionDiagnostic("unsupported compression")
         )
 
-        XCTAssertEqual(presentation.title, "The archive couldn't be extracted.")
-        XCTAssertEqual(presentation.body, "unsupported compression")
+        XCTAssertEqual(presentation.title, "Detours can’t extract the archive in this format. Try another archive app.")
+        XCTAssertTrue(presentation.body.isEmpty)
+        let diagnostic = "tar: Error Domain=NSCocoaErrorDomain Code=257"
+        let error = FileOperationQueue.extractionError(FileOperationError.extractionDiagnostic(diagnostic),
+                                                       archive: URL(fileURLWithPath: "/tmp/sample.zip"))
+        let message = FileOperationQueue.errorPresentation(for: error)
+        XCTAssertEqual(message.title, "Couldn’t extract “sample.zip”. Check the destination folder before trying again.")
+        XCTAssertTrue(message.body.isEmpty)
+        XCTAssertEqual(MainSplitViewController.failureStatus(verb: "Extracting", error: error), message.title)
+    }
+
+    func testBundledSevenZipAndSystemTarXZ() async throws {
+        XCTAssertTrue(CompressionTool.sevenZip.path.hasSuffix("/Detours.app/Contents/MacOS/7zz"))
+        XCTAssertEqual(ArchiveFormat.tarXz.requiredTools, [.tar])
+        let temp = try createTempDirectory()
+        defer { cleanupTempDirectory(temp) }
+        let source = try createTestFile(in: temp, name: "sample.txt", content: "sample")
+        let archive = try await FileOperationQueue.shared.archive(items: [source], format: .tarXz, archiveName: "sample", password: nil)
+        try FileManager.default.removeItem(at: source)
+        let extracted = try await FileOperationQueue.shared.extract(archive: archive)
+        XCTAssertEqual(try String(contentsOf: extracted, encoding: .utf8), "sample")
     }
 
     func testCreateTarGzArchive() async throws {
@@ -428,7 +474,7 @@ final class ArchiveOperationTests: XCTestCase {
             guard case let .archiveExtractionFailed(message) = error else {
                 return XCTFail("Expected archiveExtractionFailed, got \(error)")
             }
-            XCTAssertTrue(message.contains("unsafe path"))
+            XCTAssertTrue(message.contains("outside the chosen folder"))
         }
         XCTAssertEqual(try String(contentsOf: escaped, encoding: .utf8), "sentinel")
     }

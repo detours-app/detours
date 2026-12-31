@@ -4,6 +4,23 @@ import XCTest
 /// Verifies that quitting tears down remote connections so SSH control masters (and the
 /// remote watcher processes multiplexed over them) do not linger after the app exits.
 final class RemoteConnectionTeardownTests: XCTestCase {
+    func testQuitClosesEachTrackedSocketEvenAfterSessionRemoval() async {
+        actor Recorder {
+            var closed: [SSHControlSocket] = []
+            func record(_ socket: SSHControlSocket) { closed.append(socket) }
+        }
+        let registry = RemoteConnectionRegistry()
+        let recorder = Recorder()
+        let directory = FileManager.default.temporaryDirectory
+        let sockets = ["web-server", "devtest"].map { SSHControlSocket(directory: directory, target: $0) }
+        for socket in sockets + sockets { await registry.trackControlSocket(socket) }
+        await registry.disconnectAll { await recorder.record($0) }
+        await registry.disconnectAll { await recorder.record($0) }
+        let closed = await recorder.closed
+        XCTAssertEqual(closed.count, 2)
+        XCTAssertEqual(Set(closed), Set(sockets))
+    }
+
     func testRegisterReplacementDisconnectsOldConnectionOnly() async throws {
         let oldTransport = RecordingTeardownTransport()
         let newTransport = RecordingTeardownTransport()

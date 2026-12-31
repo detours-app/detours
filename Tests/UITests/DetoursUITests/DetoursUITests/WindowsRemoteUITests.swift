@@ -34,7 +34,7 @@ final class WindowsRemoteUITests: BaseUITest {
 
         let label = app.staticTexts["remoteReconnectBannerLabel"]
         XCTAssertTrue(label.waitForExistence(timeout: 2), "Reconnect banner label should exist")
-        XCTAssertEqual(accessibilityText(label), "Couldn't reconnect to UITest Windows.")
+        XCTAssertTrue(accessibilityText(label).hasPrefix("UITest Windows - The connection was interrupted."))
 
         let reconnect = app.buttons["remoteReconnectButton"]
         XCTAssertTrue(reconnect.waitForExistence(timeout: 2), "Reconnect button should be visible")
@@ -57,8 +57,7 @@ final class WindowsRemoteUITests: BaseUITest {
 
         try FileManager.default.createDirectory(at: uiTestRootURL, withIntermediateDirectories: true)
         app = DetoursUITestApp.make()
-        app.launchEnvironment["DETOURS_UI_TEST_ROOT"] = uiTestRootURL.path
-        app.launchEnvironment["DETOURS_UI_TEST_CONTROL_ROOT"] = uiTestControlRootURL.path
+        configureTestFolders(for: app, root: uiTestRootURL, control: uiTestControlRootURL)
         // Connect through the same real-remote launch route used by qualification workflows.
         app.launchEnvironment["DETOURS_UI_TEST_REAL_REMOTE_TARGET"] = target
         app.launchEnvironment["DETOURS_UI_TEST_REAL_REMOTE_CONTEXT"] = "WINDOWS_TARGET"
@@ -113,8 +112,7 @@ final class WindowsRemoteUITests: BaseUITest {
     private func launchRemote(mode: String) throws {
         try FileManager.default.createDirectory(at: uiTestRootURL, withIntermediateDirectories: true)
         app = DetoursUITestApp.make()
-        app.launchEnvironment["DETOURS_UI_TEST_ROOT"] = uiTestRootURL.path
-        app.launchEnvironment["DETOURS_UI_TEST_CONTROL_ROOT"] = uiTestControlRootURL.path
+        configureTestFolders(for: app, root: uiTestRootURL, control: uiTestControlRootURL)
         app.launchEnvironment["DETOURS_UI_TEST_REMOTE"] = mode
         app.launch()
         XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 5), "App window should exist")

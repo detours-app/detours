@@ -39,10 +39,13 @@ extension FileListDataSource {
         currentRemoteDirectoryForGit = nil
         remoteGitStatuses = [:]
         remoteGitStatusesByDirectory = [:]
+        let previousMode = currentICloudListingMode
         currentICloudListingMode = iCloudListingMode
         let showHidden = showHiddenFiles
         let normalizedURL = url.standardizedFileURL
-        displayedRootLocation = PaneRefreshScheduler.normalizedDirectory(.local(normalizedURL))
+        let root = PaneRefreshScheduler.normalizedDirectory(.local(normalizedURL))
+        let reloading = displayedRootLocation == root && previousMode == iCloudListingMode
+        displayedRootLocation = root
         let shouldFetchGitStatus = shouldFetchGitStatus(for: normalizedURL, mode: iCloudListingMode)
 
         currentLoadTask = Task { @MainActor [weak self] in
@@ -83,8 +86,10 @@ extension FileListDataSource {
             } catch let error as DirectoryLoadError {
                 guard !Task.isCancelled else { return }
 
-                // Existing items stay displayed on reload failure (stale data
-                // beats an empty pane).
+                if !reloading {
+                    self.applier.setRootItems([])
+                    self.gitStatuses = [:]
+                }
                 self.currentDirectoryForGit = shouldFetchGitStatus ? normalizedURL : nil
                 self.expandedFolders = previousExpanded
                 self.applier.reloadAll()
@@ -104,7 +109,7 @@ extension FileListDataSource {
                 self.applier.reloadAll()
                 self.suppressCollapseNotifications = false
 
-                self.onLoadCompleted?(.failure(.other(error.localizedDescription)))
+                self.onLoadCompleted?(.failure(.other(FileProblem.message(error, action: "open", name: normalizedURL.lastPathComponent))))
             }
         }
     }
@@ -175,7 +180,10 @@ extension FileListDataSource {
                 self.expandedFolders = previousExpanded
                 self.applier.reloadAll()
                 self.suppressCollapseNotifications = false
-                self.onLoadCompleted?(.failure(.other(error.localizedDescription)))
+                let message = (error as? RemoteFileProviderError) == .notFound
+                    ? "The folder “\(location.lastPathComponent)” no longer exists. Open the folder above it."
+                    : FileProblem.message(error, action: "open", name: location.lastPathComponent)
+                self.onLoadCompleted?(.failure(.other(message)))
             }
         }
     }
@@ -190,6 +198,7 @@ extension FileListDataSource {
             task.cancel()
         }
         remoteGitStatusTasks.removeAll()
+        unavailableGitDirectories.removeAll()
         for task in iconLoadTasks.values {
             task.cancel()
         }

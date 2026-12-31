@@ -39,6 +39,10 @@ final class PowerShellProcessTransport: PowerShellChannelTransport, @unchecked S
         self.processFactory = processFactory
     }
 
+    var isRunning: Bool {
+        stateLock.withLock { worker?.process.isRunning == true }
+    }
+
     func start(dispatcherBase64: String) async throws {
         try hostTrust.prepareKnownHostsFile()
         stateLock.withLock { self.dispatcherBase64 = dispatcherBase64 }
@@ -102,6 +106,7 @@ final class PowerShellProcessTransport: PowerShellChannelTransport, @unchecked S
         case .timedOut: return PowerShellChannelError.timeout(failure.localizedDescription)
         case .closed:
             let detail = worker.diagnostics
+            if !detail.isEmpty { Self.logger.error("Windows SSH failed: \(detail, privacy: .private)") }
             return detail.isEmpty ? PowerShellChannelError.unexpectedEOF : PowerShellChannelError.processFailed(detail)
         case .shutdownTimedOut, .system: return PowerShellChannelError.processFailed(failure.localizedDescription)
         }
@@ -133,7 +138,7 @@ final class PowerShellProcessTransport: PowerShellChannelTransport, @unchecked S
     func closeControlConnection() async {
         let process = processFactory()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/ssh")
-        process.arguments = ["-o", "ControlPath=\(controlDirectory.path)/%C", "-O", "exit", sshTarget]
+        process.arguments = ["-o", SSHControlSocket.option(controlDirectory, sshTarget), "-O", "exit", sshTarget]
         let control = RemoteProcessWorker(process: process)
         do {
             try await control.perform { worker in
@@ -148,7 +153,7 @@ final class PowerShellProcessTransport: PowerShellChannelTransport, @unchecked S
     private func recordShutdownFailure(_ error: Error) {
         let message = error.localizedDescription
         stateLock.withLock { shutdownFailure = message }
-        Self.logger.error("Remote worker shutdown failed: \(message, privacy: .public)")
+        Self.logger.error("Remote worker shutdown failed: \(message, privacy: .private)")
     }
 
     private func currentWorker() throws -> RemoteProcessWorker {
@@ -182,7 +187,7 @@ final class PowerShellProcessTransport: PowerShellChannelTransport, @unchecked S
     private func sshArguments(dispatcherBase64: String) -> [String] {
         [
             "-o", "ControlMaster=auto",
-            "-o", "ControlPath=\(controlDirectory.path)/%C",
+            "-o", SSHControlSocket.option(controlDirectory, sshTarget),
             // Keep the multiplexed master alive after a oneShot request exits so terminating
             // it cannot drop a watch or transfer connection sharing the same control path.
             "-o", "ControlPersist=300",

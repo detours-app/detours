@@ -178,7 +178,7 @@ extension FileListViewController {
         let targetURL = Location.remoteFileURL(folderPath).standardizedFileURL
         let basePath = baseURL.path
         let targetPath = targetURL.path
-        guard targetPath.hasPrefix(basePath) else { return }
+        guard targetPath.isPath(atOrBelow: basePath) else { return }
 
         let relativePath = String(targetPath.dropFirst(basePath.count))
         let components = relativePath.split(separator: "/").map(String.init)
@@ -195,11 +195,12 @@ extension FileListViewController {
             if let item = urlToItem[current], item.isNavigableFolder {
                 if item.isRemote {
                     await dataSource.loadRemoteChildrenForExpansionRestore(item)
+                    guard item.children != nil else { continue }
                     dataSource.applier.reloadSubtree(item)
                 } else {
                     loadChildrenIfNeededForExpansion(item)
                 }
-                tableView.expandItem(item)
+                dataSource.restoreExpansion(of: item, in: tableView)
                 if let children = item.children {
                     for child in children {
                         urlToItem[child.expansionURL] = child
@@ -227,7 +228,7 @@ extension FileListViewController {
         let targetPath = folderURL.standardizedFileURL.path
 
         // Build list of intermediate folder URLs from current directory to target
-        guard targetPath.hasPrefix(basePath) else { return }
+        guard targetPath.isPath(atOrBelow: basePath) else { return }
         let relativePath = String(targetPath.dropFirst(basePath.count))
         let components = relativePath.split(separator: "/").map(String.init)
         guard !components.isEmpty else { return }
@@ -244,7 +245,7 @@ extension FileListViewController {
             current = current.appendingPathComponent(component).standardizedFileURL
             if let item = urlToItem[current], item.isNavigableFolder {
                 loadChildrenIfNeededForExpansion(item)
-                tableView.expandItem(item)
+                dataSource.restoreExpansion(of: item, in: tableView)
                 // Add children to map so next level can be found
                 if let children = item.children {
                     for child in children {
@@ -270,6 +271,7 @@ extension FileListViewController {
         hideRemoteRefreshError()
 
         let normalizedURL = url.standardizedFileURL
+        let wasRemote = currentRemoteLocation != nil
         remotePaneObservation.view(nil)
         currentRemoteHost = nil
         currentRemoteLocation = nil
@@ -288,12 +290,13 @@ extension FileListViewController {
         // older work. Same-directory loads (pending-directory replay after
         // the view appears, manual full reloads) keep retained intents: their
         // results still describe the displayed root.
-        if previousDirectory != normalizedURL || currentRemoteLocation != nil {
+        if previousDirectory != normalizedURL || wasRemote {
             refreshScheduler.noteNavigation()
         }
 
         currentDirectory = normalizedURL
         currentICloudListingMode = effectiveListingMode
+        if wasRemote { navigationDelegate?.fileListDidChangeDestination(self, via: nil) }
 
         // Hide filter bar when navigating to a new directory
         if isFilterBarVisible {
@@ -406,15 +409,14 @@ extension FileListViewController {
         preserveExpansion: Bool = false,
         showSpinner: Bool = true
     ) {
+        currentRemoteHost = host
+        remotePaneObservation.view(host.id)
         loadRemoteDirectory(
             .remote(hostID: host.id, path: path),
             provider: provider,
             preserveExpansion: preserveExpansion,
             showSpinner: showSpinner
         )
-        currentRemoteHost = host
-        currentRemoteProvider = provider
-        remotePaneObservation.view(host.id)
     }
 
     /// Load a remote directory and, after the load completes, select the item at `selectingItemPath`.
@@ -460,10 +462,12 @@ extension FileListViewController {
         _ location: Location,
         provider: any FileProvider,
         preserveExpansion: Bool,
-        showSpinner: Bool = true
+        showSpinner: Bool = true,
+        via link: Location? = nil
     ) {
         let previousRemoteRoot = currentRemoteLocation
-        let canReconcileInPlace = preserveExpansion
+        let providerChanged = currentRemoteProvider as AnyObject? !== provider as AnyObject
+        let canReconcileInPlace = preserveExpansion && !providerChanged
             && currentRemoteLocation == location
             && currentRemoteProvider != nil
             && hasLoadedDirectory
@@ -485,6 +489,9 @@ extension FileListViewController {
         currentRemoteProvider = provider
         currentDirectory = nil
         currentICloudListingMode = .normal
+        if previousRemoteRoot != location || providerChanged {
+            navigationDelegate?.fileListDidChangeDestination(self, via: link)
+        }
 
         if isFilterBarVisible {
             hideFilterBar()
@@ -539,7 +546,7 @@ extension FileListViewController {
                     reveal: navigationReveal
                 )
             case .failure(let error):
-                logger.error("Remote directory load failed for \(location.path, privacy: .public): \(String(describing: error), privacy: .public)")
+                logger.error("Remote directory load failed for \(location.path, privacy: .private): \(String(describing: error), privacy: .private)")
                 self.showErrorOverlay(for: error)
                 self.restoreTableViewKeyboardFocusIfNeeded(shouldRestoreTableViewFocus)
                 self.navigationDelegate?.fileListDidLoadDirectory(self)

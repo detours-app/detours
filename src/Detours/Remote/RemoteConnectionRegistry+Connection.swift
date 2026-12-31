@@ -7,31 +7,40 @@ extension RemoteConnectionRegistry {
             let kind = await RemoteHostKindProbe(client: SSHRemoteHostKindProbeClient(sshTarget: host.sshTarget)).resolve(cachedKind: host.kind)
             try Task.checkCancellation()
             if host.kind != kind { await RemoteHostStore.shared.updateKind(id: host.id, kind: kind) }
+            let directory = SSHControlSocket.directory(for: host, in: controlDirectory)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
+                                                    attributes: [.posixPermissions: 0o700])
+            let socket = SSHControlSocket(directory: directory, target: host.sshTarget)
+            try socket.recordOwner()
+            trackControlSocket(socket)
             let route = RemoteConnectionRoute(kind: kind)
             let resources: RemoteConnectionResources
             if route.usesWindowsProvider {
-                resources = try await createWindowsSession(for: host, owner: owner)
+                resources = try await createWindowsSession(for: host, owner: owner, controlDirectory: directory)
             } else {
-                guard route.deploysHelper else { throw RemoteFileProviderError.invalidResponse("Unsupported remote host kind.") }
-                resources = try await createUnixSession(for: host, owner: owner)
+                guard route.deploysHelper else { throw RemoteFileProviderError.invalidResponse("Unsupported server kind.") }
+                resources = try await createUnixSession(for: host, owner: owner, controlDirectory: directory)
             }
             return resources
         } catch {
-            await RemoteConnectionStateStore.shared.setState(.failed(reason: RemoteHostSession.reason(for: error)), for: host.id, owner: owner, generation: 0)
+            await failOpening(hostID: host.id, owner: owner, error: error)
             throw error
         }
     }
 
-    private func createWindowsSession(for host: RemoteHost, owner: UUID) async throws -> RemoteConnectionResources {
+    private func createWindowsSession(for host: RemoteHost, owner: UUID, controlDirectory: URL) async throws -> RemoteConnectionResources {
         let channel = PowerShellChannel(hostID: host.id, sshTarget: host.sshTarget, controlDirectory: controlDirectory)
         let transport = WindowsHostSessionTransport(channel: channel)
         let session = RemoteHostSession(transport: transport) { state, generation in
             await RemoteConnectionStateStore.shared.setState(state, for: host.id, owner: owner, generation: generation)
         }
         await channel.bind(session: session)
+        let transfer = WindowsTransferChannel(sshTarget: host.sshTarget, powerShellChannel: channel, controlDirectory: controlDirectory)
         let provider = WindowsRemoteProvider(hostID: host.id, channel: channel,
-            transferChannel: WindowsTransferChannel(sshTarget: host.sshTarget, powerShellChannel: channel, controlDirectory: controlDirectory),
-            watchChannel: WindowsWatchChannel(hostID: host.id, sshTarget: host.sshTarget, controlDirectory: controlDirectory))
+            transferChannel: transfer,
+            watchChannel: WindowsWatchChannel(hostID: host.id, sshTarget: host.sshTarget, controlDirectory: controlDirectory),
+            contentChannel: WindowsContentSearchChannel(target: host.sshTarget, control: controlDirectory, channel: channel,
+                                                       transfer: transfer, tools: detoursServerBinaryDirectoryURL()))
         await transport.bind(provider: provider)
         try await registerSession(session, owner: owner, windowsChannel: channel,
             onDisconnect: { await provider.stopWatching() }, for: host.id)
@@ -41,10 +50,10 @@ extension RemoteConnectionRegistry {
         return RemoteConnectionResources(provider: provider, homePath: initialPath, session: session)
     }
 
-    private func createUnixSession(for host: RemoteHost, owner: UUID) async throws -> RemoteConnectionResources {
+    private func createUnixSession(for host: RemoteHost, owner: UUID, controlDirectory: URL) async throws -> RemoteConnectionResources {
         let deploymentClient = SSHServerDeploymentClient(sshTarget: host.sshTarget)
         let deployer = ServerDeployer(client: deploymentClient, bundledBinaryDirectoryURL: detoursServerBinaryDirectoryURL())
-        _ = try await deployer.deployIfNeeded()
+        _ = try await deployer.deployIfNeeded(includeReaders: false)
         try Task.checkCancellation()
         let connection = SSHConnection(configuration: SSHConnectionConfiguration(hostID: host.id, sshTarget: host.sshTarget), controlDirectory: controlDirectory)
         let rawClient = SSHRemoteRPCClient(connection: connection)
@@ -55,13 +64,19 @@ extension RemoteConnectionRegistry {
         let watcher = RemoteWatcherClient(hostID: host.id, rpcClient: client, session: session)
         await client.bind(session: session, watcher: watcher)
         await rawClient.setEventHandler { [weak watcher] envelope in Task { await watcher?.receive(envelope) } }
+        let search = RemoteSearchChannel(sshTarget: host.sshTarget, controlDirectory: controlDirectory, session: session)
         let provider = RemoteFileProvider(hostID: host.id, rpcClient: client,
             transferChannel: RemoteTransferChannel(sshTarget: host.sshTarget, controlDirectory: controlDirectory, session: session), watcherClient: watcher,
-            searchChannel: RemoteSearchChannel(sshTarget: host.sshTarget, controlDirectory: controlDirectory, session: session))
+            searchChannel: search)
         try await registerSession(session, owner: owner, for: host.id)
         _ = try await session.ensureReady()
         let initialPath = try await remoteHomeDirectory(sshTarget: host.sshTarget)
-        _ = try await provider.list(.remote(hostID: host.id, path: initialPath), showHidden: false)
+        do {
+            _ = try await provider.list(.remote(hostID: host.id, path: initialPath), showHidden: false)
+        } catch RemoteFileProviderError.notFound {
+            throw RemoteHostSessionError.failed(.missingHome(initialPath))
+        }
+        await search.prepareReaders(deployer)
         return RemoteConnectionResources(provider: provider, homePath: initialPath, session: session)
     }
 

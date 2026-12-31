@@ -37,6 +37,13 @@ final class RemoteConnectionStateStore {
         record(state, for: hostID)
     }
 
+    func failOpening(hostID: UUID, owner: UUID, reason: SSHConnectionFailureReason) {
+        guard owners[hostID]?.id == owner else { return }
+        // The failed session can still publish a disconnect while its transport shuts down.
+        owners[hostID] = (owner, .max)
+        record(.failed(reason: reason), for: hostID)
+    }
+
     func release(hostID: UUID, owner: UUID) {
         guard owners[hostID]?.id == owner else { return }
         owners.removeValue(forKey: hostID)

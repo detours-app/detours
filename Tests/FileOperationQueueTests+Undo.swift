@@ -2,7 +2,144 @@ import XCTest
 @testable import Detours
 
 extension FileOperationQueueTests {
-    // MARK: - Undo Tests
+    func testUndoWithoutTrashPreservesResultsAndLeavesEarlierRenameAvailable() async throws {
+        let queue = FileOperationQueue.shared
+        queue.missingTrashVolumeForTesting = "Team"
+        defer { queue.missingTrashVolumeForTesting = nil }
+        for change in ["copy", "duplicate", "new folder", "new file", "extraction", "archive"] {
+            let temp = try createTempDirectory()
+            defer { cleanupTempDirectory(temp) }
+            let folder = try createTestFolder(in: temp, name: "target")
+            let source = try createTestFile(in: temp, name: "list.csv", content: "keep")
+            let other = try createTestFile(in: temp, name: "first")
+            let manager = OperationUndoManager()
+            manager.groupsByEvent = false
+            manager.beginUndoGrouping()
+            _ = try await queue.rename(item: .local(other), to: "second", undoManager: manager)
+            manager.endUndoGrouping()
+            manager.beginUndoGrouping()
+            let created: URL
+            switch change {
+            case "copy": created = try await queue.copy(items: [source], to: folder, undoManager: manager)[0]
+            case "duplicate": created = try await queue.duplicate(items: [source], undoManager: manager)[0]
+            case "new folder": created = try await queue.createFolder(in: folder, name: "notes", undoManager: manager)
+            case "new file": created = try await queue.createFile(in: folder, name: "notes.txt", undoManager: manager)
+            case "extraction":
+                created = try createTestFile(in: folder, name: "list.csv", content: "keep")
+                let ledger = ExtractionReplacementLedger()
+                ledger.createdItems = [created]
+                queue.registerExtractionUndo(ledger: ledger, archive: folder.appendingPathComponent("list.zip"), undoManager: manager)
+            default:
+                created = try await queue.archive(items: [.local(source)], format: .zip, archiveName: "list",
+                                                  password: nil, undoManager: manager).url
+            }
+            manager.endUndoGrouping()
+            manager.undo()
+            let execution = try XCTUnwrap(manager.lastExecution)
+            do {
+                try await execution.value
+                XCTFail("Undo succeeded without Trash")
+            } catch {
+                let expected = "Can’t undo this \(change) because “Team” has no Trash. Delete “\(created.lastPathComponent)” yourself if you don’t need it."
+                XCTAssertEqual(FileOperationQueue.errorPresentation(for: error).title, expected)
+            }
+            XCTAssertTrue(FileManager.default.fileExists(atPath: created.path))
+            XCTAssertFalse(manager.canRedo)
+            XCTAssertTrue(manager.canUndo)
+            manager.undo()
+            XCTAssertTrue(FileManager.default.fileExists(atPath: other.path))
+            XCTAssertTrue(FileManager.default.fileExists(atPath: created.path))
+            XCTAssertEqual(try String(contentsOf: source, encoding: .utf8), "keep")
+        }
+    }
+
+    func testConflictStopKeepsCompletedTransfers() async throws {
+        let queue = FileOperationQueue.shared
+        let alert = queue.conflictAlert(destination: URL(fileURLWithPath: "taken"))
+        XCTAssertEqual(alert.buttons.map(\.title), ["Keep Both", "Replace", "Skip", "Stop"])
+        XCTAssertEqual(alert.buttons.last?.keyEquivalent, "\u{1b}")
+        queue.conflictChoiceOverrideForTesting = .stop
+        defer { queue.conflictChoiceOverrideForTesting = nil }
+        for mode in ["fastCopy", "fastMove", "copy", "move"] {
+            let temp = try createTempDirectory()
+            defer { cleanupTempDirectory(temp) }
+            let output = try createTestFolder(in: temp, name: "output")
+            let items = try ["first", "taken", "last"].map { try createTestFile(in: temp, name: $0) }
+            let taken = try createTestFile(in: output, name: "taken", content: "existing")
+            let manager = OperationUndoManager()
+            do {
+                switch mode {
+                case "fastCopy": _ = try await queue.performFastCopy(items: items, to: output, undoManager: manager)
+                case "fastMove": _ = try await queue.performFastMove(items: items, to: output, undoManager: manager)
+                case "copy": _ = try await queue.performCopy(items: items, to: output, undoManager: manager)
+                default: _ = try await queue.performMove(items: items, to: output, undoManager: manager)
+                }
+                XCTFail("Stop reported success")
+            } catch FileOperationError.cancelled {}
+            XCTAssertTrue(manager.canUndo, mode)
+            XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: output.path).sorted(), ["first", "taken"], mode)
+            XCTAssertEqual(try Data(contentsOf: taken), Data("existing".utf8), mode)
+            XCTAssertTrue(FileManager.default.fileExists(atPath: items[2].path), mode)
+        }
+    }
+
+    func testCaseOnlyRenameUndoRedo() async throws {
+        let temp = try createTempDirectory()
+        defer { cleanupTempDirectory(temp) }
+        let source = try createTestFile(in: temp, name: "Notes.md")
+        let manager = OperationUndoManager()
+        manager.groupsByEvent = false
+        manager.beginUndoGrouping()
+        _ = try await FileOperationQueue.shared.rename(item: .local(source), to: "notes.md", undoManager: manager)
+        manager.endUndoGrouping()
+        func names() throws -> [String] { try FileManager.default.contentsOfDirectory(atPath: temp.path) }
+        XCTAssertEqual(try names(), ["notes.md"])
+        manager.undo()
+        XCTAssertEqual(try names(), ["Notes.md"])
+        manager.redo()
+        XCTAssertEqual(try names(), ["notes.md"])
+        manager.undo()
+        XCTAssertEqual(try names(), ["Notes.md"])
+    }
+
+    func testRepeatedLocalRedoAndOccupiedRename() async throws {
+        let temp = try createTempDirectory()
+        defer { cleanupTempDirectory(temp) }
+        let prefix = "detours-redo-\(UUID().uuidString)"
+        defer { cleanUpOwnedTrashEntries(prefix: prefix) }
+        let queue = FileOperationQueue.shared
+        let source = try createTestFile(in: temp, name: prefix, content: "source")
+        let dest = try createTestFolder(in: temp, name: "output")
+        let manager = OperationUndoManager()
+        manager.groupsByEvent = false
+        manager.beginUndoGrouping()
+        let copies = try await queue.performCopy(items: [source], to: dest, undoManager: manager)
+        manager.endUndoGrouping()
+        let copy = try XCTUnwrap(copies.first)
+        try Data("edited".utf8).write(to: copy)
+        for _ in 0..<2 {
+            manager.undo()
+            XCTAssertFalse(FileManager.default.fileExists(atPath: copy.path))
+            XCTAssertTrue(manager.canRedo)
+            manager.redo()
+            XCTAssertEqual(try Data(contentsOf: copy), Data("edited".utf8))
+        }
+        manager.beginUndoGrouping()
+        let renamed = try await queue.rename(item: .local(copy), to: "renamed", undoManager: manager)
+        manager.endUndoGrouping()
+        manager.undo()
+        manager.redo()
+        XCTAssertTrue(FileManager.default.fileExists(atPath: renamed.path))
+        manager.undo()
+        let other = try createTestFile(in: dest, name: "renamed", content: "other")
+        manager.redo()
+        do {
+            try await XCTUnwrap(manager.lastExecution).value
+            XCTFail("Redo replaced an occupied name")
+        } catch FileOperationError.destinationExists {}
+        XCTAssertEqual(try Data(contentsOf: other), Data("other".utf8))
+        XCTAssertEqual(try Data(contentsOf: copy), Data("edited".utf8))
+    }
 
     func testConflictRestoreRedoKeepsCompetingFileFastLane() async throws {
         try await assertConflictRestoreRedoKeepsCompetingFile(heavy: false)
@@ -39,6 +176,8 @@ extension FileOperationQueueTests {
 
         XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), "competing item")
         XCTAssertFalse(FileManager.default.fileExists(atPath: restored.path))
+        manager.undo()
+        XCTAssertEqual(try String(contentsOf: restored, encoding: .utf8), "deleted item")
     }
 
     func testRestoreRelativeLinkFromTrashPreservesItsTargetText() throws {
@@ -184,6 +323,10 @@ extension FileOperationQueueTests {
         // The copied item is trashed before undo() returns.
         XCTAssertTrue(FileManager.default.fileExists(atPath: file.path))
         XCTAssertFalse(FileManager.default.fileExists(atPath: copied[0].path))
+        XCTAssertTrue(undoManager.canRedo)
+        undoManager.redo()
+        XCTAssertTrue(FileManager.default.fileExists(atPath: copied[0].path))
+        XCTAssertTrue(undoManager.canUndo)
     }
 
     func testMoveUndo() async throws {
@@ -206,6 +349,10 @@ extension FileOperationQueueTests {
         // The move is reversed before undo() returns.
         XCTAssertTrue(FileManager.default.fileExists(atPath: file.path))
         XCTAssertFalse(FileManager.default.fileExists(atPath: moved[0].path))
+        XCTAssertTrue(undoManager.canRedo)
+        undoManager.redo()
+        XCTAssertTrue(FileManager.default.fileExists(atPath: moved[0].path))
+        XCTAssertTrue(undoManager.canUndo)
     }
 
     func testFastCopyReplaceUndoRestoresDisplacedDestination() async throws {
@@ -377,6 +524,10 @@ extension FileOperationQueueTests {
         // The duplicate is trashed before undo() returns.
         XCTAssertTrue(FileManager.default.fileExists(atPath: file.path))
         XCTAssertFalse(FileManager.default.fileExists(atPath: duplicates[0].path))
+        XCTAssertTrue(undoManager.canRedo)
+        undoManager.redo()
+        XCTAssertTrue(FileManager.default.fileExists(atPath: duplicates[0].path))
+        XCTAssertTrue(undoManager.canUndo)
     }
 
     func testCreateFolderUndo() async throws {
@@ -393,6 +544,10 @@ extension FileOperationQueueTests {
 
         // The folder is trashed before undo() returns.
         XCTAssertFalse(FileManager.default.fileExists(atPath: folder.path))
+        XCTAssertTrue(undoManager.canRedo)
+        undoManager.redo()
+        XCTAssertTrue(FileManager.default.fileExists(atPath: folder.path))
+        XCTAssertTrue(undoManager.canUndo)
     }
 
     func testRestoreConflict() async throws {

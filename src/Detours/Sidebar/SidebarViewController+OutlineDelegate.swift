@@ -72,13 +72,13 @@ extension SidebarViewController: NSOutlineViewDelegate {
         if item is SidebarSection {
             return 32
         }
+        if let placeholder = item as? NetworkPlaceholder, placeholder != .noServersFound { return 52 }
         return 26
     }
 
     func outlineView(_ outlineView: NSOutlineView, shouldSelectItem item: Any) -> Bool {
-        // Don't allow selecting section headers or placeholders
         if item is SidebarSection { return false }
-        if item is NetworkPlaceholder { return false }
+        if let placeholder = item as? NetworkPlaceholder { return placeholder != .noServersFound }
         // Allow selecting synthetic servers (for click-to-expand)
         return true
     }
@@ -93,7 +93,21 @@ extension SidebarViewController: NSOutlineViewDelegate {
 
         let item = outlineView.item(atRow: row)
 
-        if let volume = item as? VolumeInfo {
+        if let placeholder = item as? NetworkPlaceholder {
+            switch placeholder {
+            case .accessDenied:
+                let address = "x-apple.systempreferences:com.apple.preference.security?Privacy_LocalNetwork"
+                if let url = URL(string: address), NSWorkspace.shared.open(url) { break }
+                let alert = NSAlert()
+                alert.messageText = "Could not open System Settings."
+                alert.informativeText = "Open System Settings from the Apple menu and choose Privacy & Security > Local Network."
+                alert.runErrorModal()
+            case .unavailable:
+                NetworkBrowser.shared.refresh()
+            case .noServersFound:
+                break
+            }
+        } else if let volume = item as? VolumeInfo {
             // Both local devices and network volumes navigate to their mount point
             let parent = outlineView.parent(forItem: item)
             if parent is NetworkServer || parent is SyntheticServer {

@@ -18,6 +18,13 @@ extension FileListDataSource {
             && (presentation == nil || presentation == currentPresentationGeneration?())
     }
 
+    func restoreExpansion(of item: FileItem, in view: NSOutlineView) {
+        let previous = restoringExpansion
+        restoringExpansion = true
+        defer { restoringExpansion = previous }
+        view.expandItem(item)
+    }
+
     // MARK: - Expansion Events
 
     func outlineView(_ outlineView: NSOutlineView, shouldExpandItem item: Any) -> Bool {
@@ -64,15 +71,36 @@ extension FileListDataSource {
         }
 
         // Local volume: load synchronously as before
-        _ = fileItem.loadChildren(showHidden: showHiddenFiles, sortDescriptor: sortDescriptor, foldersOnTop: SettingsManager.shared.foldersOnTop)
+        let loaded = fileItem.loadChildren(showHidden: showHiddenFiles, sortDescriptor: sortDescriptor,
+                                           foldersOnTop: SettingsManager.shared.foldersOnTop) { error in
+            self.reportExpansionFailure(error, item: fileItem, restoring: self.restoringExpansion)
+        }
+        guard loaded != nil else { return false }
         if let children = fileItem.children {
             updateGitStatus(for: children, statuses: gitStatuses)
         }
         return true
     }
 
+    private func reportExpansionFailure(_ error: Error, item: FileItem, restoring: Bool) {
+        guard !(error is CancellationError), !Task.isCancelled else { return }
+        applier.setChildren(nil, of: item)
+        let message: String
+        switch error {
+        case DirectoryLoadError.cancelled: return
+        case DirectoryLoadError.accessDenied, CocoaError.fileReadNoPermission:
+            message = "You don’t have permission to open “\(item.name)”."
+        case DirectoryLoadError.notFound, CocoaError.fileReadNoSuchFile, CocoaError.fileNoSuchFile, RemoteFileProviderError.notFound:
+            expandedFolders.remove(item.expansionURL)
+            message = item.isSymbolicLink ? "The target of “\(item.name)” is missing." : "The folder “\(item.name)” no longer exists."
+        default: message = FileProblem.message(error, action: "open", name: item.name)
+        }
+        if !restoring { presentExpansionError(FileProblem(message)) }
+    }
+
     /// Load children asynchronously for a folder backed by a network filesystem or File Provider.
     private func loadChildrenAsync(for item: FileItem, in outlineView: NSOutlineView) {
+        let restoring = restoringExpansion
         let itemID = ObjectIdentifier(item)
         guard pendingChildLoads.insert(itemID).inserted else { return }
 
@@ -131,9 +159,7 @@ extension FileListDataSource {
                         generation: generation,
                         presentation: presentation
                       ) else { return }
-                // Expansion failed - set empty children so folder shows as empty
-                self.applier.setChildren([], of: item)
-                self.applier.reloadSubtree(item)
+                self.reportExpansionFailure(error, item: item, restoring: restoring)
             }
         }
     }
@@ -144,7 +170,7 @@ extension FileListDataSource {
     private func restoreSavedChildExpansions(of item: FileItem, in outlineView: NSOutlineView) {
         guard let children = item.children else { return }
         for child in children where child.isNavigableFolder && expandedFolders.contains(child.expansionURL) {
-            outlineView.expandItem(child)
+            restoreExpansion(of: child, in: outlineView)
         }
     }
 
@@ -160,6 +186,7 @@ extension FileListDataSource {
     }
 
     private func loadRemoteChildrenAsync(for item: FileItem, in outlineView: NSOutlineView) {
+        let restoring = restoringExpansion
         guard let provider = currentRemoteProvider else { return }
 
         let row = outlineView.row(forItem: item)
@@ -209,8 +236,7 @@ extension FileListDataSource {
                         generation: generation,
                         presentation: presentation
                       ) else { return }
-                self.applier.setChildren([], of: item)
-                self.applier.reloadSubtree(item)
+                self.reportExpansionFailure(error, item: item, restoring: restoring)
             }
         }
     }
@@ -242,11 +268,12 @@ extension FileListDataSource {
                 generation: generation,
                 presentation: presentation
             ) else { return }
-            applier.setChildren([], of: item)
+            reportExpansionFailure(error, item: item, restoring: true)
         }
     }
 
     private func loadVirtualSharedChildrenAsync(for item: FileItem, in outlineView: NSOutlineView) {
+        let restoring = restoringExpansion
         let showHidden = showHiddenFiles
         let sort = sortDescriptor
         let foldersTop = SettingsManager.shared.foldersOnTop
@@ -285,8 +312,7 @@ extension FileListDataSource {
                     generation: generation,
                     presentation: presentation
                 ) else { return }
-                self.applier.setChildren([], of: item)
-                self.applier.reloadSubtree(item)
+                self.reportExpansionFailure(error, item: item, restoring: restoring)
             }
         }
     }

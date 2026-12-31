@@ -1,5 +1,15 @@
 import Foundation
 
+extension String {
+    /// Compare absolute paths without asking the filesystem about an unmounted or remote directory.
+    func isPath(atOrBelow root: String) -> Bool {
+        guard !root.isEmpty else { return false }
+        if root == "/" { return hasPrefix("/") }
+        let base = root.hasSuffix("/") ? String(root.dropLast()) : root
+        return self == base || hasPrefix(base + "/")
+    }
+}
+
 enum Location: Hashable, Codable, Sendable {
     case local(URL)
     case remote(hostID: UUID, path: String)

@@ -4,19 +4,13 @@ import SwiftUI
 /// What Quick Open is searching: the Mac, or a specific remote host (which may be disconnected).
 enum QuickNavScope {
     case local
-    case remote(host: RemoteHost, provider: any FileProvider, isConnected: Bool, searchRoot: Location?)
-}
-
-/// Borderless floating panel that can receive keyboard input.
-private class FloatingPanel: NSPanel {
-    override var canBecomeKey: Bool { true }
-    override var canBecomeMain: Bool { true }
+    case remote(host: RemoteHost, provider: (any FileProvider)?, isConnected: Bool, searchRoot: Location?)
 }
 
 /// AppKit controller that hosts the QuickNavView as a floating panel.
 @MainActor
 final class QuickNavController {
-    private var panel: FloatingPanel?
+    private var panel: FloatingSearchPanel?
     private var onNavigate: ((URL) -> Void)?
     private var onReveal: ((_ folder: URL, _ itemToSelect: URL) -> Void)?
     private var onSelectLocation: ((Location, Bool) -> Void)?
@@ -28,6 +22,8 @@ final class QuickNavController {
         in window: NSWindow,
         scope: QuickNavScope = .local,
         searchRoots: [URL],
+        contentFolder: String? = nil,
+        startContentSearch: ((String) -> Void)? = nil,
         onNavigate: @escaping (URL) -> Void,
         onReveal: @escaping (_ folder: URL, _ itemToSelect: URL) -> Void,
         onSelectLocation: @escaping (Location, Bool) -> Void = { _, _ in }
@@ -54,6 +50,15 @@ final class QuickNavController {
             history = .shared
         }
         let session = QuickNavSessionState(context: context, history: history)
+        if case .remote(_, _, false, _) = scope {
+            session.contentFolder = nil
+        } else {
+            session.contentFolder = contentFolder
+        }
+        session.startContentSearch = { [weak self] query in
+            self?.dismiss()
+            startContentSearch?(query)
+        }
         self.session = session
         let quickNavView = QuickNavView(
             session: session,
@@ -73,49 +78,7 @@ final class QuickNavController {
             }
         )
 
-        let hostingController = NSHostingController(rootView: quickNavView)
-
-        // Every result state has a fixed list height, so the fitting height is stable.
-        let panelWidth = QuickNavView.panelWidth
-        let panelHeight = ceil(hostingController.view.fittingSize.height)
-
-        // Create borderless floating panel
-        let panel = FloatingPanel(
-            contentRect: NSRect(x: 0, y: 0, width: panelWidth, height: panelHeight),
-            styleMask: [.borderless, .fullSizeContentView],
-            backing: .buffered,
-            defer: false
-        )
-        panel.isFloatingPanel = true
-        panel.level = .floating
-        panel.hasShadow = true
-        panel.backgroundColor = .clear
-        panel.isOpaque = false
-        panel.contentViewController = hostingController
-
-        // Opaque rounded panel with a hairline edge; the window server adds the soft shadow.
-        if let contentView = panel.contentView {
-            let theme = ThemeManager.shared.currentTheme
-            contentView.wantsLayer = true
-            contentView.layer?.backgroundColor = theme.floatingPanel.cgColor
-            contentView.layer?.cornerRadius = QuickNavView.cornerRadius
-            contentView.layer?.cornerCurve = .continuous
-            contentView.layer?.borderWidth = 1
-            contentView.layer?.borderColor = theme.hairline.cgColor
-            contentView.layer?.masksToBounds = true
-        }
-
-        // Position: centered horizontally, upper third vertically
-        let windowFrame = window.frame
-        let panelX = windowFrame.midX - panelWidth / 2
-        let panelY = windowFrame.minY + windowFrame.height * 0.6 - panelHeight / 2
-        panel.setFrameOrigin(NSPoint(x: panelX, y: panelY))
-
-        self.panel = panel
-
-        // Show as child window
-        window.addChildWindow(panel, ordered: .above)
-        panel.makeKeyAndOrderFront(nil)
+        self.panel = FloatingSearchPanel.present(quickNavView, in: window)
 
         // Monitor for clicks outside to dismiss
         eventMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .keyDown]) { [weak self] event in
@@ -144,6 +107,10 @@ final class QuickNavController {
             }
             return true
         }
+        if ShortcutManager.shared.matches(event: event, action: .findInFiles), session.mode == .files, session.contentFolder != nil {
+            session.chooseContent()
+            return true
+        }
         guard ownsField, let editor else { return false }
         if modifiers.contains(.command), [123, 124, 125, 126].contains(event.keyCode) {
             editor.keyDown(with: event)
@@ -167,6 +134,8 @@ final class QuickNavController {
         if modifiers == .command, event.keyCode == 36 {
             if session.mode == .history {
                 session.useSelectedHistoryQuery()
+            } else if session.contentSelected {
+                session.chooseContent()
             } else if let result = session.selectedResult {
                 session.recordAcceptedDestination()
                 if let url = result.localURL {

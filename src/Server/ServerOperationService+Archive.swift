@@ -29,8 +29,8 @@ extension ServerOperationService {
                 throw OperationContractError.intentMismatch
             }
             guard password?.contains("\0") != true else { throw SevenZipArchiveError.invalidEntry }
-            if format == .zip, let password, password.utf8.count > 80 {
-                throw ArchiveOperationsError.invalidPassword("ZIP passwords are limited to 80 UTF-8 bytes")
+            if format == .zip, let password, let message = ZipProtection.strong.validationMessage(for: password) {
+                throw ArchiveOperationsError.invalidPassword(message)
             }
             let tarFormat = [SevenZipArchiveWriter.Format.gzip, .bzip2, .xz].contains(format)
             guard !tarFormat || !encrypted else { throw ArchiveOperationsError.invalidPassword("TAR archives do not support passwords") }

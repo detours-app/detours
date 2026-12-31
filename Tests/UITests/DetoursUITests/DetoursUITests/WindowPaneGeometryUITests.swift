@@ -17,8 +17,7 @@ final class WindowPaneGeometryUITests: XCTestCase {
         try FileManager.default.createDirectory(at: uiTestRootURL, withIntermediateDirectories: true)
         clearResizeCommand()
         app = DetoursUITestApp.make()
-        app.launchEnvironment["DETOURS_UI_TEST_ROOT"] = uiTestRootURL.path
-        app.launchEnvironment["DETOURS_UI_TEST_CONTROL_ROOT"] = uiTestControlRootURL.path
+        configureTestFolders(for: app, root: uiTestRootURL, control: uiTestControlRootURL)
     }
 
     override func tearDownWithError() throws {

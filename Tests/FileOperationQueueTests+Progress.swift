@@ -163,6 +163,30 @@ extension FileOperationQueueTests {
         XCTAssertNil(finishError, "Successful operation should finish without error")
     }
 
+    func testDuplicateStructureIsNotReportedAsTheOperationBeforeIt() async throws {
+        let temp = try createTempDirectory()
+        defer { cleanupTempDirectory(temp) }
+        let source = try createTestFolder(in: temp, name: "Accounts 2026")
+        _ = try createTestFolder(in: source, name: "Q1 2026")
+        let queue = FileOperationQueue.shared
+        let savedFinish = queue.onOperationFinish
+        defer { queue.onOperationFinish = savedFinish }
+        var finished: [FileOperation?] = []
+        queue.onOperationFinish = { operation, _ in finished.append(operation) }
+        queue.lastFinishedOperation = .delete(items: [temp.appendingPathComponent("trashed earlier")])
+
+        let copy = try await queue.duplicateStructure(
+            source: source, destination: temp.appendingPathComponent("Accounts 2027"), yearSubstitution: ("2026", "2027")
+        )
+
+        XCTAssertTrue(FileManager.default.fileExists(atPath: copy.appendingPathComponent("Q1 2027").path))
+        XCTAssertEqual(finished.count, 1)
+        guard case .duplicate(let items)?? = finished.first else {
+            return XCTFail("The status bar would name \(String(describing: finished.first))")
+        }
+        XCTAssertEqual(items, [source])
+    }
+
     func testOnOperationStartReceivesValidProgress() async throws {
         let temp = try createTempDirectory()
         defer { cleanupTempDirectory(temp) }

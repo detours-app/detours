@@ -126,6 +126,9 @@ struct ArchiveOperations {
         guard !items.isEmpty else { throw ArchiveOperationsError.noItems }
         let format = try archiveFormat(rawFormat)
         try validatePassword(password, format: format)
+        if format == .zip, let password, let message = ZipProtection.strong.validationMessage(for: password) {
+            throw ArchiveOperationsError.invalidPassword(message)
+        }
         try validateArchiveName(archiveName)
         let isEncrypted = !(password ?? "").isEmpty
         let tools = try resolvedTools(format.requiredTools(encrypted: isEncrypted))
@@ -251,9 +254,7 @@ struct ArchiveOperations {
         guard format == .zip || format == .sevenZ else {
             throw ArchiveOperationsError.invalidPassword("\(format.fileExtension) does not support passwords")
         }
-        if format == .zip, password.utf8.count > 80 {
-            throw ArchiveOperationsError.invalidPassword("ZIP passwords are limited to 80 UTF-8 bytes")
-        }
+
     }
 
     private func resolvedTools(_ tools: [String]) throws -> [String: String] {

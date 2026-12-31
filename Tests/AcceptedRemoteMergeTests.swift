@@ -51,6 +51,22 @@ final class AcceptedRemoteMergeTests: XCTestCase {
         await fixture.session.disconnect()
     }
 
+    func testStopAbandonsRemoteMergeBeforeSendingChanges() async throws {
+        let fixture = try await CoordinatorFixture()
+        defer { fixture.cleanup() }
+        let (source, destination) = try setup(fixture)
+        try Data("existing".utf8).write(to: destination.appendingPathComponent("merge/z"))
+        FileOperationQueue.shared.conflictChoiceOverrideForTesting = .stop
+        defer { FileOperationQueue.shared.conflictChoiceOverrideForTesting = nil }
+        do {
+            _ = try await plan(fixture, source: source, destination: destination, isMove: true)
+            XCTFail("Stop returned an executable plan")
+        } catch FileOperationError.cancelled {}
+        XCTAssertEqual(try contents(source, "a"), "first")
+        XCTAssertEqual(try contents(destination, "merge/z"), "existing")
+        await fixture.session.disconnect()
+    }
+
     func testSkippedChildPreventsSourceFolderDisposition() async throws {
         let fixture = try await CoordinatorFixture()
         defer { fixture.cleanup() }

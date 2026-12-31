@@ -45,13 +45,25 @@ extension WindowsOperationScripts {
             return $destination
         }
         if (@($conflict.PSObject.Properties.Name) -notcontains 'createNew') { throw 'This Windows conflict action is not implemented.' }
+        $intent = $Context.record.intent
+        if ($intent.action -eq 'rename' -and $lookup.ContainsKey('found')) {
+            $source = Get-OperationPath $intent.sources[0] $Context.account
+            $expected = $intent.sourceObservations[0].identity
+            $found = $lookup.found._0.identity
+            if ($source -cne $destination -and $source.Equals($destination, [StringComparison]::OrdinalIgnoreCase) -and
+                [IO.Path]::GetDirectoryName($source) -ceq [IO.Path]::GetDirectoryName($destination) -and
+                $expected.volume -ceq $found.volume -and $expected.object -ceq $found.object -and
+                -not ([IO.Directory]::GetFileSystemEntries([IO.Path]::GetDirectoryName($source)) -ccontains $destination)) {
+                return $destination
+            }
+        }
         if (-not $lookup.ContainsKey('missing')) { throw 'Operation destination is not confirmed missing.' }
         $destination
     }
     function New-WindowsWorkspace($Context, [string]$Destination) {
         Assert-WindowsOperationActive $Context
         $name = '.detours-partial-' + [guid]::NewGuid().ToString('N')
-        $path = Join-Path ([System.IO.Path]::GetDirectoryName($Destination)) $name
+        $path = [IO.Path]::Combine([IO.Path]::GetDirectoryName($Destination), $name)
         $location = Get-WindowsOperationLocation $path $Context.account
         $receipt = New-WindowsReceipt $Context 'preparing' 'running'
         $receipt.plannedPaths = @($location)
@@ -68,7 +80,7 @@ extension WindowsOperationScripts {
         $path
     }
     function New-WindowsPayload($Context) {
-        $path = Join-Path $Context.record.windowsWorkspacePath 'payload'
+        $path = [IO.Path]::Combine($Context.record.windowsWorkspacePath, 'payload')
         $stream = [DetoursOperationFiles]::CreateNewFile($path)
         try {
             $observed = [DetoursOperationFiles]::ObserveStream($stream)
@@ -98,6 +110,17 @@ extension WindowsOperationScripts {
     }
     function Resolve-WindowsOperation($Context) {
         $previous = $Context.record.receipt
+        if (($null -eq $previous -or $previous.phase -in @('preparing','readyToCommit','payloadReceived')) -and
+            $Context.record.intent.action -in @('copy','archiveCreate','archiveExtract','editorUpload') -and
+            $null -ne (Read-OperationFile (Join-Path $Context.root ((Get-OperationKey $Context.identity.id) + '.cancel')))) {
+            # Status holds the item lock. An active writer cannot own this workspace now.
+            if ($null -eq $Context.record.workspace -and $null -ne $previous.plannedPaths) { return }
+            Remove-WindowsWorkspace $Context
+            $stopped = New-WindowsReceipt $Context 'terminal' 'failedUnchanged'
+            $stopped.recovery = @(); $stopped.failure = 'cancelled'; $stopped.preparedPayload = $null
+            Save-WindowsReceipt $Context $stopped | Out-Null
+            return
+        }
         if ($null -eq $previous -or $previous.phase -in @('terminal', 'readyToCommit', 'payloadReceived')) { return }
         if ($Context.record.intent.action -eq 'permanentDelete') { Resolve-WindowsDeletion $Context; return }
         if ($Context.record.windowsIngressReady -and -not $Context.record.windowsIngressSealing) { return }
@@ -146,6 +169,29 @@ extension WindowsOperationScripts {
         if ($receipt.outcome -eq 'unknown' -and $Context.record.intent.action -in @('move', 'rename', 'trash', 'restore')) { $receipt.sourceDisposition = 'unknown' }
         Save-WindowsReceipt $Context $receipt | Out-Null
     }
+    function Add-WindowsCopyProgress($Context, [int]$Count) {
+        $Context.transferred = [long]$Context.transferred + $Count
+        if ($null -eq $Context.nextUpdate) { $Context.nextUpdate = [DateTime]::UtcNow.AddMilliseconds(500) }
+        if ([DateTime]::UtcNow -lt $Context.nextUpdate) { return }
+        $Context.nextUpdate = [DateTime]::UtcNow.AddMilliseconds(500)
+        $receipt = $Context.record.receipt
+        $receipt.revision++
+        $receipt | Add-Member -NotePropertyName measuredBytes -NotePropertyValue $Context.transferred -Force
+        Save-WindowsReceipt $Context $receipt | Out-Null
+    }
+    function Set-WindowsCopyDate($Intent, [string]$Payload) {
+        if ($Intent.action -ne 'copy' -or @($Intent.sourceObservations).Count -ne 1) { return }
+        $item = $Intent.sourceObservations[0]
+        if ($item.kind -ne 'file' -or -not $item.contentVersion) { return }
+        $bytes = [Convert]::FromBase64String($item.contentVersion)
+        if ($Intent.sources[0].path.windows) {
+            $modified = [DateTime]::FromFileTimeUtc([BitConverter]::ToInt64($bytes, 0))
+        } else {
+            $fields = [Text.Encoding]::UTF8.GetString($bytes).Split(':')
+            $modified = [DateTimeOffset]::FromUnixTimeSeconds([long]$fields[1]).UtcDateTime.AddTicks([long]([Math]::Floor([long]$fields[2] / 100)))
+        }
+        [IO.File]::SetLastWriteTimeUtc($Payload, $modified)
+    }
     function Prepare-WindowsPayload($Context, [string]$Kind, $Parameters) {
         $destination = Assert-WindowsDestination $Context
         $intent = $Context.record.intent
@@ -173,17 +219,18 @@ extension WindowsOperationScripts {
                 while (($count = $sourceStream.Read($buffer, 0, $buffer.Length)) -gt 0) {
                     Assert-WindowsOperationActive $Context
                     $output.Write($buffer, 0, $count)
+                    Add-WindowsCopyProgress $Context $count
                 }
                 $output.Flush($true)
             } finally { $output.Dispose() }
         } finally { if ($null -ne $sourceStream) { $sourceStream.Dispose() } }
-        $payload = Join-Path $Context.record.windowsWorkspacePath 'payload'
+        $payload = [IO.Path]::Combine($Context.record.windowsWorkspacePath, 'payload')
         if ($null -ne $source) {
             $after = (Get-WindowsContentProof $source)
             Assert-WindowsObservation $after $before
             [System.IO.File]::SetLastWriteTimeUtc($payload, [System.IO.File]::GetLastWriteTimeUtc($source))
             [System.IO.File]::SetAttributes($payload, [System.IO.File]::GetAttributes($source))
-        }
+        } else { Set-WindowsCopyDate $intent $payload }
         $observed = (Get-WindowsContentProof $payload)
         if ($observed.byteCount -ne $proof.byteCount -or $observed.sha256 -cne $proof.sha256) { throw 'Operation payload verification failed.' }
         Assert-WindowsOperationActive $Context
@@ -307,7 +354,7 @@ extension WindowsOperationScripts {
             if ($Kind -eq 'execute' -and $Context.record.intent.action -eq 'trash') { return Invoke-WindowsTrash $Context }
             Commit-WindowsMutation $Context $Kind
         } catch {
-            $failure = $_.Exception.Message
+            $failure = Get-DetoursFailure $_ $source
             if ($Context.record.intent.archiveFormat -eq 'rar') { $failure = $_.Exception.GetBaseException().Message }
             if ($Context.record.receipt.outcome -eq 'committed') { throw }
             if ($Context.record.receipt.phase -eq 'committing') {

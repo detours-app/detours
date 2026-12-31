@@ -109,7 +109,7 @@ extension WindowsOperationScripts {
             $receipt.effects = $deleted; $receipt.sourceDisposition = 'confirmed'; $receipt.recovery = @()
             Save-WindowsReceipt $Context $receipt
         } catch {
-            Finish-WindowsDeletionFailure $Context $source $deleted $held $uncertain $_.Exception.Message
+            Finish-WindowsDeletionFailure $Context $source $deleted $held $uncertain (Get-DetoursFailure $_ $source)
         }
     }
     function Remove-WindowsConfirmedEntry($Context, [string]$Path, $Expected) {

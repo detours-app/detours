@@ -10,7 +10,7 @@ extension FileListViewController {
            item.isLocal || item.isRemote {
             watchExpandedDirectory(item.location)
         }
-        navigationDelegate?.fileListDidChangeSelection()
+        navigationDelegate?.fileListDidChangeSelection(userInitiated: false)
     }
 
     @objc func outlineViewItemDidCollapse(_ notification: Notification) {
@@ -20,7 +20,7 @@ extension FileListViewController {
            item.isLocal || item.isRemote {
             unwatchCollapsedDirectory(item.location)
         }
-        navigationDelegate?.fileListDidChangeSelection()
+        navigationDelegate?.fileListDidChangeSelection(userInitiated: false)
     }
 
     @objc func handleSettingsChange() {
@@ -76,6 +76,7 @@ extension FileListViewController {
     @objc func handleThemeChange() {
         // Apply new theme background and force table redraw
         applyThemeBackground()
+        fitColumnsToFont()
         updateColumnHeaderColors()
         tableView.needsDisplay = true
         clearQuickLookPreviewState()
@@ -145,7 +146,7 @@ extension FileListViewController {
         // programmatically (git status, refresh, session restore) and we only want to
         // change active pane on USER interaction. User clicks trigger onActivate instead.
         selectionOrigin = tableView.latestSelectionOrigin
-        navigationDelegate?.fileListDidChangeSelection()
+        navigationDelegate?.fileListDidChangeSelection(userInitiated: tableView.isUserSelection)
         let systemPanelVisible = QLPreviewPanel.shared()?.isVisible == true
         if systemPanelVisible || detoursPreviewWindow?.isPresented == true {
             refreshQuickLookPanel()
@@ -226,10 +227,13 @@ extension FileListViewController {
     }
 
     func openRemoteItem(_ item: FileItem, applicationURL: URL? = nil) {
-        guard let provider = currentRemoteProvider else { return }
+        guard let provider = currentRemoteProvider else {
+            FileOperationQueue.shared.presentError(FileItemOpeningError.remoteProviderUnavailable)
+            return
+        }
         guard item.isReadable || item.isNavigableFolder else {
             FileOperationQueue.shared.presentError(
-                FileProviderError.unsupportedOperation("Permission denied: \"\(item.name)\"")
+                FileProblem("You don’t have permission to open “\(item.name)”. Ask the owner for access.")
             )
             return
         }
@@ -241,23 +245,23 @@ extension FileListViewController {
                     let destination = try await provider.readSymlink(item.location)
                     let entry = try await provider.stat(destination)
                     if entry.isDirectory {
-                        self.loadRemoteDirectory(destination, provider: provider, preserveExpansion: false)
+                        self.loadRemoteDirectory(destination, provider: provider, preserveExpansion: false, via: item.location)
                     } else if case .remote(let hostID, _) = destination {
                         RemoteOpenWithCoordinator.shared.open(location: destination, provider: provider, hostID: hostID)
                     } else {
                         FileOperationQueue.shared.presentError(
-                            FileProviderError.unsupportedOperation("Remote symbolic link target is not reachable")
+                            FileProblem("Detours couldn’t follow this link. Check that the file or folder still exists.")
                         )
                     }
+                } catch is CancellationError {
+                    return
                 } catch {
-                    FileOperationQueue.shared.presentError(
-                        FileProviderError.unsupportedOperation(Self.remoteBrokenSymlinkMessage(fileName: item.name))
-                    )
+                    FileOperationQueue.shared.presentError(Self.linkError(error, name: item.name))
                 }
             }
         } else {
             if case .remote(let hostID, _) = item.location {
-                if openRemoteInNativeEditorIfAvailable(item, hostID: hostID, applicationURL: applicationURL) {
+                if Self.openRemoteInNativeEditorIfAvailable(item.location, hostID: hostID, applicationURL: applicationURL) {
                     return
                 }
                 RemoteOpenWithCoordinator.shared.open(location: item.location, provider: provider, hostID: hostID, applicationURL: applicationURL)
@@ -265,8 +269,8 @@ extension FileListViewController {
         }
     }
 
-    private func openRemoteInNativeEditorIfAvailable(_ item: FileItem, hostID: UUID, applicationURL: URL?) -> Bool {
-        guard case .remote(_, let path) = item.location,
+    static func openRemoteInNativeEditorIfAvailable(_ location: Location, hostID: UUID, applicationURL: URL?) -> Bool {
+        guard case .remote(_, let path) = location,
               let host = RemoteHostStore.shared.host(id: hostID) else {
             return false
         }
@@ -275,7 +279,7 @@ extension FileListViewController {
         if let applicationURL {
             editor = Self.remoteEditorApplication(for: applicationURL)
         } else {
-            editor = Self.defaultRemoteEditorApplication(forFileName: item.name)
+            editor = Self.defaultRemoteEditorApplication(forFileName: location.lastPathComponent)
         }
 
         guard let editor,
@@ -287,12 +291,26 @@ extension FileListViewController {
             [remoteURL],
             withApplicationAt: editor.appURL,
             configuration: NSWorkspace.OpenConfiguration()
-        ) { _, _ in }
+        ) { _, error in
+            if let error { Task { @MainActor in FileOperationQueue.shared.presentError(error) } }
+        }
         return true
     }
 
+    nonisolated static func linkError(_ error: Error, name: String) -> Error {
+        switch error {
+        case RemoteFileProviderError.notFound:
+            break
+        case PowerShellChannelError.remoteError(let detail) where detail.hasPrefix("WIN|2|") || detail.hasPrefix("WIN|3|"):
+            break
+        default:
+            return error
+        }
+        return FileProviderError.unsupportedOperation(remoteBrokenSymlinkMessage(fileName: name))
+    }
+
     nonisolated static func remoteBrokenSymlinkMessage(fileName: String) -> String {
-        "Remote symbolic link \"\(fileName)\" is broken or unreachable"
+        "Detours couldn’t follow “\(fileName)”. Check that the file or folder still exists."
     }
 
     func setupColumns() {
@@ -309,9 +327,6 @@ extension FileListViewController {
         let sizeColumn = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("Size"))
         sizeColumn.title = "Size"
         sizeColumn.headerCell = ThemedHeaderCell(textCell: "Size")
-        sizeColumn.width = FileListColumnMetrics.sizeWidth
-        sizeColumn.minWidth = FileListColumnMetrics.sizeWidth
-        sizeColumn.maxWidth = FileListColumnMetrics.sizeWidth
         sizeColumn.resizingMask = []
         sizeColumn.isEditable = false
         tableView.addTableColumn(sizeColumn)
@@ -320,19 +335,33 @@ extension FileListViewController {
         let dateColumn = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("Date"))
         dateColumn.title = "Date Modified"
         dateColumn.headerCell = ThemedHeaderCell(textCell: "Date Modified")
-        let dateColumnWidth = FileListColumnMetrics.dateWidth + FileListRowMetrics.horizontalInset
-        dateColumn.width = dateColumnWidth
-        dateColumn.minWidth = dateColumnWidth
-        dateColumn.maxWidth = dateColumnWidth
         dateColumn.resizingMask = []
         dateColumn.isEditable = false
         tableView.addTableColumn(dateColumn)
+        fitColumnsToFont()
 
         // Set up themed header view
         tableView.headerView = ThemedHeaderView(frame: NSRect(x: 0, y: 0, width: 0, height: FileListColumnMetrics.headerHeight))
 
         // Set initial sort indicator on Name column (default sort)
         dataSource.updateSortIndicators(on: tableView)
+    }
+
+    /// Sizes and dates keep a fixed width that follows the font size. The name column takes the rest.
+    private func fitColumnsToFont() {
+        let font = ThemeManager.shared.currentTheme.numericFont(size: ThemeManager.shared.fontSize - 1)
+        let widths = [
+            "Size": FileListColumnMetrics.sizeWidth(font: font),
+            "Date": FileListColumnMetrics.dateWidth(font: font) + FileListRowMetrics.horizontalInset
+        ]
+        for column in tableView.tableColumns {
+            guard let width = widths[column.identifier.rawValue] else { continue }
+            column.minWidth = 0
+            column.maxWidth = width
+            column.width = width
+            column.minWidth = width
+        }
+        tableView.sizeToFit()
     }
 
     private func updateColumnHeaderColors() {

@@ -1,5 +1,204 @@
 # Changelog
 
+## 1.23.2 - 2026-12-31
+
+### Improvements
+
+- **One name for each thing** - Detours says server, preview and Try Again everywhere, where it also used to say remote, Quick Look and Retry.
+- If a file has changed on the server while you edited it, the question explains what each answer does. Keep Remote is now called Keep Server Copy.
+- The user guide starts with the keyboard, and the menu command follows in brackets.
+
+### Fixes
+
+- When Detours can't check for updates or install one, it says why and what you can do. It used to say "Update Error!" with a Cancel Update button.
+- Sizes and dates in the file list are no longer cut off when you choose a larger font.
+
+## 1.23.1 - 2026-12-31
+
+### Improvements
+
+- **New user guide** - It is shorter, starts with a first copy and shows the menu command for each task. You open it with Help > Detours User Guide.
+
+### Fixes
+
+- The button beside an SSH server looked like Eject but removed the server from the sidebar. It now shows a minus sign, and the menu says Remove from Sidebar.
+- The shortcut settings say correctly that Delete restores the original shortcut.
+
+## 1.23.0 - 2026-12-31
+
+### Improvements
+
+- **One window for network shares** - You sign in, choose a share and see any problem in the same Detours window. The separate macOS window for choosing a share no longer appears. A server with a single share opens it directly.
+- If a share is already connected, Detours opens it and shows no error.
+
+## 1.22.1 - 2026-12-30
+
+### Improvements
+
+- The introduction on GitHub shows the current app, with a clip of twelve things it does.
+
+## 1.22.0 - 2026-12-30
+
+### Features
+
+- **Updates inside Detours** - On its second start, Detours asks whether it may look for new versions once a day. It shows what changed and installs a new version when you agree. You can also choose Check for Updates in the Detours menu, or let new versions install when you quit.
+
+### Improvements
+
+- If you quit while files are being copied, Detours asks. It can finish and then quit, stop and quit, or stay open.
+
+### Fixes
+
+- Stopping the copy of a folder takes effect at once. Detours used to go on through all remaining files before it stopped.
+- Quitting during a copy no longer leaves a hidden, half-finished folder in the target.
+- The time left is right again when you copy a folder with many small files. Detours used to show hours for a copy of one minute.
+
+## 1.21.1 - 2026-12-30
+
+### Fixes
+
+- The preview no longer goes blank for a moment when you step through files on a server with the arrow keys. The last file stays in view until the next one is ready, for up to half a second.
+
+## 1.21.0 - 2026-12-30
+
+### Features
+
+- **7Z without another app** - Detours now includes 7-Zip. You can create and open 7Z archives, with a password too, and TAR.XZ archives without installing anything.
+- **Choose how a ZIP is protected** - Strong protection opens on a Mac and with apps such as 7-Zip. The older kind works on older systems, but the password is easy to crack. Detours remembers your choice.
+
+### Improvements
+
+- Messages say what happened, to which file and what to do next. Error codes and internal program text no longer appear.
+- If Detours cannot tell whether a change on a server was made, it asks you to check the files before you try again.
+- Menus and settings use plainer names. Server Operations is now Server Activity, and Restore session on launch is now Reopen tabs when Detours starts.
+
+### Fixes
+
+- If a network share has no Trash, Detours now explains why it cannot undo a copy.
+
+## 1.20.1 - 2026-12-30
+
+### Improvements
+
+- Windows servers respond much faster. A rename or a small copy took six to seven seconds and now takes less than one. You can keep browsing the server during a long copy.
+- During a long copy to, from or on a server, the status bar shows the file name, the size copied so far, a progress bar and a Cancel button.
+- Copying a single file to or from a server keeps its modification date.
+- You can open, preview and rename files on a Windows server when their path is longer than 260 characters.
+- Get Info and Quick Open tell you when they could not read every folder on a Windows server.
+- If the preview cannot show a file, it gives the reason inside its window, and you can go on with the arrow keys.
+- The path bar always shows the name of the current folder.
+
+### Fixes
+
+- Cmd-Z during a running change now waits for that change and undoes it. It used to undo the change before it.
+- A backslash in a new name no longer moves the file into another folder on a Windows server. Detours explains which names Windows does not allow and lets you correct them.
+- When you cancel a copy to a server, Detours removes the partial file and tells you that nothing was changed.
+- You can move read-only files on a Windows server to the Trash, and change only the capital letters of a name.
+- Detours says why it cannot open a folder, file or archive on a Windows server, for example because another program is using the file. It used to show internal error text.
+- Expanding a folder that you may not read now tells you so. It used to look empty.
+- On Linux and Mac servers, you can undo a rename even if you moved the file to the Trash and back in between.
+- After a crash, Detours closes its old server connections the next time it starts.
+- If a network share refuses your new password, the login window explains that macOS may still be sending the old one.
+
+## 1.20.0 - 2026-12-30
+
+### Features
+
+- **Find in Files searches as you type** - Matches appear after two characters. Press Down to move into the list and Space to read a document beside it, with the phrase highlighted. Return opens the document, on a server too, and Cmd-Return shows it in its folder.
+- **Find text in a preview** - Press Cmd-F while a PDF, Word document, spreadsheet, web page or text file is open in the preview. Use Cmd-G and Shift-Cmd-G to move between matches, or Shift-Cmd-F to search the whole folder for the same words.
+
+### Improvements
+
+- The sidebar headings are now SSH servers and Network shares instead of Remote hosts and File servers. You log in to an SSH server, and Detours works on it directly. A network share is a folder on another computer that macOS mounts like a disk. Menus and dialogs use the same names.
+- You can redo a copy, move, rename, duplicate or new item after undoing it, on the Mac and on servers. Redo used to work only for files you had moved to the Trash.
+- When an item already exists, press Escape or choose Stop to end the operation. You keep the files Detours has already copied.
+- Press Cmd-Delete or F8 to move files to the Trash. Delete on its own no longer does it.
+- You can enter the address of a network share without `smb://`. Recent Shares lists only addresses that worked.
+- If macOS does not let Detours look for servers on your network, the sidebar tells you. Click the message to open Privacy & Security in System Settings.
+- The preview tells you when a file is empty or damaged, and you can go on to the next file with the arrow keys.
+- You can close messages and dialogs with Escape, and the cursor starts in the field you need first.
+- Archive and Extract Here are now in the right-click menu on servers.
+- About Detours says why the app exists and links to the project.
+
+### Fixes
+
+- You can connect to a network share with a username and password again. Detours used to drop what you typed without a word. If the password is wrong, it now tells you and lets you try again.
+- Detours now saves the password for a network share when you ask it to, which never worked before. It asks for Touch ID or your Mac password each time it uses a saved one.
+- You can switch to another app while renaming a file and come back to it. When a name is not allowed, Detours says why and lets you correct it.
+- Detours could show the files of the wrong account when your SSH configuration had two entries for the same computer with different keys.
+- You can correct the name of an SSH server after a failed attempt. The message explains the problem in plain words.
+- If Detours cannot open a server, the pane gives the reason. It used to load forever.
+- Choosing the same dialog twice from the menu no longer leaves you with a dialog you cannot close.
+- Detours explains what is wrong with damaged archives and disk images, broken links and files you may not read. It used to ignore a damaged disk image.
+- Ejecting a disk no longer closes the folder of another disk with a similar name.
+- After you go back from a disk image, the image is selected again.
+- The result of an operation leaves the status bar when you select something or open another folder, so you can see the item count again. After a change on a server, it used to stay.
+
+## 1.19.1 - 2026-12-29
+
+### Fixes
+
+- Back and Forward now follow the folders you visit on a server, including folders opened from Quick Open and Find in Files. When you go back to a parent folder, Detours selects the folder or symbolic link you opened.
+- Quick Open and Find in Files now open below the top edge of shorter windows, so the menu bar no longer covers the search field.
+
+## 1.19.0 - 2026-12-29
+
+### Features
+
+- **Find in Files** - Press Cmd-Shift-F to search inside text files, PDFs, Word documents, Excel workbooks and PowerPoint presentations. You can also start from Quick Open or right-click a folder. Detours shows the first match in each file and how many times the phrase appears. On a server, the search runs there without downloading the files to your Mac.
+
+### Fixes
+
+- You can open folders on older Linux servers again, including Ubuntu 22.04, Debian 12 and Rocky Linux 9. The previous version required newer system libraries than these servers provide.
+
+## 1.18.11 - 2026-12-29
+
+### Improvements
+
+- Git marks keep their colour on a selected row. They used to turn white, so you could not tell a changed file from a new or staged one by colour.
+
+## 1.18.10 - 2026-12-29
+
+### Fixes
+
+- The preview in Settings > Appearance shows folders in the same colour as the file list. It used to show the blue macOS folders.
+
+## 1.18.9 - 2026-12-29
+
+### Fixes
+
+- When you save a server file in a Mac editor, the file stays selected in Detours. The selection could jump to the file below it.
+
+## 1.18.8 - 2026-12-29
+
+### Fixes
+
+- After you copy a folder structure, the status bar now reports that copy. It used to repeat the message of the operation before it, such as "Trashed 1 item".
+- The filter's counter includes the contents of open folders in the total. It could show more matches than items, such as "4 of 3".
+
+## 1.18.7 - 2026-12-28
+
+### Fixes
+
+- You can create and open encrypted 7Z archives again with the current version of 7-Zip. Detours used to wait ten seconds and give up.
+- When a connection drops during a copy to a server, Detours now says that the transfer stopped before the whole file arrived. The message used to end with an internal code word.
+- Clicking a folder in a server's path bar now updates the name on the tab.
+- After you drag a tab to the other pane, that pane becomes active. The keyboard and the highlight used to end up on different sides.
+
+## 1.18.6 - 2026-12-23
+
+### Fixes
+
+- F5, F6 and Paste now use the selected folder even when you just created it or Detours restored the selection.
+- New File and New Folder follow the same rule. With several items selected, all five commands use the open folder.
+
+## 1.18.5 - 2026-12-20
+
+### Keyboard shortcuts
+
+- In the file list, press Option-Left for the previous tab or Option-Right for the next tab in the active pane. Ctrl-Shift-Tab and Ctrl-Tab still work.
+- To expand a folder and all its subfolders, press Shift-Option-Right. To collapse them, press Shift-Option-Left.
+
 ## 1.18.4 - 2026-12-17
 
 ### Fixes

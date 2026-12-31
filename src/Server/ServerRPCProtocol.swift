@@ -1,3 +1,4 @@
+import DetoursProcess
 import Foundation
 import RemoteOperationSupport
 
@@ -49,6 +50,7 @@ enum ServerRPCMessage {
     case readSymlink(path: ServerRemotePath)
     case folderSize(path: ServerRemotePath)
     case gitStatus(directory: ServerRemotePath)
+    case searchContents(ContentSearchRequest)
     case find(query: Data, cap: Int64)
     case symlink(path: ServerRemotePath, targetPath: ServerRemotePath)
 
@@ -113,6 +115,8 @@ enum ServerRPCMessage {
                 expectedByteCount: try reader.readInt64(),
                 maximumRPCBytes: try reader.readInt64()
             )
+        case 25:
+            self = .searchContents(try ContentSearchRequest(root: reader.readData(), query: reader.readString(), includeHidden: reader.readBool()))
         case 22:
             self = .find(query: try reader.readData(), cap: try reader.readInt64())
         case 23:

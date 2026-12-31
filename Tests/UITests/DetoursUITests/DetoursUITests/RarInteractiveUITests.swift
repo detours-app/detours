@@ -19,6 +19,8 @@ final class RarInteractiveUITests: BaseUITest {
         var scenario: String?
         var sentinel: String?
         var frames: Int?
+        var toKind: String?
+        var toIndex: Int?
     }
 
     override var navigatesToLocalFixtureInSetUp: Bool { false }
@@ -66,17 +68,40 @@ final class RarInteractiveUITests: BaseUITest {
         case "snapshot", "finish": return command.action
         case "click", "doubleClick", "rightClick":
             let target = try element(command)
-            XCTAssertTrue(target.waitForExistence(timeout: 3), "Missing interactive target")
+            guard target.waitForExistence(timeout: 3) else { return "MISSING " + (command.target ?? "target") }
+            // Tab labels report that they cannot be clicked, so every click goes to the middle of the control.
+            let middle = target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
             XCUIElement.perform(withKeyModifiers: modifiers(command)) {
                 switch command.action {
-                case "doubleClick": target.doubleClick()
-                case "rightClick": target.rightClick()
-                default: target.click()
+                case "doubleClick": middle.doubleClick()
+                case "rightClick": middle.rightClick()
+                default: middle.click()
                 }
             }
+        case "drag":
+            let source = try element(command)
+            var end = command
+            end.target = command.destination
+            end.kind = command.toKind ?? command.kind
+            end.index = command.toIndex
+            let target = try element(end)
+            guard source.waitForExistence(timeout: 3) else { return "MISSING " + (command.target ?? "source") }
+            guard target.waitForExistence(timeout: 3) else { return "MISSING " + (end.target ?? "destination") }
+            XCUIElement.perform(withKeyModifiers: modifiers(command)) {
+                let middle = CGVector(dx: 0.5, dy: 0.5)
+                // macOS 27 posts no mouse events for press(forDuration:thenDragTo:); click delivers them.
+                source.coordinate(withNormalizedOffset: middle).click(
+                    forDuration: 0.5, thenDragTo: target.coordinate(withNormalizedOffset: middle),
+                    withVelocity: .slow, thenHoldForDuration: 1.0
+                )
+            }
+        case "diskPassword":
+            return answerDiskImagePassword(try XCTUnwrap(command.text))
+        case "typeText":
+            app.typeText(try XCTUnwrap(command.text))
         case "type":
             let target = try element(command)
-            XCTAssertTrue(target.waitForExistence(timeout: 3))
+            guard target.waitForExistence(timeout: 3) else { return "MISSING " + (command.target ?? "field") }
             target.click()
             target.typeKey("a", modifierFlags: .command)
             target.typeText(try XCTUnwrap(command.text))
@@ -85,13 +110,19 @@ final class RarInteractiveUITests: BaseUITest {
             let keys: [String: XCUIKeyboardKey] = [
                 "return": .return, "escape": .escape, "up": .upArrow,
                 "down": .downArrow, "left": .leftArrow, "right": .rightArrow, "tab": .tab,
+                "delete": .delete, "home": .home, "end": .end, "pageUp": .pageUp, "pageDown": .pageDown,
+                "F2": .F2, "F5": .F5, "F6": .F6, "F7": .F7, "F8": .F8,
             ]
+            guard keys[name] != nil || name.count == 1 else { return "MISSING key " + name }
             app.typeKey(keys[name] ?? XCUIKeyboardKey(rawValue: name), modifierFlags: modifiers(command))
         case "menu":
             app.menuBars.menuBarItems[try XCTUnwrap(command.kind)].click()
             let item = app.menuItems[try XCTUnwrap(command.target)]
-            XCTAssertTrue(item.waitForExistence(timeout: 3))
-            XCTAssertTrue(item.isEnabled)
+            // A greyed-out command is a finding, not the end of the session.
+            guard item.waitForExistence(timeout: 3), item.isEnabled else {
+                app.typeKey(.escape, modifierFlags: [])
+                return "MISSING " + (command.target ?? "menu item")
+            }
             item.click()
         case "fixture":
             try performFixtureMutation(action: try XCTUnwrap(command.target),
@@ -121,6 +152,7 @@ final class RarInteractiveUITests: BaseUITest {
         case "password": query = app.secureTextFields
         case "menuItem": query = app.menuItems
         case "outline": query = app.outlines
+        case "any": query = app.descendants(matching: .any)
         case "row":
             let outline = app.outlines.matching(identifier: "fileListOutlineView")
                 .element(boundBy: command.index ?? 0)

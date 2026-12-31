@@ -10,7 +10,8 @@ enum WindowsFindScripts {
         $deadline = [DateTime]::UtcNow.AddSeconds(20)
 
         function Normalize-Path([string]$Path) {
-            [System.IO.Path]::GetFullPath($Path).TrimEnd([System.IO.Path]::DirectorySeparatorChar)
+            if ($Path.StartsWith('\\?\')) { $Path = $Path.Substring(4) }
+            $Path.TrimEnd([System.IO.Path]::DirectorySeparatorChar)
         }
 
         function Test-IsUnderOrSame([string]$Path, [string]$Parent) {
@@ -21,10 +22,9 @@ enum WindowsFindScripts {
                 $normalizedPath.StartsWith($normalizedParent + [System.IO.Path]::DirectorySeparatorChar, $comparison)
         }
 
-        $active = Get-Item -LiteralPath $Arguments.root -Force
-        $activePath = if ($active.PSIsContainer) { $active.FullName } else { $active.DirectoryName }
+        $activePath = $Arguments.root
         $driveRoot = [System.IO.Path]::GetPathRoot($activePath)
-        $root = Get-Item -LiteralPath $activePath -Force
+        $root = [IO.DirectoryInfo]::new('\\?\' + $activePath)
         $noiseRoots = @(
             (Join-Path -Path $driveRoot -ChildPath 'Windows'),
             (Join-Path -Path $driveRoot -ChildPath 'Program Files'),
@@ -46,24 +46,28 @@ enum WindowsFindScripts {
             return $false
         }
 
+        $skipped = $false
         $results = [System.Collections.Generic.List[object]]::new()
         $stack = [System.Collections.Generic.Stack[System.IO.DirectoryInfo]]::new()
         $stack.Push([System.IO.DirectoryInfo]$root.FullName)
         while ($stack.Count -gt 0 -and $results.Count -lt $cap -and [DateTime]::UtcNow -lt $deadline) {
             $directory = $stack.Pop()
-            $children = @(Get-ChildItem -LiteralPath $directory.FullName -Force -ErrorAction SilentlyContinue)
+            try { $children = $directory.GetFileSystemInfos() } catch { $skipped = $true; continue }
             foreach ($child in $children) {
                 if ($results.Count -ge $cap -or [DateTime]::UtcNow -ge $deadline) { break }
                 if ($child.Name.IndexOf($query, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) {
                     $results.Add([pscustomobject]@{
                         FullName = $child.FullName
-                        PSIsContainer = [bool]$child.PSIsContainer
+                        PSIsContainer = [bool]($child -is [IO.DirectoryInfo])
                     })
                 }
-                if ($child.PSIsContainer -and -not (Test-ShouldPrune -Directory $child.FullName)) {
+                if (($child -is [IO.DirectoryInfo]) -and -not ($child.Attributes -band [IO.FileAttributes]::ReparsePoint) -and -not (Test-ShouldPrune -Directory $child.FullName)) {
                     $stack.Push([System.IO.DirectoryInfo]$child.FullName)
                 }
             }
+        }
+        if ($skipped -or [DateTime]::UtcNow -ge $deadline) {
+            $results.Add([pscustomobject]@{ Warning = if ($skipped) { 'skipped' } else { 'timeout' } })
         }
         $results
         """#
@@ -72,15 +76,20 @@ enum WindowsFindScripts {
     static let gitStatus = PowerShellScript.prelude(
         operationBody: #"""
         param($Arguments)
+        $folder = [IO.DirectoryInfo]::new($Arguments.path)
+        while ($folder -and -not (Test-Path -LiteralPath (Join-Path $folder.FullName '.git'))) {
+            $folder = $folder.Parent
+        }
+        if (-not $folder) { return @() }
         $git = Get-Command -Name 'git.exe', 'git' -CommandType Application -ErrorAction SilentlyContinue |
             Select-Object -First 1
         if ($null -eq $git) { return @() }
 
         $rootOutput = & $git.Source -C $Arguments.path rev-parse --show-toplevel 2>$null
-        if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($rootOutput)) { return @() }
+        if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($rootOutput)) { throw 'Git status unavailable' }
         $gitRoot = ([string]$rootOutput).Trim()
         $statusOutput = & $git.Source -C $Arguments.path status --porcelain=v1 2>$null
-        if ($LASTEXITCODE -ne 0) { return @() }
+        if ($LASTEXITCODE -ne 0) { throw 'Git status unavailable' }
 
         function Convert-GitQuotedName([string]$Name) {
             if ($Name.Length -lt 2 -or -not ($Name.StartsWith('"') -and $Name.EndsWith('"'))) {

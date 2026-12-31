@@ -2,7 +2,9 @@ import Foundation
 
 extension FileOperationQueue {
     func performAsyncUndo(using undoManager: UndoManager?, _ work: @escaping @MainActor () async throws -> Void) {
+        quickOperationCount += 1
         let task = Task { @MainActor in
+            defer { self.quickOperationCount -= 1 }
             do {
                 try await work()
             } catch {

@@ -53,7 +53,7 @@ final class FolderExpansionTests: XCTestCase {
         XCTAssertNil(item.children, "Children property should remain nil for files")
     }
 
-    func testFileItemLoadChildrenEnumerationErrorReturnsLoadedEmptyState() throws {
+    func testFileItemLoadChildrenEnumerationErrorReportsFailureAndAllowsRetry() throws {
         let tempFile = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString)
         try Data().write(to: tempFile)
@@ -70,9 +70,12 @@ final class FolderExpansionTests: XCTestCase {
             icon: NSImage()
         )
 
-        XCTAssertEqual(item.loadChildren(showHidden: false)?.count, 0)
-        XCTAssertNotNil(item.children)
-        XCTAssertEqual(item.children?.count, 0)
+        var failures = [Error]()
+        for _ in 0..<2 {
+            XCTAssertNil(item.loadChildren(showHidden: false, onFailure: { failures.append($0) }))
+            XCTAssertNil(item.children)
+        }
+        XCTAssertEqual(failures.count, 2)
     }
 
     // MARK: - MultiDirectoryWatcher Tests

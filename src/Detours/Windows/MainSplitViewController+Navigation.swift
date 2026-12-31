@@ -39,6 +39,40 @@ extension MainSplitViewController {
         activePane.selectedTab?.fileListViewController.canOpenInSystemPreview ?? false
     }
 
+    var contentSearchRoot: Location? {
+        guard let tab = activePane.selectedTab else { return nil }
+        let list = tab.fileListViewController
+        let root = list.currentRemoteLocation ?? .local(tab.currentDirectory)
+        guard ContentSearchSession.enabled(root: root, shared: list.isSharedTopLevelView,
+                                           windows: list.currentRemoteHost?.kind == .windows) else { return nil }
+        return root
+    }
+
+    func findInFiles(phrase: String? = nil, folder: Location? = nil, source: FileListViewController? = nil) {
+        guard let window = view.window, let root = folder ?? contentSearchRoot,
+              let list = source ?? activePane.selectedTab?.fileListViewController else { return }
+        let host: RemoteHost?
+        let provider: (any FileProvider)?
+        switch root {
+        case .local:
+            host = nil
+            provider = LocalFileProvider.shared
+        case .remote(let id, _):
+            guard let remote = list.currentRemoteHost, remote.id == id else { return }
+            host = remote
+            provider = list.currentRemoteProvider
+        }
+        let scope = ContentSearchController.Scope(root: root, host: host, provider: provider, hidden: list.dataSource.showHiddenFiles)
+        contentSearchController.show(in: window, scope: scope, phrase: phrase) { [weak self] location, service in
+            switch location {
+            case .local(let url):
+                self?.revealItemInActivePane(folder: url.deletingLastPathComponent(), itemToSelect: url)
+            case .remote:
+                self?.revealRemoteLocationInActivePane(location, isDirectory: false, host: host, provider: service)
+            }
+        }
+    }
+
     @objc func quickOpen(_ sender: Any?) {
         showQuickNav()
     }
@@ -68,6 +102,8 @@ extension MainSplitViewController {
             in: window,
             scope: scope,
             searchRoots: searchRoots,
+            contentFolder: contentSearchRoot?.lastPathComponent,
+            startContentSearch: { [weak self] query in self?.findInFiles(phrase: query) },
             onNavigate: { [weak self] url in
                 self?.navigateActivePane(to: url)
             },
@@ -85,11 +121,11 @@ extension MainSplitViewController {
     private func quickNavScope(for fileList: FileListViewController?) -> QuickNavScope {
         guard let fileList,
               case .remote(let hostID, _)? = fileList.currentRemoteLocation,
-              let host = fileList.currentRemoteHost,
-              let provider = fileList.currentRemoteProvider else {
+              let host = fileList.currentRemoteHost else {
             return .local
         }
-        let isConnected = RemoteConnectionStateStore.shared.state(for: hostID) == .connected
+        let provider = fileList.currentRemoteProvider
+        let isConnected = provider != nil && RemoteConnectionStateStore.shared.state(for: hostID) == .connected
         return .remote(
             host: host,
             provider: provider,
@@ -100,10 +136,11 @@ extension MainSplitViewController {
 
     /// Open a remote Quick Open result in the active tab (A5): a file navigates to its containing
     /// folder and selects it; a folder is entered directly.
-    private func revealRemoteLocationInActivePane(_ location: Location, isDirectory: Bool) {
+    private func revealRemoteLocationInActivePane(_ location: Location, isDirectory: Bool,
+                                                  host: RemoteHost? = nil, provider: (any FileProvider)? = nil) {
         guard let fileList = activePane.selectedTab?.fileListViewController,
-              let host = fileList.currentRemoteHost,
-              let provider = fileList.currentRemoteProvider,
+              let host = host ?? fileList.currentRemoteHost,
+              let provider = provider ?? fileList.currentRemoteProvider,
               case .remote(let hostID, let path) = location,
               hostID == host.id else {
             return
@@ -152,7 +189,7 @@ extension MainSplitViewController {
     private func mountAndNavigate(_ url: URL) {
         Task {
             guard let mountPoint = await FileOpenHelper.openAndMount(url) else { return }
-            activePane.navigate(to: mountPoint)
+            activePane.navigate(to: mountPoint, returningTo: url)
             FrecencyStore.shared.recordVisit(mountPoint)
             if let tableView = activePane.selectedTab?.fileListViewController.tableView {
                 view.window?.makeFirstResponder(tableView)
@@ -193,6 +230,8 @@ extension MainSplitViewController {
         guard let removed = fromPane.removeTab(tab) else { return }
         fromPane.selectTab(at: fromPane.selectedTabIndex)
         toPane.insertTab(removed, at: atIndex)
+        setActivePaneFromChild(toPane)
+        view.window?.makeFirstResponder(removed.fileListViewController.tableView)
     }
 
     func moveItems(_ items: [Location], toOtherPaneFrom pane: PaneViewController) {
@@ -202,9 +241,7 @@ extension MainSplitViewController {
 
     func copyItems(_ items: [Location], toOtherPaneFrom pane: PaneViewController) {
         guard !items.isEmpty else { return }
-        if !transferItems(items, operation: .copy, toOtherPaneFrom: pane) {
-            NSSound.beep()
-        }
+        transferItems(items, operation: .copy, toOtherPaneFrom: pane)
     }
 
     /// One copy or move into the other pane's effective destination: the
@@ -221,7 +258,10 @@ extension MainSplitViewController {
     ) -> Bool {
         let destinationPane = otherPane(from: sourcePane)
         guard let destination = destinationPane.effectiveDestinationLocation,
-              let destinationList = destinationPane.selectedTab?.fileListViewController else { return false }
+              let destinationList = destinationPane.selectedTab?.fileListViewController else {
+            FileOperationQueue.shared.presentError(FileItemOpeningError.noDestination)
+            return false
+        }
         let destinationEpoch = destinationList.refreshScheduler.epoch
         let sourceList = operation == .move ? sourcePane.selectedTab?.fileListViewController : nil
         let sourceEpoch = sourceList?.refreshScheduler.epoch
@@ -429,6 +469,7 @@ extension MainSplitViewController {
     }
 
     func handleSystemDefinedEvent(_ event: NSEvent) -> Bool {
+        guard viewIfLoaded?.window?.attachedSheet == nil else { return false }
         guard let keyCode = SystemMediaKey.keyCodeIfKeyDown(from: event) ?? SystemMediaKey.keyCode(from: event),
               SystemMediaKey.isCopyKeyCode(keyCode) else { return false }
 
@@ -444,6 +485,15 @@ extension MainSplitViewController {
     }
 
     func handleGlobalKeyDown(_ event: NSEvent) -> Bool {
+        guard viewIfLoaded?.window?.attachedSheet == nil else { return false }
+        if DismissibleWindow.isDismissKey(event), let window = event.window {
+            for pane in [leftPane, rightPane] {
+                guard let popover = pane.detailPopover, popover.isShown,
+                      window === popover.contentViewController?.view.window || window === viewIfLoaded?.window else { continue }
+                pane.closeDetailPopover()
+                return true
+            }
+        }
         if event.specialKey == .f5 || event.keyCode == SystemMediaKey.f5KeyCode {
             copySelectedItemsToOtherPane()
             return true

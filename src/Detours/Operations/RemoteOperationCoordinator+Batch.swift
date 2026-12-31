@@ -26,8 +26,7 @@ extension RemoteOperationCoordinator {
         for planned in plan {
             let saved = try snapshot(operation)
             if saved.record.cancellationRequested || Task.isCancelled {
-                try await cancel(operation)
-                break
+                return try await finishCancellation(operation)
             }
             if planned.preflightFailure == .disconnected { break }
             if planned.preflightFailure != nil { continue }
@@ -37,6 +36,9 @@ extension RemoteOperationCoordinator {
                 return receipt.contentVerified && !receipt.effects.isEmpty && !item.result.contactLost
             }) else { continue }
             let result = try await perform(planned.intent, hostID: planned.hostID, work: planned.work)
+            if Task.isCancelled || result.cancellationRequested {
+                return try await finishCancellation(operation)
+            }
             if result.outcome == .unknown {
                 // A request error may have a conclusive failed-unchanged host receipt. Only that
                 // evidence permits the next item; an ambiguous or newly discovered commit stops.
@@ -51,6 +53,28 @@ extension RemoteOperationCoordinator {
             if result.shouldStopBatch { break }
         }
         return try snapshot(operation)
+    }
+
+    private func finishCancellation(_ operation: UUID) async throws -> RemoteOperationStore.Snapshot {
+        // The transfer task has already been cancelled. Verification needs its own lifetime.
+        try await Task {
+            do { try await cancel(operation) } catch {
+                Self.logger.error("Could not confirm the cancellation request")
+            }
+            for item in try snapshot(operation).items where !item.sent.isEmpty && ![.committed, .failedUnchanged, .partial].contains(item.outcome) {
+                let deadline = ContinuousClock.now.advanced(by: .seconds(15))
+                do {
+                    repeat {
+                        let checked = try await checkResult(item.identity.id)
+                        if checked.receipt?.phase == .terminal || checked.outcome == .committed { break }
+                        try await Task.sleep(for: .milliseconds(150))
+                    } while ContinuousClock.now < deadline
+                } catch {
+                    Self.logger.error("Could not verify the stopped server operation")
+                }
+            }
+            return try snapshot(operation)
+        }.value
     }
 
     private func persistPlan(_ plan: [PlannedItem], operation: UUID) async throws {

@@ -154,12 +154,12 @@ extension FolderExpansionUITests {
         XCTAssertEqual(selectedName, "FolderA", "Selection should move to FolderA")
     }
 
-    /// Select FolderA (collapsed), press Option-Right, verify FolderA and SubfolderA1 both expand
-    func testOptionRightRecursiveExpand() throws {
+    /// Select FolderA (collapsed), press Shift-Option-Right, verify FolderA and SubfolderA1 both expand
+    func testShiftOptionRightRecursiveExpand() throws {
         selectRow(named: "FolderA")
 
-        // Press Option-Right
-        pressKey(.rightArrow, modifiers: .option)
+        // Press Shift-Option-Right
+        pressKey(.rightArrow, modifiers: [.shift, .option])
 
         // Verify recursive expansion
         sleep(1)
@@ -167,17 +167,17 @@ extension FolderExpansionUITests {
         XCTAssertTrue(waitForRow(named: "file.txt", timeout: 2), "file.txt should exist (nested expand)")
     }
 
-    /// With FolderA tree expanded, select FolderA, press Option-Left, verify all collapse
-    func testOptionLeftRecursiveCollapse() throws {
+    /// With FolderA tree expanded, select FolderA, press Shift-Option-Left, verify all collapse
+    func testShiftOptionLeftRecursiveCollapse() throws {
         // First expand everything
         selectRow(named: "FolderA")
-        pressKey(.rightArrow, modifiers: .option)
+        pressKey(.rightArrow, modifiers: [.shift, .option])
         sleep(1)
         XCTAssertTrue(waitForRow(named: "file.txt", timeout: 2), "file.txt should exist after recursive expand")
 
-        // Select FolderA and press Option-Left
+        // Select FolderA and press Shift-Option-Left
         selectRow(named: "FolderA")
-        pressKey(.leftArrow, modifiers: .option)
+        pressKey(.leftArrow, modifiers: [.shift, .option])
 
         // Verify all collapsed
         sleep(1)

@@ -11,16 +11,19 @@ extension FileListResponderTests {
             let parent = root.appendingPathComponent("planning")
             let file = FileItem(name: "retest-plan.md", location: parent.appendingPathComponent("retest-plan.md"),
                                 isDirectory: false, size: 1, dateModified: Date(), icon: NSImage())
-            let other = FileItem(name: "README.md", location: root.appendingPathComponent("README.md"),
-                                 isDirectory: false, size: 1, dateModified: Date(), icon: NSImage())
+            let other = FileItem(name: "planning", location: parent,
+                                 isDirectory: true, size: 0, dateModified: Date(), icon: NSImage())
             let controller = remotePasteController(root: root, items: [file, other])
             if case .local(let url) = root {
                 controller.currentRemoteLocation = nil
                 controller.currentDirectory = url
             }
             for origin in [FileListSelectionOrigin.user, .automatic, .restored, .operationResult] {
-                controller.tableView.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false, origin: origin)
-                XCTAssertEqual(controller.effectivePasteDestinationLocation, parent, "\(root), \(origin)")
+                for item in [file, other] {
+                    let row = controller.tableView.row(forItem: item)
+                    controller.tableView.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false, origin: origin)
+                    XCTAssertEqual(controller.effectivePasteDestinationLocation, parent, "\(root), \(origin)")
+                }
             }
             controller.tableView.selectRowIndexes(IndexSet([0, 1]), byExtendingSelection: false, origin: .user)
             XCTAssertEqual(controller.effectivePasteDestinationLocation, root)
@@ -64,7 +67,7 @@ extension FileListResponderTests {
                 byExtendingSelection: false,
                 origin: origin
             )
-            XCTAssertEqual(controller.effectivePasteDestinationLocation, root)
+            XCTAssertEqual(controller.effectivePasteDestinationLocation, folderA.location)
         }
 
         controller.tableView.selectRowIndexes(

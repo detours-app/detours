@@ -130,7 +130,7 @@ final class PreviewWindowUITests: BaseUITest {
     func testClickingAPDFThumbnailTurnsPagesInsteadOfFiles() throws {
         let pdfName = "zzz-r.pdf"
         let nextName = "zzz-s.log"
-        try writePDF(named: pdfName, pageCount: 3)
+        try writePDF(named: pdfName)
         try performFixtureMutation(action: "write", relativePath: nextName, contents: body("NEXT"))
 
         let outline = app.fileListOutlineView
@@ -142,21 +142,24 @@ final class PreviewWindowUITests: BaseUITest {
 
         let preview = app.windows[pdfName]
         XCTAssertTrue(preview.existsOrWait(timeout: 15), "The PDF should open; windows were \(windowTitles())")
-        attachScreenshot("First page before any click", of: preview)
+        assertPage(.first, in: preview, after: "opening")
 
         // The thumbnail strip is 110 points wide on the window's left edge, below the titlebar.
         // PDFKit does not expose it to accessibility by identifier, so it is clicked by position.
         let topLeft = preview.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
         topLeft.withOffset(CGVector(dx: 55, dy: 100)).click()
         pressKey(.downArrow)
+        assertPage(.second, in: preview, after: "first Down")
         pressKey(.downArrow)
+        assertPage(.third, in: preview, after: "second Down")
 
         XCTAssertFalse(
             app.windows[nextName].existsOrWait(timeout: 3),
             "After a thumbnail click, Down must turn pages, not move to \(nextName)"
         )
         XCTAssertTrue(preview.exists, "The PDF stays in the preview; windows were \(windowTitles())")
-        attachScreenshot("Third page after thumbnail click and two Down presses", of: preview)
+        pressKey(.upArrow)
+        assertPage(.second, in: preview, after: "Up")
 
         preview.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5)).click()
         pressKey(.downArrow)
@@ -169,19 +172,51 @@ final class PreviewWindowUITests: BaseUITest {
         pressKey(.escape)
     }
 
-    /// Each page carries its number in large type, so a screenshot shows which page is on screen.
-    private func writePDF(named name: String, pageCount: Int) throws {
+    private enum SamplePage: Int, CaseIterable {
+        case first = 1, second, third
+
+        var color: NSColor {
+            switch self {
+            case .first: return .red
+            case .second: return .green
+            case .third: return .blue
+            }
+        }
+    }
+
+    /// Sample the page above its label, away from the thumbnail strip and window chrome.
+    private func assertPage(_ page: SamplePage, in preview: XCUIElement, after action: String) {
+        var sample = "no sample"
+        let visible = waitForCondition(timeout: 5) {
+            guard preview.exists,
+                  let bitmap = NSBitmapImageRep(data: preview.screenshot().pngRepresentation),
+                  let pixel = bitmap.colorAt(x: bitmap.pixelsWide * 3 / 5, y: bitmap.pixelsHigh / 3)?
+                    .usingColorSpace(.sRGB) else { return false }
+            var channels = [pixel.redComponent, pixel.greenComponent, pixel.blueComponent]
+            sample = channels.description
+            // Color conversion can mix in other channels. Each page has a distinct dominant color.
+            let primary = channels.remove(at: page.rawValue - 1)
+            return primary > 0.6 && primary - (channels.max() ?? 0) > 0.4
+        }
+        if preview.exists {
+            attachScreenshot("PDF after \(action)", of: preview)
+        }
+        print("PDF after \(action) sampled RGB \(sample)")
+        XCTAssertTrue(visible, "Expected page \(page.rawValue) after \(action), sampled RGB \(sample)")
+    }
+
+    private func writePDF(named name: String) throws {
         let staged = FileManager.default.temporaryDirectory.appendingPathComponent(name)
         var mediaBox = CGRect(x: 0, y: 0, width: 612, height: 792)
         let context = try XCTUnwrap(CGContext(staged as CFURL, mediaBox: &mediaBox, nil))
-        for page in 1...pageCount {
+        for page in SamplePage.allCases {
             context.beginPDFPage(nil)
             NSGraphicsContext.saveGraphicsState()
             NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
-            NSColor.white.setFill()
+            page.color.setFill()
             mediaBox.fill()
             let label = NSAttributedString(
-                string: "Page \(page)",
+                string: "Page \(page.rawValue)",
                 attributes: [.font: NSFont.boldSystemFont(ofSize: 96), .foregroundColor: NSColor.black]
             )
             label.draw(at: NSPoint(x: 120, y: 360))

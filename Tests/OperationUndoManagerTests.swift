@@ -6,6 +6,26 @@ import XCTest
 final class OperationUndoManagerTests: XCTestCase {
     private enum ReverseError: Error { case refused }
 
+    func testPendingLocalChangeCannotUndoAnEarlierRenameOnFailureOrSuccess() async throws {
+        let root = try createTempDirectory()
+        defer { cleanupTempDirectory(root) }
+        let source = try createTestFile(in: root, name: "first")
+        let history = OperationUndoManager()
+        let queue = FileOperationQueue.shared
+        let second = try await queue.rename(item: .local(source), to: "second", undoManager: history)
+        await OperationUndoManager.tracking(history) { history.undo() }
+        XCTAssertTrue(FileManager.default.fileExists(atPath: second.path))
+        let deletion = Task { try await queue.delete(items: [second], undoManager: history) }
+        let deadline = ContinuousClock.now.advanced(by: .seconds(2))
+        while history.undoMenuItemTitle != "Undo" && ContinuousClock.now < deadline { await Task.yield() }
+        XCTAssertEqual(history.undoMenuItemTitle, "Undo")
+        history.undo()
+        try await deletion.value
+        try await XCTUnwrap(history.lastExecution).value
+        XCTAssertTrue(FileManager.default.fileExists(atPath: second.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: source.path))
+    }
+
     func testNativeGroupDrainsAllReversalsBeforeReturningFailure() async throws {
         let manager = OperationUndoManager()
         manager.groupsByEvent = false

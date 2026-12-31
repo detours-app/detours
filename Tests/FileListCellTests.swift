@@ -76,6 +76,21 @@ final class FileListCellTests: XCTestCase {
         }
     }
 
+    func testSizeAndDateFitAtEveryFontSize() {
+        for size in 10...16 {
+            let font = ThemeManager.shared.currentTheme.numericFont(size: CGFloat(size - 1))
+            for (text, width) in [
+                ("368.0 KB", FileListColumnMetrics.sizeWidth(font: font)),
+                ("999.9 MB", FileListColumnMetrics.sizeWidth(font: font)),
+                ("30. Nov 23:59", FileListColumnMetrics.dateWidth(font: font))
+            ] {
+                let label = NSTextField(labelWithString: text)
+                label.font = font
+                XCTAssertLessThanOrEqual(label.intrinsicContentSize.width + 2 * FileListRowMetrics.cellPadding, width, "\(text) at \(size) px")
+            }
+        }
+    }
+
     func testDropTargetAndCutStatesAreVisibleAndAccessible() throws {
         let hostID = UUID()
         let location = Location.remote(hostID: hostID, path: "/Pending.txt")
@@ -158,19 +173,18 @@ final class FileListCellTests: XCTestCase {
         XCTAssertNil(cleanMark.toolTip)
         XCTAssertEqual(cleanCell.accessibilityLabel(), "Budget-2026.xlsx")
 
-        // Active teal selection: white marks
-        for theme in [Theme.light, Theme.dark] {
-            for (status, _) in labels {
-                XCTAssertEqual(FileListCell.gitMarkColor(for: status, theme: theme, selection: .active), .white)
-            }
-        }
-        // System accents: AppKit's own selection text, or black where white is unreadable
-        let blue = NSColor(hex: "#0064E1")
-        let blueTheme = Theme.resolve(isDark: false, increaseContrast: false, accent: .system(accent: blue, selectionFill: blue, selectionText: .white))
-        XCTAssertEqual(FileListCell.gitMarkColor(for: .staged, theme: blueTheme, selection: .active), .white)
+        // Active selection: the same colour as on every other row, whatever the accent
         let yellow = NSColor(hex: "#E1AC15")
         let yellowTheme = Theme.resolve(isDark: false, increaseContrast: false, accent: .system(accent: yellow, selectionFill: yellow, selectionText: .white))
-        XCTAssertEqual(FileListCell.gitMarkColor(for: .staged, theme: yellowTheme, selection: .active), .black)
+        for theme in [Theme.light, Theme.dark, yellowTheme] {
+            for (status, _) in labels {
+                XCTAssertEqual(
+                    FileListCell.gitMarkColor(for: status, theme: theme, selection: .active),
+                    FileListCell.gitMarkColor(for: status, theme: theme, selection: .none)
+                )
+            }
+        }
+        XCTAssertEqual(FileListCell.gitMarkColor(for: .modified, theme: Theme.dark, selection: .active), Theme.dark.gitModified)
         // Inactive selection: the git token where it reaches 3:1 on the grey fill, text primary where it does not
         XCTAssertEqual(FileListCell.gitMarkColor(for: .modified, theme: Theme.light, selection: .inactive), Theme.light.gitModified)
         XCTAssertEqual(FileListCell.gitMarkColor(for: .untracked, theme: Theme.light, selection: .inactive), Theme.light.textPrimary)
@@ -181,6 +195,8 @@ final class FileListCellTests: XCTestCase {
         for selection in [RowSelectionState.active, .inactive, .none] {
             cell.rowSelectionState = selection
             XCTAssertEqual(mark.color, FileListCell.gitMarkColor(for: .modified, theme: currentTheme, selection: selection), "selection \(selection)")
+            let backing = try XCTUnwrap(cell.subviews.first { $0.constraints.contains { $0.constant == GitMarkView.backingSize } })
+            XCTAssertEqual(backing.isHidden, selection != .active, "Only an active selection needs the disc behind the mark")
         }
     }
 
@@ -221,6 +237,19 @@ final class FileListCellTests: XCTestCase {
                 XCTAssertEqual(try iconPixels(rowIcon), try iconPixels(workspaceIcon), "\(name) row icon is the workspace icon")
                 XCTAssertEqual(try iconPixels(quickNavIcon), try iconPixels(workspaceIcon), "\(name) Quick Nav icon is the workspace icon")
             }
+        }
+    }
+
+    func testAppearancePreviewFoldersTakeAccent() throws {
+        let theme = Theme.currentSnapshot()
+        let accentHue = try XCTUnwrap(theme.accent.usingColorSpace(.deviceRGB)).hueComponent
+        for isSelected in [true, false] {
+            let row = FileRowPreview(
+                name: "Projects", isDirectory: true, isSelected: isSelected, isStriped: false,
+                dateString: "", theme: theme, fontSize: 13, density: .compact
+            )
+            let hue = try XCTUnwrap(meanOpaqueHue(row.icon))
+            XCTAssertLessThan(abs(hue - accentHue), 0.04, "Settings shows folders in the file list's colour, selected \(isSelected)")
         }
     }
 

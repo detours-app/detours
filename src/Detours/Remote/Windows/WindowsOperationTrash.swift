@@ -142,7 +142,7 @@ extension WindowsOperationScripts {
             $receipt.recovery = @(Get-WindowsTrashReference $Context $location)
             Save-WindowsReceipt $Context $receipt
         } catch {
-            Finish-WindowsTrashFailure $Context $_.Exception.Message $moveAttempted
+            Finish-WindowsTrashFailure $Context (Get-DetoursFailure $_ $source) $moveAttempted
         }
     }
     """#

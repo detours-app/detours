@@ -2,7 +2,9 @@ import Foundation
 
 enum SSHConnectionFailureReason: Equatable, Sendable {
     case authentication(String)
+    case missingHome(String)
     case hostKeyChanged
+    case hostKeyUnverified
     case processExited(Int32)
     case timedOut
     case transport(String)
@@ -10,20 +12,40 @@ enum SSHConnectionFailureReason: Equatable, Sendable {
 }
 
 extension SSHConnectionFailureReason {
-    var displayMessage: String {
+    var displayMessage: String { displayMessage(for: nil) }
+
+    func displayMessage(for target: String?) -> String {
+        let server = target.map { "“\($0)”" } ?? "the server"
         switch self {
+        case .missingHome:
+            return "Detours couldn’t find your home folder on \(server). Ask the server administrator to check your account."
         case .authentication:
-            return "SSH could not sign in. Check your SSH key or password, then reconnect."
+            return "Couldn’t sign in to \(server). Check your username or ask the administrator to check your access."
+        case .hostKeyUnverified:
+            return "Detours could not verify the identity of \(server). Check the address with the administrator."
         case .hostKeyChanged:
-            return "This computer's identity has changed. Verify its SSH host key before reconnecting."
+            return "The server’s identity has changed. Confirm the new fingerprint with the administrator before reconnecting."
         case .processExited:
-            return "The file service closed the connection. Reconnect to try again."
+            return "The connection to \(server) closed. Reconnect and try again."
         case .timedOut:
-            return "The computer did not respond in time. Check its network connection, then reconnect."
+            return "The server did not respond in time. Check your connection and try again."
         case .compatibility:
-            return "Detours and this computer's file service use incompatible versions. Update Detours, then reconnect."
-        case .transport:
-            return "The connection was interrupted. Check that SSH can reach this computer, then reconnect."
+            return "This version of Detours can’t connect to \(server). Update Detours and reconnect."
+        case .transport(let details):
+            let text = details.lowercased()
+            if text.contains("getaddrinfo") || text.contains("could not resolve hostname") ||
+                text.contains("name or service not known") || text.contains("nodename nor servname") {
+                if let target { return "No server called \(target) was found. Check the name." }
+                return "The server name could not be found. Check the name."
+            }
+            if text.contains("connection refused") {
+                return "The server refused the connection. Ask the administrator whether the server allows SSH connections."
+            }
+            if text.contains("timed out") || text.contains("timeout") || text.contains("no route to host") ||
+                text.contains("network is unreachable") {
+                return Self.timedOut.displayMessage
+            }
+            return "Detours lost its connection to \(server). Reconnect and try again."
         }
     }
 }
@@ -61,7 +83,7 @@ enum SSHReconnectPolicy {
 
     static func isRetryable(_ reason: SSHConnectionFailureReason) -> Bool {
         switch reason {
-        case .authentication, .hostKeyChanged, .compatibility:
+        case .authentication, .hostKeyChanged, .hostKeyUnverified, .compatibility, .missingHome:
             return false
         case .processExited, .timedOut, .transport:
             return true

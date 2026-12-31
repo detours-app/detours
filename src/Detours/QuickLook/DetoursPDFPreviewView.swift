@@ -6,10 +6,15 @@ import PDFKit
 final class DetoursPDFPreviewView: NSView {
     var pdfView: PDFView { surface.pdfView }
     var thumbnails: PDFThumbnailView { surface.thumbnails }
+    var onPageFailure: (() -> Void)?
     private var surface = PDFSurface()
     private var currentDocument: CachedDocument?
     private var recentDocuments: [CachedDocument] = []
     private var isPreparingPages = false
+    /// PDFKit draws the selected thumbnail in the same grey whether or not the thumbnails have
+    /// focus. This accent ring over it shows when Up and Down turn pages rather than files.
+    private let pageFocusRing = PageFocusRingView()
+    private var firstResponderObservation: NSKeyValueObservation?
 
     private struct FileVersion: Equatable {
         let device: Int32
@@ -54,6 +59,16 @@ final class DetoursPDFPreviewView: NSView {
         super.init(frame: .zero)
         translatesAutoresizingMaskIntoConstraints = false
         install(surface)
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(pageDidChange(_:)), name: .PDFViewPageChanged, object: nil
+        )
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        firstResponderObservation = window?.observe(\.firstResponder) { [weak self] _, _ in
+            MainActor.assumeIsolated { self?.updatePageFocusRing() }
+        }
     }
 
     private func install(_ surface: PDFSurface) {
@@ -127,7 +142,7 @@ final class DetoursPDFPreviewView: NSView {
     }
 
     private func prepareDocument(_ url: URL) throws -> PDFDocument {
-        guard let document = PDFDocument(url: url) else {
+        guard let document = PDFDocument(url: url), document.isLocked || document.pageCount > 0 else {
             throw CocoaError(.fileReadCorruptFile, userInfo: [NSURLErrorKey: url])
         }
         document.delegate = self
@@ -151,7 +166,7 @@ final class DetoursPDFPreviewView: NSView {
         do {
             try renderVisiblePages()
         } catch {
-            FileOperationQueue.shared.presentError(error)
+            onPageFailure?()
         }
     }
 
@@ -243,6 +258,97 @@ final class DetoursPDFPreviewView: NSView {
             content.pdfView.backgroundColor = theme.content
             content.thumbnails.backgroundColor = theme.content
         }
+        pageFocusRing.color = theme.accent
+    }
+
+    // MARK: - Page navigation
+
+    /// A PDF shows page thumbnails only when it has more than one page, and only then is there
+    /// anything for the keyboard to move to.
+    var canNavigatePages: Bool {
+        !isHidden && !thumbnails.isHidden && (pdfView.document?.pageCount ?? 0) > 1
+    }
+
+    /// True while keyboard focus is in a multi-page PDF's page thumbnails, whether Tab or a click put
+    /// it there. Up and Down then turn pages instead of moving through files.
+    var isNavigatingPages: Bool {
+        guard canNavigatePages, let focused = window?.firstResponder as? NSView else { return false }
+        return focused.isDescendant(of: thumbnails)
+    }
+
+    /// Moves keyboard focus between the page and its thumbnails, the two places the arrow keys can
+    /// act. Returns false when the document has no thumbnails to move to.
+    func togglePageNavigation() -> Bool {
+        if isNavigatingPages {
+            window?.makeFirstResponder(pdfView)
+            return true
+        }
+        guard canNavigatePages, let list = thumbnails.pageList else { return false }
+        window?.makeFirstResponder(list)
+        return true
+    }
+
+    /// Hands focus back to the page, so the arrow keys move through files again.
+    func leavePageNavigation() {
+        if isNavigatingPages {
+            window?.makeFirstResponder(pdfView)
+        }
+    }
+
+    /// A thumbnail is an image that never takes focus itself, so a click on one would leave focus
+    /// wherever it was. The thumbnail list takes it instead, as Tab would give it.
+    func focusPagesIfClicked(_ event: NSEvent) {
+        guard let window, event.window === window, canNavigatePages,
+              let list = thumbnails.pageList else { return }
+        let point = thumbnails.convert(event.locationInWindow, from: nil)
+        guard thumbnails.bounds.contains(point) else { return }
+        window.makeFirstResponder(list)
+    }
+
+    func turnPage(down: Bool) {
+        if down, pdfView.canGoToNextPage {
+            pdfView.goToNextPage(nil)
+        } else if !down, pdfView.canGoToPreviousPage {
+            pdfView.goToPreviousPage(nil)
+        }
+    }
+
+    /// Where the accent ring is drawn in the page list, or nil when it is not shown.
+    var pageFocusRingFrame: NSRect? {
+        pageFocusRing.superview == nil ? nil : pageFocusRing.frame
+    }
+
+    @objc private func pageDidChange(_ notification: Notification) {
+        guard notification.object as? PDFView === pdfView else { return }
+        updatePageFocusRing()
+    }
+
+    /// Puts the accent ring over the current page's thumbnail while the thumbnails have focus, and
+    /// takes it away otherwise. The ring lives in the page list, so it scrolls with the thumbnails.
+    private func updatePageFocusRing() {
+        guard isNavigatingPages,
+              let list = thumbnails.pageList,
+              let document = pdfView.document,
+              let page = pdfView.currentPage else {
+            pageFocusRing.removeFromSuperview()
+            return
+        }
+        let indexPath = IndexPath(item: document.index(for: page), section: 0)
+        let frame: NSRect
+        if let item = list.item(at: indexPath)?.view {
+            // PDFKit's grey ring sits four points outside the page image.
+            let image = item.subviews.first { $0 is NSImageView } ?? item
+            frame = list.convert(image.frame, from: item).insetBy(dx: -4, dy: -4)
+        } else if let itemFrame = list.layoutAttributesForItem(at: indexPath)?.frame {
+            frame = itemFrame
+        } else {
+            pageFocusRing.removeFromSuperview()
+            return
+        }
+        if pageFocusRing.superview !== list {
+            list.addSubview(pageFocusRing)
+        }
+        pageFocusRing.frame = frame
     }
 }
 
@@ -288,4 +394,44 @@ private final class PDFSurface: NSView {
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+}
+
+/// An accent outline that never takes a click, so the thumbnail under it still receives it.
+private final class PageFocusRingView: NSView {
+    var color: NSColor = .controlAccentColor {
+        didSet { needsDisplay = true }
+    }
+
+    init() {
+        super.init(frame: .zero)
+        wantsLayer = true
+        layer?.borderWidth = 4
+        layer?.cornerRadius = 5
+    }
+
+    override var wantsUpdateLayer: Bool { true }
+
+    override func updateLayer() {
+        layer?.borderColor = color.cgColor
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+}
+
+private extension NSView {
+    /// The list of pages PDFKit keeps inside its thumbnail view. Focus goes to the list rather than
+    /// the scroll view around it, which also accepts focus, so the selected page is drawn the way a
+    /// focused list draws its selection.
+    var pageList: NSCollectionView? {
+        if let list = self as? NSCollectionView { return list }
+        for subview in subviews {
+            if let list = subview.pageList { return list }
+        }
+        return nil
+    }
 }

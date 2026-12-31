@@ -44,8 +44,9 @@ final class RarExtractionStaging: @unchecked Sendable {
             self.manifest = manifest
         } catch {
             do { try workspace.removeScratch() } catch let cleanup {
-                throw NSError(domain: "Detours.RarCleanup", code: 1, userInfo: [NSLocalizedDescriptionKey:
-                    "\(error.localizedDescription) The private extraction folder could not be removed: \(cleanup.localizedDescription)"])
+                FileProblem.log("\(error) / \(cleanup)")
+                throw FileOperationError.archiveExtractionFailed(
+                    "Detours couldn’t remove the temporary files after extraction failed. Check the destination folder before trying again.")
             }
             throw error
         }

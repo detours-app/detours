@@ -25,8 +25,8 @@ extension MainSplitViewController {
             if let destPath = operation.destinationURL?.standardizedFileURL.path {
                 let leftPath = self.leftPane.selectedTab?.currentDirectory.standardizedFileURL.path ?? ""
                 let rightPath = self.rightPane.selectedTab?.currentDirectory.standardizedFileURL.path ?? ""
-                let leftIsDestination = destPath == leftPath || destPath.hasPrefix(leftPath + "/")
-                let rightIsDestination = destPath == rightPath || destPath.hasPrefix(rightPath + "/")
+                let leftIsDestination = destPath.isPath(atOrBelow: leftPath)
+                let rightIsDestination = destPath.isPath(atOrBelow: rightPath)
                 self.leftPane.showOperationProgress(progress, isDestination: leftIsDestination)
                 self.rightPane.showOperationProgress(progress, isDestination: rightIsDestination)
             } else {
@@ -49,6 +49,11 @@ extension MainSplitViewController {
 
         queue.onOperationFinish = { [weak self] operation, error in
             guard let self else { return }
+            if let failure = error as? FileOperationError, case .archivePasswordRequired = failure {
+                self.leftPane.hideOperationProgress(completion: nil, error: nil)
+                self.rightPane.hideOperationProgress(completion: nil, error: nil)
+                return
+            }
             if let id = queue.currentRemoteResultID, let snapshot = queue.remoteOperationResults[id], !snapshot.items.isEmpty {
                 self.leftPane.showRemoteResult(queue.remotePresentation(snapshot))
                 self.rightPane.showRemoteResult(queue.remotePresentation(snapshot))
@@ -62,9 +67,7 @@ extension MainSplitViewController {
                     self.rightPane.hideOperationProgress(completion: nil, error: nil)
                 } else {
                     // Error — show in red, persists until navigation
-                    let verb = operation?.verb ?? "Operation"
-                    let reason = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
-                    let errorMessage = "\(verb) failed — \(reason)"
+                    let errorMessage = Self.failureStatus(verb: operation?.verb ?? "Operation", error: error)
                     self.leftPane.hideOperationProgress(completion: nil, error: errorMessage)
                     self.rightPane.hideOperationProgress(completion: nil, error: errorMessage)
                 }
@@ -75,6 +78,13 @@ extension MainSplitViewController {
                 self.rightPane.hideOperationProgress(completion: completionMessage, error: nil)
             }
         }
+    }
+
+    static func failureStatus(verb: String, error: Error) -> String {
+        if case FileOperationError.partialFailure(_, let failed) = error {
+            return "\(verb) failed for \(failed.count) \(failed.count == 1 ? "item" : "items")."
+        }
+        return FileOperationQueue.errorPresentation(for: error).title
     }
 
     private static func formatCompletionMessage(operation: FileOperation?, progress: FileOperationProgress?) -> String {
@@ -107,15 +117,19 @@ extension MainSplitViewController {
     }
 
     @objc func windowDidUpdateFirstResponder(_ notification: Notification) {
+        guard let window = viewIfLoaded?.window, notification.object as? NSWindow === window,
+              window.attachedSheet == nil else { return }
         // On first window activation, set first responder to the restored active pane
         if !hasSetInitialFirstResponder {
             hasSetInitialFirstResponder = true
+            if let main = window as? MainWindow, !main.needsFileListFocus { return }
             let targetPane = activePaneIndex == 0 ? leftPane : rightPane
             if let tab = targetPane.selectedTab {
                 view.window?.makeFirstResponder(tab.fileListViewController.tableView)
             }
             return
         }
+        guard window.firstResponder is NSTableView else { return }
         updateActivePaneFromFirstResponder()
     }
 
@@ -159,7 +173,7 @@ extension MainSplitViewController {
         for pane in [leftPane, rightPane] {
             var paneNeedsRefresh = false
             for tab in pane.tabs {
-                if tab.currentDirectory.path.hasPrefix(volumePath) {
+                if case .local(let directory) = tab.location, directory.path.isPath(atOrBelow: volumePath) {
                     logger.info("Tab on unmounted volume \(volumePath), navigating to Documents")
                     tab.navigate(to: fallbackDir, addToHistory: false)
                     paneNeedsRefresh = true

@@ -39,9 +39,34 @@ final class WindowsFindContractTests: XCTestCase {
         XCTAssertTrue(findRequest.argumentsJSON.contains(#""root":"C:\\Users\\sans""#))
         XCTAssertTrue(findRequest.decodedScript.contains("AddSeconds(20)"))
         XCTAssertTrue(findRequest.decodedScript.contains("GetPathRoot($activePath)"))
-        XCTAssertTrue(findRequest.decodedScript.contains("Get-ChildItem -LiteralPath $directory.FullName -Force"))
+        XCTAssertTrue(findRequest.decodedScript.contains("$directory.GetFileSystemInfos()"))
         XCTAssertTrue(findRequest.decodedScript.contains("'Program Files (x86)'"))
         XCTAssertTrue(findRequest.decodedScript.contains("'AppData'"))
+    }
+
+    func testPartialResultsAndUnavailableGit() async throws {
+        let hostID = UUID()
+        let root = Location.remote(hostID: hostID, path: "/C:/Project")
+        for reason in ["skipped", "timeout"] {
+            let data = #"[{"FullName":"C:\\Project\\file","PSIsContainer":false},{"Warning":"\#(reason)"}]"#
+            let channel = PowerShellChannel(transport: FindScriptTransport(responses: ["Find": data, "GitStatus": "{}"]))
+            let provider = WindowsRemoteProvider(
+                hostID: hostID, channel: channel,
+                transferChannel: WindowsTransferChannel(powerShellChannel: channel, sftpClient: FindFakeWindowsSFTPClient())
+            )
+            var count = 0
+            do {
+                for try await items in provider.find(query: "file", cap: 50, root: root) { count += items.count }
+                XCTFail("Incomplete results were presented as complete")
+            } catch {
+                XCTAssertTrue(error.localizedDescription.contains("incomplete"), error.localizedDescription)
+            }
+            XCTAssertEqual(count, 1)
+            do {
+                _ = try await provider.gitStatus(for: root)
+                XCTFail("Invalid status was treated as a clean repository")
+            } catch { XCTAssertTrue(error is DecodingError, error.localizedDescription) }
+        }
     }
 
     func testFindScopeStableAcrossConcurrentListings() async throws {

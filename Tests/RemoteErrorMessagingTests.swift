@@ -11,27 +11,62 @@ final class RemoteErrorMessagingTests: XCTestCase {
         let error = RemoteOperationError.operation(
             action: .copy, item: "Report.pdf", host: "win-carriercall", underlying: underlying
         )
-        XCTAssertEqual(error.errorDescription, "Couldn't copy \"Report.pdf\" on win-carriercall.")
-        XCTAssertEqual(error.failureReason, "The Windows host stopped responding.")
-        XCTAssertEqual(error.recoverySuggestion, "Open operation details and check the result before making another change.")
+        XCTAssertEqual(error.errorDescription, "Couldn’t confirm whether “Report.pdf” was copied on “win-carriercall” because the server stopped responding. Check the files before trying again.")
+        XCTAssertEqual(MainSplitViewController.failureStatus(verb: "Copying", error: error), error.errorDescription)
+        XCTAssertTrue(FileOperationQueue.errorPresentation(for: error).body.isEmpty)
     }
 
     func testRemoteUndoErrorNamesHost() {
         let error = RemoteOperationError.undo(host: "win-carriercall", underlying: PowerShellChannelError.unexpectedEOF)
-        XCTAssertEqual(error.errorDescription, "Couldn't undo the last change on win-carriercall.")
-        XCTAssertEqual(error.recoverySuggestion, "Open operation details and check the result before making another change.")
+        XCTAssertEqual(error.errorDescription, "Couldn’t confirm whether the last change on “win-carriercall” was undone because the connection closed. Check the files before trying again.")
     }
 
-    func testPowerShellRemoteErrorKeepsHostMessageAsReason() {
-        let error = PowerShellChannelError.remoteError("Access to the path 'C:\\secret' is denied.")
-        XCTAssertEqual(error.errorDescription, "The Windows host reported an error.")
-        XCTAssertEqual(error.failureReason, "Access to the path 'C:\\secret' is denied.")
-        XCTAssertEqual(error.recoverySuggestion, "Check the item and your permissions on the host, then try again.")
+    func testWindowsConnectionErrorsKeepTheirReason() {
+        for (detail, reason) in [("Connection refused", "refused"), ("Connection timed out", "did not respond"),
+                                 ("Could not resolve hostname", "could not be found")] {
+            let error = PowerShellChannelError.processFailed("ssh: \(detail) private.example")
+            XCTAssertTrue(error.localizedDescription.contains(reason), error.localizedDescription)
+            XCTAssertTrue(RemoteHostSession.reason(for: error).displayMessage.contains(reason))
+            XCTAssertFalse(error.localizedDescription.contains("private.example"))
+            XCTAssertNil(error.failureReason)
+            XCTAssertNil(error.recoverySuggestion)
+        }
+    }
+
+    func testPowerShellErrorsGiveTheReasonWithoutProgramOutput() {
+        for (code, reason) in [(32, "open in another program"), (5, "permissions"), (3, "not be found"),
+                               (183, "already exists"), (112, "disk is full"), (123, "different name"), (0, "request")] {
+            let detail = "WIN|\(code)|open.txt|Exception calling Prove"
+            let error = PowerShellChannelError.remoteError(detail)
+            XCTAssertTrue(error.localizedDescription.contains(reason), error.localizedDescription)
+            XCTAssertEqual(error.localizedDescription, RemoteOperationPresentation.reason(detail))
+            XCTAssertNil(error.failureReason)
+            XCTAssertNil(error.recoverySuggestion)
+            XCTAssertTrue(FileOperationQueue.errorPresentation(for: error).body.isEmpty)
+            XCTAssertFalse(error.localizedDescription.contains("Exception"))
+        }
+    }
+
+    func testWindowsArchiveErrorsNameDamagedFilesAndServerTools() {
+        for (name, reason) in [("broken.zip", "End of Central Directory record could not be found."),
+                               ("fake.tar.gz", "Archive process failed (1): tar.exe ...")] {
+            let error = PowerShellChannelError.remoteError("WIN|0|\(name)|Exception calling .ctor \(reason)")
+            XCTAssertEqual(error.localizedDescription, "“\(name)” is damaged or is not an archive.")
+        }
+        for (format, reason) in [("7Z", "Required archive tool is not available on the Windows server: 7z.exe"),
+                                 ("RAR", "RAR requires a compatible free 7-Zip installation.")] {
+            let message = WindowsFailure.message("WIN|0|file|\(reason)")
+            XCTAssertTrue(message.contains("This server cannot open \(format) archives."))
+            XCTAssertTrue(message.contains("install 7-Zip on the server"))
+        }
+        for reason in ["ENCRYPTED_ZIP", "Password-protected archives are not supported on Windows remote machines."] {
+            XCTAssertEqual(WindowsFailure.message("WIN|0|file|\(reason)"), WindowsFailure.protectedArchiveMessage)
+        }
     }
 
     func testFileProviderErrorIsDescriptiveAndActionable() {
         let error = FileProviderError.unsupportedRemote(.remote(hostID: UUID(), path: "/C:"))
-        XCTAssertEqual(error.errorDescription, "This action isn't available on this remote host.")
+        XCTAssertEqual(error.errorDescription, "This action isn't available on this server.")
         XCTAssertNotNil(error.recoverySuggestion)
     }
 
@@ -41,43 +76,56 @@ final class RemoteErrorMessagingTests: XCTestCase {
             RemoteOperationError.operation(action: .move, item: "data.bin", host: "win-carriercall", underlying: underlying)
         )
         let presentation = FileOperationQueue.errorPresentation(for: wrapped)
-        XCTAssertEqual(presentation.title, "Couldn't move \"data.bin\" on win-carriercall.")
-        XCTAssertFalse(presentation.title.contains("Operation Failed"))
-        XCTAssertTrue(presentation.body.contains("The connection to the Windows host failed."))
-        XCTAssertTrue(presentation.body.contains("check the result before making another change"))
+        XCTAssertEqual(presentation.title, "Couldn’t confirm whether “data.bin” was moved on “win-carriercall” because the server didn’t answer in time. Check the files before trying again.")
+        XCTAssertTrue(presentation.body.isEmpty)
     }
 
     func testPresentationDescribesPermissionDeniedWithNextStep() {
         let presentation = FileOperationQueue.errorPresentation(
             for: FileOperationError.permissionDenied(URL(fileURLWithPath: "/tmp/x.txt"))
         )
-        XCTAssertTrue(presentation.title.contains("Permission denied"))
-        XCTAssertFalse(presentation.title.contains("Operation Failed"))
-        XCTAssertTrue(presentation.body.contains("try again"))
+        XCTAssertEqual(presentation.title, "You don’t have permission to change “x.txt”. Ask the owner for access.")
+        XCTAssertTrue(presentation.body.isEmpty)
     }
 
     func testPresentationFallbackIsActionableNotOperationFailed() {
         struct Bare: Error {}
         let presentation = FileOperationQueue.errorPresentation(for: Bare())
         XCTAssertFalse(presentation.title.contains("Operation Failed"))
-        XCTAssertFalse(presentation.body.isEmpty)
+        XCTAssertEqual(presentation.title, "Couldn’t confirm the change. Check the files before trying again.")
+        XCTAssertTrue(presentation.body.isEmpty)
+    }
+
+    func testUntrustedMessagesStayOutOfAlertsAndStatus() {
+        let raw = "Error Domain=Test Code=4 ssh: private-name"
+        let failures: [Error] = [
+            RemoteFileProviderError.invalidResponse(raw), FileProviderError.unsupportedOperation(raw),
+            RemoteTransferError.processFailed(raw), NSError(domain: raw, code: 4, userInfo: [NSLocalizedDescriptionKey: raw])
+        ]
+        for failure in failures {
+            let alert = FileOperationQueue.errorPresentation(for: failure)
+            XCTAssertFalse(alert.title.contains("private-name"))
+            XCTAssertTrue(alert.body.isEmpty)
+            XCTAssertEqual(MainSplitViewController.failureStatus(verb: "Copying", error: failure), alert.title)
+        }
     }
 
     func testAcceptedFailureNamesFileAndRecordedReasonInAlert() throws {
         let snapshot = try failedTrash(failure: "The volume's Trash folder is not writable.")
         let saved = try JSONDecoder().decode(RemoteOperationStore.Snapshot.self, from: JSONEncoder().encode(snapshot))
         let result = FileOperationQueue.errorPresentation(for: FileOperationError.unknown(RemoteBatchFailure(snapshot: saved)))
-        XCTAssertEqual(result.title, "0 items completed; 1 couldn't be completed.")
-        XCTAssertTrue(result.body.contains("/clients/Report.pdf: Not completed. No files changed."))
-        XCTAssertTrue(result.body.contains("The volume's Trash folder is not writable."))
-        XCTAssertTrue(result.body.contains("Window > Remote Operations"))
+        XCTAssertEqual(result.title, "Couldn’t move “Report.pdf” to the Trash because this drive’s Trash doesn’t accept files. The original is still in place.")
+        XCTAssertTrue(result.body.isEmpty)
+        let failure = RemoteBatchFailure(snapshot: snapshot)
+        XCTAssertEqual(result.title, failure.presentation.summary)
+        XCTAssertEqual(result.title, failure.presentation.status(snapshot.items[0]))
     }
 
     func testAcceptedPreflightFailureExplainsNamedItemWithoutReceipt() throws {
         var snapshot = try failedTrash(failure: nil, outcome: .notStarted)
         snapshot.items[0].preflightFailure = .denied
         let result = FileOperationQueue.errorPresentation(for: RemoteBatchFailure(snapshot: snapshot))
-        XCTAssertTrue(result.body.contains("/clients/Report.pdf: Not started. Access was denied."))
+        XCTAssertEqual(result.title, "You don’t have permission to move “Report.pdf”. Ask the owner for access.")
     }
 
     private func failedTrash(failure: String?, outcome: OperationOutcome = .failedUnchanged) throws -> RemoteOperationStore.Snapshot {

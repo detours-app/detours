@@ -3,6 +3,14 @@ import XCTest
 
 @MainActor
 final class PreferencesTests: XCTestCase {
+    func testShortcutLabelsPreserveExistingKeys() throws {
+        for (key, label) in [("deleteToTrash", "Move to Trash"), ("toggleHiddenFiles", "Show or Hide Hidden Files"),
+                             ("toggleSidebar", "Show or Hide Sidebar"), ("connectToServer", "Add SSH Server")] {
+            let action = try XCTUnwrap(ShortcutAction(rawValue: key))
+            XCTAssertEqual(action.displayName, label)
+            XCTAssertEqual(try JSONDecoder().decode(ShortcutAction.self, from: JSONEncoder().encode(action)), action)
+        }
+    }
 
     override func setUp() async throws {
         resetSettingsForTests()
@@ -165,7 +173,7 @@ final class PreferencesTests: XCTestCase {
     }
 
     func testRowBandingIgnoresRetiredIconSetting() async throws {
-        XCTAssertFalse(Settings().fileListBanding, "Row stripes should default to off")
+        XCTAssertFalse(Settings().fileListBanding, "Shade alternate rows should default to off")
         XCTAssertFalse(SettingsManager.shared.fileListBanding)
         SettingsManager.shared.fileListBanding = true
         let data = try XCTUnwrap(UserDefaults.standard.data(forKey: "Detours.Settings"))
@@ -222,7 +230,7 @@ final class PreferencesTests: XCTestCase {
     // MARK: - ShortcutAction Tests
 
     func testShortcutActionDisplayNames() throws {
-        XCTAssertEqual(ShortcutAction.quickLook.displayName, "Quick Look")
+        XCTAssertEqual(ShortcutAction.quickLook.displayName, "Preview")
         XCTAssertEqual(ShortcutAction.openInEditor.displayName, "Open in Editor")
         XCTAssertEqual(ShortcutAction.refresh.displayName, "Refresh")
     }
@@ -241,7 +249,7 @@ final class PreferencesTests: XCTestCase {
         XCTAssertEqual(sm.keyCombo(for: .copyToOtherPane)?.keyCode, 96, "Copy to Other Pane default should be F5")
         XCTAssertEqual(sm.keyCombo(for: .moveToOtherPane)?.keyCode, 97, "Move to Other Pane default should be F6")
         XCTAssertEqual(sm.keyCombo(for: .newFolder)?.keyCode, 98, "New Folder default should be F7")
-        XCTAssertEqual(sm.keyCombo(for: .deleteToTrash)?.keyCode, 100, "Delete to Trash default should be F8")
+        XCTAssertEqual(sm.keyCombo(for: .deleteToTrash)?.keyCode, 100, "Move to Trash default should be F8")
         XCTAssertEqual(sm.keyCombo(for: .rename)?.keyCode, 120, "Rename default should be F2")
 
         // Shortcuts with modifiers
@@ -274,6 +282,7 @@ final class PreferencesTests: XCTestCase {
 
         // Clear and verify default is restored
         sm.setKeyCombo(nil, for: .quickLook)
+        XCTAssertTrue(ShortcutsSettingsView.instructions.contains("Delete to restore the original shortcut"))
         XCTAssertEqual(sm.keyCombo(for: .quickLook)?.keyCode, 49, "Should return to default after clearing")
         XCTAssertFalse(sm.isCustomized(.quickLook), "Should not report customized after clearing")
     }

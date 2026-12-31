@@ -132,6 +132,31 @@ final class PaneStateRestoreTests: XCTestCase {
         XCTAssertEqual(selectedNames(controller), ["b.txt"])
     }
 
+    /// Saving a server file moves the old version aside first, so one refresh can miss it.
+    func testSelectionReturnsToFileThatWasReplaced() {
+        let items = ["a.txt", "b.txt", "c.txt"].map(item)
+        let controller = controller(with: items)
+        select(["b.txt"], in: controller)
+
+        apply(controller, entries: items.filter { $0.name != "b.txt" }.map(entry(from:)))
+        XCTAssertEqual(selectedNames(controller), ["c.txt"])
+        apply(controller, entries: items.map(entry(from:)))
+
+        XCTAssertEqual(selectedNames(controller), ["b.txt"])
+    }
+
+    func testReturningFileDoesNotTakeSelectionFromUser() {
+        let items = ["a.txt", "b.txt", "c.txt"].map(item)
+        let controller = controller(with: items)
+        select(["b.txt"], in: controller)
+
+        apply(controller, entries: items.filter { $0.name != "b.txt" }.map(entry(from:)))
+        select(["a.txt"], in: controller)
+        apply(controller, entries: items.map(entry(from:)))
+
+        XCTAssertEqual(selectedNames(controller), ["a.txt"])
+    }
+
     func testEmptyListingLeavesNoSelection() {
         let items = ["a.txt", "b.txt"].map(item)
         let controller = controller(with: items)

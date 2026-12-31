@@ -18,19 +18,19 @@ protocol DetoursPreviewWindowDelegate: AnyObject {
 /// The system panel draws a blank white page before the preview document exists, which is seen as a
 /// white rectangle every time a file is opened or moved between. That background belongs to the
 /// panel, not to the document, so no amount of work on the document reaches it. Here the background
-/// is the theme colour from the moment the window exists, and moving to the next file loads into the
-/// same view, which keeps showing the previous file until the next one has drawn.
+/// is the theme colour while the next file loads.
 @MainActor
 final class DetoursPreviewWindowController: NSWindowController {
     static let frameAutosaveName = "DetoursPreviewWindow"
 
+    let find = PreviewFind()
     weak var previewDelegate: DetoursPreviewWindowDelegate?
 
     /// Two views, one shown and one loading. The loading view stays attached at zero opacity, then
     /// WebKit is asked to produce an image of its finished page. That image covers the swap while
     /// the live WebKit layer crosses real display refreshes, so its remote surface cannot flash.
-    private lazy var visibleWebView = Self.makePreviewWebView(theme: currentTheme, chunkHandler: chunkHandler)
-    private lazy var loadingWebView = Self.makePreviewWebView(theme: currentTheme, chunkHandler: chunkHandler)
+    private lazy var visibleWebView = makePreviewWebView(theme: currentTheme, chunkHandler: chunkHandler)
+    private lazy var loadingWebView = makePreviewWebView(theme: currentTheme, chunkHandler: chunkHandler)
     private(set) var hasPreparedWebViews = false
     private let pdfPreview = DetoursPDFPreviewView()
     private var hasShownAnything = false
@@ -52,25 +52,19 @@ final class DetoursPreviewWindowController: NSWindowController {
     private let chunkHandler = DetoursPreviewChunkHandler()
     /// Set while a preview has been asked for but the window is not on screen yet.
     private var waitingToAppear = false
+    private let notice = NSTextField(wrappingLabelWithString: "")
     private let spinner = NSProgressIndicator()
     private let spinnerPlate: SpinnerPlate
     private var keyMonitor: Any?
     private var mouseMonitor: Any?
-    /// PDFKit draws the selected thumbnail in the same grey whether or not the thumbnails have
-    /// focus. This accent ring over it shows when Up and Down turn pages rather than files.
-    private let pageFocusRing = PageFocusRingView()
-    private var firstResponderObservation: NSKeyValueObservation?
     private var spinnerDelay: Timer?
-    /// True while keyboard focus is in a multi-page PDF's page thumbnails, whether Tab or a click put
-    /// it there. Up and Down then turn pages instead of moving through files.
-    var isNavigatingPDFPages: Bool {
-        guard canNavigatePDFPages, let focused = window?.firstResponder as? NSView else { return false }
-        return focused.isDescendant(of: pdfPreview.thumbnails)
-    }
+    /// True while Up and Down turn the pages of a multi-page PDF instead of moving through files.
+    var isNavigatingPDFPages: Bool { pdfPreview.isNavigatingPages }
 
     /// How long a preview may take before it is worth saying anything. Below this the file is on
     /// screen almost at once, and a spinner appearing and vanishing again is just a flicker.
-    static let spinnerDelay: TimeInterval = 0.35
+    static let spinnerDelay: TimeInterval = 0.5
+    private var pendingTitle: String?
 
     var isPresented: Bool { window?.isVisible ?? false }
 
@@ -102,16 +96,15 @@ final class DetoursPreviewWindowController: NSWindowController {
         spinner.isDisplayedWhenStopped = false
         spinner.translatesAutoresizingMaskIntoConstraints = false
 
-        // The spinner sits over the file it is waiting on, and over a dense page of text it simply
-        // disappears. It gets a plate of its own so it reads against anything behind it.
         spinnerPlate = SpinnerPlate.wrapping(spinner, theme: theme)
         spinnerPlate.isHidden = true
 
         let container = BackgroundView(color: theme.content)
         pdfPreview.isHidden = true
+        find.install(in: container)
         container.addSubview(pdfPreview)
         NSLayoutConstraint.activate([
-            pdfPreview.topAnchor.constraint(equalTo: container.topAnchor),
+            pdfPreview.topAnchor.constraint(equalTo: find.bar.bottomAnchor),
             pdfPreview.leadingAnchor.constraint(equalTo: container.leadingAnchor),
             pdfPreview.trailingAnchor.constraint(equalTo: container.trailingAnchor),
             pdfPreview.bottomAnchor.constraint(equalTo: container.bottomAnchor)
@@ -123,12 +116,21 @@ final class DetoursPreviewWindowController: NSWindowController {
         snapshotCover.backgroundColor = theme.content
         container.addSubview(snapshotCover)
         NSLayoutConstraint.activate([
-            snapshotCover.topAnchor.constraint(equalTo: container.topAnchor),
+            snapshotCover.topAnchor.constraint(equalTo: find.bar.bottomAnchor),
             snapshotCover.leadingAnchor.constraint(equalTo: container.leadingAnchor),
             snapshotCover.trailingAnchor.constraint(equalTo: container.trailingAnchor),
             snapshotCover.bottomAnchor.constraint(equalTo: container.bottomAnchor)
         ])
 
+        notice.isHidden = true
+        notice.alignment = .center
+        notice.translatesAutoresizingMaskIntoConstraints = false
+        container.addSubview(notice)
+        NSLayoutConstraint.activate([
+            notice.centerXAnchor.constraint(equalTo: container.centerXAnchor),
+            notice.centerYAnchor.constraint(equalTo: container.centerYAnchor),
+            notice.widthAnchor.constraint(equalTo: container.widthAnchor, multiplier: 0.8)
+        ])
         container.addSubview(spinnerPlate)
         NSLayoutConstraint.activate([
             spinnerPlate.centerXAnchor.constraint(equalTo: container.centerXAnchor),
@@ -137,17 +139,15 @@ final class DetoursPreviewWindowController: NSWindowController {
         window.contentView = container
 
         super.init(window: window)
-        window.delegate = self
-        pageFocusRing.color = theme.accent
-        firstResponderObservation = window.observe(\.firstResponder) { [weak self] _, _ in
-            MainActor.assumeIsolated { self?.updatePageFocusRing() }
+        pdfPreview.onPageFailure = { [weak self] in
+            guard let self, !pdfPreview.isHidden, previewNavigation == nil else { return }
+            showPDFError()
         }
-        NotificationCenter.default.addObserver(
-            self, selector: #selector(pdfPageDidChange(_:)), name: .PDFViewPageChanged, object: nil
-        )
+        window.delegate = self
         // The preview is shown directly rather than through showWindow(_:), so engage frame
         // autosave on the adopted window and restore it explicitly. Center only the initial default;
         // subsequent controllers preserve the size and position the reader chose.
+        guard !frameAutosaveName.isEmpty else { return }
         window.setFrameAutosaveName(frameAutosaveName)
         if !window.setFrameUsingName(frameAutosaveName) {
             window.center()
@@ -162,7 +162,7 @@ final class DetoursPreviewWindowController: NSWindowController {
             web.navigationDelegate = self
             container.addSubview(web, positioned: .below, relativeTo: pdfPreview)
             NSLayoutConstraint.activate([
-                web.topAnchor.constraint(equalTo: container.topAnchor),
+                web.topAnchor.constraint(equalTo: find.bar.bottomAnchor),
                 web.leadingAnchor.constraint(equalTo: container.leadingAnchor),
                 web.trailingAnchor.constraint(equalTo: container.trailingAnchor),
                 web.bottomAnchor.constraint(equalTo: container.bottomAnchor)
@@ -181,13 +181,12 @@ final class DetoursPreviewWindowController: NSWindowController {
         load(previewURL: previewURL)
     }
 
-    /// Opens the themed shell while a remote file is still being downloaded. The delayed spinner
+    /// Opens the themed shell while a file is being prepared. The delayed spinner
     /// supplies progress without ever borrowing the system Quick Look panel and its white page.
     func prepare(title: String, theme: Theme) {
         startWatchingKeys()
         applyTheme(theme)
-        beginLoading()
-        window?.title = title
+        beginLoading(title: title)
         // A newly made window is not put on screen until it has something to show: either the file
         // itself, or the spinner once the wait is long enough to be worth showing. A window is
         // handed to the screen the moment it is ordered front, drawn or not, and an undrawn window
@@ -207,12 +206,9 @@ final class DetoursPreviewWindowController: NSWindowController {
         }
     }
 
-    /// Loads the next file into the same view. Nothing is torn down, so the view keeps showing the
-    /// file it already has until the next one has drawn, with no blank stage between them.
     func update(previewURL: URL, title: String, theme: Theme) {
         applyTheme(theme)
-        beginLoading()
-        window?.title = title
+        beginLoading(title: title)
         load(previewURL: previewURL)
     }
 
@@ -228,10 +224,8 @@ final class DetoursPreviewWindowController: NSWindowController {
             guard let self, self.window?.isKeyWindow == true else { return event }
             return self.handleKeyDown(event) ? nil : event
         }
-        // A thumbnail is an image that never takes focus itself, so a click on one would leave
-        // focus wherever it was. The thumbnail list takes it instead, as Tab would give it.
         mouseMonitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] event in
-            self?.focusThumbnailsIfClicked(event)
+            self?.pdfPreview.focusPagesIfClicked(event)
             return event
         }
     }
@@ -247,22 +241,60 @@ final class DetoursPreviewWindowController: NSWindowController {
         }
     }
 
-    private func focusThumbnailsIfClicked(_ event: NSEvent) {
-        guard let window, event.window === window, canNavigatePDFPages,
-              let focusable = pdfPreview.thumbnails.pageList else { return }
-        let point = pdfPreview.thumbnails.convert(event.locationInWindow, from: nil)
-        guard pdfPreview.thumbnails.bounds.contains(point) else { return }
-        window.makeFirstResponder(focusable)
+    private func cancelPendingLoad() {
+        previewGeneration &+= 1
+        readinessTask?.cancel()
+        readinessTask = nil
+        previewNavigation = nil
+        if hasPreparedWebViews { loadingWebView.stopLoading() }
+        chunkHandler.directory = nil
     }
 
-    /// Starts waiting on a preview. Covers both halves of the wait: preparing the file, and the
-    /// view reading it. Nothing is shown straight away, so a file that appears at once never
-    /// flashes a spinner.
-    func beginLoading() {
-        guard !isShowingSpinner else { return }
-        spinnerDelay?.invalidate()
+    private func revealTitle() {
+        if let pendingTitle { window?.title = pendingTitle }
+        pendingTitle = nil
+    }
+
+    private func clearContent() {
+        dismissSnapshotCover()
+        find.display(web: nil, pdf: nil)
+        if hasPreparedWebViews {
+            visibleWebView.alphaValue = 0
+            loadingWebView.alphaValue = 0
+        }
+        if !pdfPreview.isHidden {
+            pdfPreview.isHidden = true
+            pdfPreview.clear(keepingRecentDocuments: true)
+        }
+        hasShownAnything = false
+        notice.isHidden = true
+        notice.stringValue = ""
+    }
+
+    func showFailure(_ message: String) {
+        cancelPendingLoad()
+        clearContent()
+        revealTitle()
+        endLoading()
+        notice.textColor = currentTheme.textPrimary
+        notice.stringValue = message
+        notice.isHidden = false
+        appearIfWaiting()
+    }
+
+    var failureForTesting: String? { notice.isHidden ? nil : notice.stringValue }
+
+    func beginLoading(title: String? = nil) {
+        cancelPendingLoad()
+        pendingTitle = title
+        if !hasShownAnything {
+            clearContent()
+            revealTitle()
+        }
+        // Preparation and rendering share one deadline, even during rapid arrow navigation.
+        guard !isShowingSpinner, spinnerDelay == nil else { return }
         spinnerDelay = Timer.scheduledTimer(withTimeInterval: Self.spinnerDelay, repeats: false) { [weak self] _ in
-            Task { @MainActor in self?.showSpinner() }
+            MainActor.assumeIsolated { self?.showSpinner() }
         }
     }
 
@@ -276,8 +308,11 @@ final class DetoursPreviewWindowController: NSWindowController {
 
     private(set) var isShowingSpinner = false
 
-    private func showSpinner() {
+    func showSpinner() {
+        spinnerDelay?.invalidate()
         spinnerDelay = nil
+        clearContent()
+        revealTitle()
         isShowingSpinner = true
         spinnerPlate.isHidden = false
         spinner.startAnimation(nil)
@@ -294,11 +329,11 @@ final class DetoursPreviewWindowController: NSWindowController {
     }
 
     func close(notifyingDelegate: Bool) {
+        find.hide()
         waitingToAppear = false
-        readinessTask?.cancel()
-        readinessTask = nil
-        dismissSnapshotCover()
-        previewGeneration &+= 1
+        pendingTitle = nil
+        cancelPendingLoad()
+        clearContent()
         endLoading()
         stopWatchingKeys()
         pdfPreview.clear()
@@ -311,10 +346,11 @@ final class DetoursPreviewWindowController: NSWindowController {
         window?.delegate = self
     }
 
-    private static func makePreviewWebView(theme: Theme, chunkHandler: DetoursPreviewChunkHandler) -> WKWebView {
+    private func makePreviewWebView(theme: Theme, chunkHandler: DetoursPreviewChunkHandler) -> WKWebView {
         let configuration = WKWebViewConfiguration()
         // The rest of a long file is served to the page on request rather than carried inside it.
         configuration.setURLSchemeHandler(chunkHandler, forURLScheme: DetoursPreviewChunkHandler.scheme)
+        find.configure(configuration)
         configuration.suppressesIncrementalRendering = true
         let web = WKWebView(frame: NSRect(x: 0, y: 0, width: 900, height: 700), configuration: configuration)
         // A web view is white before it has drawn anything, whatever the page says, and setting a
@@ -331,6 +367,28 @@ final class DetoursPreviewWindowController: NSWindowController {
         return web
     }
 
+    func showExcerpt(_ text: String) {
+        readinessTask?.cancel()
+        previewGeneration &+= 1
+        prepareWebViews()
+        let snippet = DetoursPreviewGenerator.escapeHTML(text)
+        previewNavigation = loadingWebView.loadHTMLString("""
+            <meta name="color-scheme" content="light dark">
+            <p>Only the matching text is available. Open the file to read the rest.</p>
+            <article class="document-body">\(snippet)</article>
+            """, baseURL: nil)
+    }
+
+    private func showPDFError() {
+        pdfPreview.leavePageNavigation()
+        prepareWebViews()
+        let html = DetoursPreviewGenerator.shared.noticeHTML(
+            "This PDF is damaged or is not a PDF.", name: pendingTitle ?? window?.title ?? "",
+            theme: currentTheme, fontSize: ThemeManager.shared.fontSize
+        )
+        previewNavigation = loadingWebView.loadHTMLString(html, baseURL: nil)
+    }
+
     private func load(previewURL: URL) {
         readinessTask?.cancel()
         readinessTask = nil
@@ -338,9 +396,7 @@ final class DetoursPreviewWindowController: NSWindowController {
         previewNavigation = nil
         // Another file starts out moving through files. A web preview takes focus only once it has
         // drawn, so focus leaves the thumbnails now rather than turning the old PDF's pages meanwhile.
-        if isNavigatingPDFPages {
-            window?.makeFirstResponder(pdfPreview.pdfView)
-        }
+        pdfPreview.leavePageNavigation()
         if previewURL.pathExtension.lowercased() == "pdf" {
             do {
                 try pdfPreview.load(previewURL)
@@ -349,16 +405,17 @@ final class DetoursPreviewWindowController: NSWindowController {
                     visibleWebView.alphaValue = 0
                     loadingWebView.alphaValue = 0
                 }
+                revealTitle()
                 pdfPreview.isHidden = false
                 hasShownAnything = true
                 window?.contentView?.layoutSubtreeIfNeeded()
                 pdfPreview.showFirstPage()
                 appearIfWaiting()
-                window?.makeFirstResponder(pdfPreview.pdfView)
+                if !find.editing { window?.makeFirstResponder(pdfPreview.pdfView) }
+                find.display(web: nil, pdf: pdfPreview.pdfView)
                 endLoading()
             } catch {
-                endLoading()
-                FileOperationQueue.shared.presentError(error)
+                showPDFError()
             }
             return
         }
@@ -374,6 +431,7 @@ final class DetoursPreviewWindowController: NSWindowController {
 
     /// Brings the freshly loaded file forward and retires the one it replaces.
     private func swapInLoadedView(snapshot: NSImage) {
+        revealTitle()
         let retired = visibleWebView
         // takeSnapshot proves that WebKit can render the document, but the remote layer shown by the
         // window can still trail that render. Put the known-good image on top before changing either
@@ -393,7 +451,8 @@ final class DetoursPreviewWindowController: NSWindowController {
         loadingWebView = retired
         pdfPreview.isHidden = true
         pdfPreview.clear(keepingRecentDocuments: true)
-        window?.makeFirstResponder(visibleWebView)
+        if !find.editing { window?.makeFirstResponder(visibleWebView) }
+        find.display(web: visibleWebView, pdf: nil)
         hasShownAnything = true
         window?.contentView?.layoutSubtreeIfNeeded()
         window?.contentView?.displayIfNeeded()
@@ -495,9 +554,7 @@ final class DetoursPreviewWindowController: NSWindowController {
                     generation == self.previewGeneration,
                     web === self.loadingWebView
                 else { return }
-                // A failed render is not readiness. Keep the current page (or the themed spinner on
-                // first use) rather than exposing a frame WebKit could not turn into an image.
-                self.readinessTask = nil
+                self.showFailure("Detours couldn’t show this preview. Open the file in another app.")
                 return
             }
             guard
@@ -520,9 +577,7 @@ final class DetoursPreviewWindowController: NSWindowController {
         previewNavigation = nil
         readinessTask?.cancel()
         readinessTask = nil
-        // A navigation failure has no rendered page to hand off. Keep the current page, or the
-        // themed loading state on first use, rather than exposing WebKit's failed blank surface.
-        endLoading()
+        showFailure("Detours couldn’t load this preview. Open the file in another app.")
     }
 
     /// True while the views hold nothing but the theme colour, for tests.
@@ -535,7 +590,6 @@ final class DetoursPreviewWindowController: NSWindowController {
         window?.contentView?.appearance = NSAppearance(named: theme.isDark ? .darkAqua : .aqua)
         spinnerPlate.apply(theme: theme)
         pdfPreview.applyTheme(theme)
-        pageFocusRing.color = theme.accent
         snapshotCover.backgroundColor = theme.content
         if hasPreparedWebViews {
             for web in [visibleWebView, loadingWebView] {
@@ -547,87 +601,49 @@ final class DetoursPreviewWindowController: NSWindowController {
         (window?.contentView as? BackgroundView)?.color = theme.content
     }
 
-    /// A PDF shows page thumbnails only when it has more than one page, and only then is there
-    /// anything for Tab to move to.
-    private var canNavigatePDFPages: Bool {
-        !pdfPreview.isHidden && !pdfPreview.thumbnails.isHidden
-            && (pdfPreview.pdfView.document?.pageCount ?? 0) > 1
-    }
-
-    /// Tab and Shift-Tab move between the two places the arrow keys can act: the files in the list
-    /// and the pages of the PDF being shown. With only two stops, either direction reaches the other.
-    private func togglePDFPageNavigation() -> Bool {
-        if isNavigatingPDFPages {
-            window?.makeFirstResponder(pdfPreview.pdfView)
-            return true
-        }
-        guard canNavigatePDFPages, let thumbnails = pdfPreview.thumbnails.pageList else { return false }
-        window?.makeFirstResponder(thumbnails)
-        return true
-    }
-
-    @objc private func pdfPageDidChange(_ notification: Notification) {
-        guard notification.object as? PDFView === pdfPreview.pdfView else { return }
-        updatePageFocusRing()
-    }
-
-    /// Puts the accent ring over the current page's thumbnail while the thumbnails have focus, and
-    /// takes it away otherwise. The ring lives in the page list, so it scrolls with the thumbnails.
-    private func updatePageFocusRing() {
-        guard isNavigatingPDFPages,
-              let list = pdfPreview.thumbnails.pageList,
-              let document = pdfPreview.pdfView.document,
-              let page = pdfPreview.pdfView.currentPage else {
-            pageFocusRing.removeFromSuperview()
-            return
-        }
-        let indexPath = IndexPath(item: document.index(for: page), section: 0)
-        let frame: NSRect
-        if let item = list.item(at: indexPath)?.view {
-            // PDFKit's grey ring sits four points outside the page image.
-            let image = item.subviews.first { $0 is NSImageView } ?? item
-            frame = list.convert(image.frame, from: item).insetBy(dx: -4, dy: -4)
-        } else if let itemFrame = list.layoutAttributesForItem(at: indexPath)?.frame {
-            frame = itemFrame
-        } else {
-            pageFocusRing.removeFromSuperview()
-            return
-        }
-        if pageFocusRing.superview !== list {
-            list.addSubview(pageFocusRing)
-        }
-        pageFocusRing.frame = frame
-    }
-
     /// Where the accent ring is drawn in the page list, or nil when it is not shown, for tests.
-    var pageFocusRingFrameForTesting: NSRect? {
-        pageFocusRing.superview == nil ? nil : pageFocusRing.frame
-    }
-
-    private func turnPDFPage(down: Bool) {
-        let pdfView = pdfPreview.pdfView
-        if down, pdfView.canGoToNextPage {
-            pdfView.goToNextPage(nil)
-        } else if !down, pdfView.canGoToPreviousPage {
-            pdfView.goToPreviousPage(nil)
-        }
-    }
+    var pageFocusRingFrameForTesting: NSRect? { pdfPreview.pageFocusRingFrame }
 
     func handleKeyDown(_ event: NSEvent) -> Bool {
         let modifiers = event.modifierFlags.intersection([.command, .shift, .control, .option])
+        if modifiers == .command && event.keyCode == 3 { find.show(); return true }
+        if event.keyCode == 5 && (modifiers == .command || modifiers == [.command, .shift]) && find.visible {
+            find.advance(modifiers.contains(.shift) ? -1 : 1)
+            return true
+        }
+        if event.keyCode == 53 && find.visible { find.hide(); return true }
+        if find.editing {
+            if event.keyCode == 36 || event.keyCode == 76 {
+                find.advance(modifiers.contains(.shift) ? -1 : 1)
+                return true
+            }
+            return false
+        }
+        if let search = previewDelegate as? ContentSearchController {
+            if [36, 76].contains(event.keyCode), modifiers.isEmpty || modifiers == .command {
+                search.openPreviewResult(revealOnly: modifiers == .command)
+                return true
+            }
+            if modifiers == .command, event.charactersIgnoringModifiers?.lowercased() == "y" {
+                search.previewWindowDidRequestClose()
+                return true
+            }
+        }
         switch event.keyCode {
         case 53, 49: // Escape, Space
             guard modifiers.isEmpty else { return false }
             previewDelegate?.previewWindowDidRequestClose()
             return true
         case 48: // Tab
+            // Tab and Shift-Tab move between the files in the list and the pages of the PDF being
+            // shown. With only two stops, either direction reaches the other.
             guard modifiers.isEmpty || modifiers == .shift else { return false }
-            return togglePDFPageNavigation()
+            return pdfPreview.togglePageNavigation()
         case 126, 125: // Up arrow, Down arrow
             guard modifiers.isEmpty else { return false }
             let down = event.keyCode == 125
-            if isNavigatingPDFPages {
-                turnPDFPage(down: down)
+            if pdfPreview.isNavigatingPages {
+                pdfPreview.turnPage(down: down)
             } else {
                 previewDelegate?.previewWindowDidRequestMoveSelection(down: down)
             }
@@ -707,46 +723,6 @@ private final class PreviewSnapshotView: NSImageView {
     }
 }
 
-/// An accent outline that never takes a click, so the thumbnail under it still receives it.
-private final class PageFocusRingView: NSView {
-    var color: NSColor = .controlAccentColor {
-        didSet { needsDisplay = true }
-    }
-
-    init() {
-        super.init(frame: .zero)
-        wantsLayer = true
-        layer?.borderWidth = 4
-        layer?.cornerRadius = 5
-    }
-
-    override var wantsUpdateLayer: Bool { true }
-
-    override func updateLayer() {
-        layer?.borderColor = color.cgColor
-    }
-
-    override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
-    }
-}
-
 private final class PreviewWindow: NSWindow {
     override var canBecomeKey: Bool { true }
-}
-
-private extension NSView {
-    /// The list of pages PDFKit keeps inside its thumbnail view. Focus goes to the list rather than
-    /// the scroll view around it, which also accepts focus, so the selected page is drawn the way a
-    /// focused list draws its selection.
-    var pageList: NSCollectionView? {
-        if let list = self as? NSCollectionView { return list }
-        for subview in subviews {
-            if let list = subview.pageList { return list }
-        }
-        return nil
-    }
 }

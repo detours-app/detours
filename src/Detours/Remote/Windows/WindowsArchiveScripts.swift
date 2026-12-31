@@ -238,7 +238,7 @@ enum WindowsArchiveScripts {
         }
 
         if ([int64]$Item.Length -gt [uint32]::MaxValue) {
-            throw "Built-in ZIP cannot archive entries larger than 4 GiB without a host 7z tool: $($Item.FullName)"
+            throw "Built-in ZIP cannot archive entries larger than 4 GiB without 7z on the server: $($Item.FullName)"
         }
         $entry = $Archive.CreateEntry($entryName, [System.IO.Compression.CompressionLevel]::Optimal)
         $entryStream = $entry.Open()
@@ -259,7 +259,7 @@ enum WindowsArchiveScripts {
                 Select-Object -First 1
             if ($null -ne $command) { return $command.Source }
         }
-        throw "Required archive tool is not available on the Windows host: $($Names -join ', ')"
+        throw "Required archive tool is not available on the Windows server: $($Names -join ', ')"
     }
 
     function Invoke-ArchiveTool([string]$FilePath, [object[]]$Arguments, [string]$WorkingDirectory) {

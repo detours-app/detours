@@ -252,6 +252,7 @@ Z7_COM7F_IMF(Extract::GetStream(UInt32 index, ISequentialOutStream **stream, Int
         if (hardLink.vt == VT_BSTR && SysStringLen(hardLink.bstrVal) != 0) return S_OK;
     }
     const int descriptor = output(state.context, index);
+    if (descriptor == -2) return S_OK; // Explicit null output skips extraction of this member.
     if (descriptor < 0) return E_ABORT;
     struct stat information;
     if (fstat(descriptor, &information) != 0 || !S_ISREG(information.st_mode) || information.st_size != 0 ||

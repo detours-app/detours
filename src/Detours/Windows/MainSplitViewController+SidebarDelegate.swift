@@ -4,6 +4,7 @@ import AppKit
 
 extension MainSplitViewController: SidebarDelegate {
     func sidebarDidSelectItem(_ item: SidebarItem) {
+        guard viewIfLoaded?.window?.attachedSheet == nil else { return }
         if case .remoteHost(let host) = item {
             connectRemoteHost(host)
             return
@@ -16,6 +17,7 @@ extension MainSplitViewController: SidebarDelegate {
     }
 
     func sidebarDidSelectServer(_ server: NetworkServer) {
+        guard viewIfLoaded?.window?.attachedSheet == nil else { return }
         Task {
             await mountNetworkServer(server)
         }
@@ -55,14 +57,18 @@ extension MainSplitViewController: SidebarDelegate {
         SettingsManager.shared.favorites = favorites
     }
 
-    func sidebarDidRemoveRemoteHost(_ host: RemoteHost) {
+    static func removeServerAlert(for host: RemoteHost) -> NSAlert {
         let alert = NSAlert()
-        alert.messageText = "Eject \"\(host.displayName)\"?"
-        alert.informativeText = "This removes the remote host from the sidebar and moves any tabs using it back to a local folder."
+        alert.messageText = "Remove “\(host.displayName)” from the sidebar?"
+        alert.informativeText = "Its tabs will switch to a folder on your Mac."
         alert.alertStyle = .warning
-        alert.addButton(withTitle: "Eject")
+        alert.addButton(withTitle: "Remove")
         alert.addButton(withTitle: "Cancel")
-        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        return alert
+    }
+
+    func sidebarDidRemoveRemoteHost(_ host: RemoteHost) {
+        guard Self.removeServerAlert(for: host).runDismissibleModal() == .alertFirstButtonReturn else { return }
 
         RemoteHostStore.shared.remove(id: host.id)
         leftPane.navigateTabsViewingRemovedRemoteHost(host.id)

@@ -35,7 +35,15 @@ extension FileListDataSource {
         guard case .remote = directory else { return }
         remoteGitStatusTasks[directory]?.cancel()
         let task = Task { [weak self] in
-            let statuses = await provider.gitStatus(for: directory)
+            let statuses: [Location: GitStatus]
+            do {
+                statuses = try await provider.gitStatus(for: directory)
+            } catch {
+                guard !Task.isCancelled, let self, self.shouldApplyRemoteGitStatus(for: directory) else { return }
+                self.remoteGitStatusTasks[directory] = nil
+                self.unavailableGitDirectories.insert(directory)
+                return
+            }
             guard !Task.isCancelled else { return }
 
             await MainActor.run { [weak self] in
@@ -43,6 +51,7 @@ extension FileListDataSource {
                 self.remoteGitStatusTasks[directory] = nil
                 guard self.shouldApplyRemoteGitStatus(for: directory) else { return }
 
+                self.unavailableGitDirectories.remove(directory)
                 self.setRemoteGitStatuses(statuses, for: directory)
                 let changed = self.updateRemoteGitStatus(for: self.items, statuses: self.remoteGitStatuses)
                 for item in changed {

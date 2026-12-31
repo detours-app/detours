@@ -3,6 +3,12 @@ import AppKit
 final class MainWindow: NSWindow {
     weak var splitViewController: MainSplitViewController?
 
+    var needsFileListFocus: Bool {
+        guard attachedSheet == nil else { return false }
+        guard let responder = firstResponder as? NSView else { return firstResponder == nil || firstResponder === self }
+        return responder.window !== self || responder.isHiddenOrHasHiddenAncestor
+    }
+
     override func sendEvent(_ event: NSEvent) {
         switch event.type {
         case .leftMouseDown, .rightMouseDown, .otherMouseDown:
@@ -15,6 +21,7 @@ final class MainWindow: NSWindow {
     }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        guard attachedSheet == nil else { return false }
         if ShortcutManager.shared.matches(event: event, action: .filter) {
             splitViewController?.filter(nil)
             return true
@@ -182,13 +189,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     }
 
     func windowDidBecomeKey(_ notification: Notification) {
-        // Reassert exactly one active presentation after AppKit reactivates
-        // the window; this also repairs any controls rebuilt while inactive.
+        // Activating a pane also puts its table in the responder chain.
+        guard let window = window as? MainWindow, window.needsFileListFocus else { return }
         splitViewController.setActivePane(splitViewController.activePaneIndex)
-        // Restore focus to the active pane's table view
-        if let tableView = splitViewController.activePane.selectedTab?.fileListViewController.tableView {
-            window?.makeFirstResponder(tableView)
-        }
     }
 
     func windowWillReturnUndoManager(_ window: NSWindow) -> UndoManager? {

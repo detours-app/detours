@@ -4,23 +4,18 @@ import RemoteOperationSupport
 
 struct RemoteBatchFailure: LocalizedError {
     let snapshot: RemoteOperationStore.Snapshot
-    var recoverySuggestion: String? { "Open Window > Remote Operations to check the recorded result and available recovery actions." }
-
-    var failureReason: String? {
-        let presentation = RemoteOperationPresentation(snapshot: snapshot, active: false, hostNames: snapshot.hostNames ?? [:])
-        let failures = snapshot.items.filter {
-            $0.result.intent.conflict != .skip && ($0.outcome != .committed || $0.result.receipt?.failure != nil)
-        }.map { item in
-            let locations = item.result.intent.sources.isEmpty
-                ? item.result.intent.destination.map { [$0] } ?? [] : item.result.intent.sources
-            let names = locations.map(RemoteOperationPresentation.path).joined(separator: ", ")
-            return "\(names.isEmpty ? presentation.hostName(item) : names): \(presentation.status(item))"
-        }
-        return failures.isEmpty ? nil : failures.joined(separator: "\n\n")
+    var presentation: RemoteOperationPresentation {
+        RemoteOperationPresentation(snapshot: snapshot, active: false, hostNames: snapshot.hostNames ?? [:])
     }
 
-    var errorDescription: String? {
-        RemoteOperationPresentation(snapshot: snapshot, active: false, hostNames: [:]).summary
+    var errorDescription: String? { presentation.summary }
+
+    var failureReason: String? {
+        guard presentation.selections.count > 1 else { return nil }
+        let failures = snapshot.items.filter {
+            $0.result.intent.conflict != .skip && $0.outcome != .committed
+        }.map { presentation.status($0) }
+        return failures.isEmpty ? nil : failures.joined(separator: "\n")
     }
 }
 
@@ -44,6 +39,11 @@ extension FileOperationQueue {
 
     private func planAndPerformRemoteTransfer(items: [Location], to destination: Location,
                                               isMove: Bool) async throws -> RemoteOperationStore.Snapshot {
+        if isWindowsDestination(destination) {
+            for item in items {
+                try WindowsPath.validateName(item.lastPathComponent, fromMac: Self.operationHostID(item) == Self.localTransferHostID)
+            }
+        }
         if ([destination] + items).contains(where: { if case .local = $0 { return true }; return false }) {
             try await ensureLocalTransferService()
         }
@@ -95,6 +95,7 @@ extension FileOperationQueue {
     }
 
     func requireSuccessfulBatch(_ result: RemoteOperationStore.Snapshot) throws {
+        if result.cancelledUnchanged { throw FileOperationError.cancelled }
         guard !result.record.cancellationRequested,
               result.items.allSatisfy({ $0.outcome == .committed || $0.result.intent.conflict == .skip }) else {
             throw RemoteBatchFailure(snapshot: result)
@@ -121,7 +122,7 @@ extension FileOperationQueue {
             case .missing: return path
             case .found: index += 1
             case .denied: throw FileProviderError.unsupportedOperation("The destination could not be inspected: access denied.")
-            case .disconnected: throw FileProviderError.unsupportedOperation("The destination host disconnected.")
+            case .disconnected: throw FileProviderError.unsupportedOperation("The destination server disconnected.")
             case .unsupported: throw FileProviderError.unsupportedOperation("The destination cannot be inspected safely.")
             }
         }

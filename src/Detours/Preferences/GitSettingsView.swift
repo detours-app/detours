@@ -6,17 +6,17 @@ struct GitSettingsView: View {
     var body: some View {
         Form {
             Section {
-                Toggle("Show git status indicators", isOn: $gitStatusEnabled)
+                Toggle("Show Git changes next to file names", isOn: $gitStatusEnabled)
                     .onChange(of: gitStatusEnabled) { _, newValue in
                         SettingsManager.shared.gitStatusEnabled = newValue
                     }
 
-                Text("Show a mark after the name of each file that is modified, staged, untracked or in conflict in a git repository. Each state has its own shape.")
+                Text("Marks show edits, new files and conflicts. Each mark has its own shape.")
                     .font(Font(ThemeManager.shared.currentTheme.uiFont(size: 12)))
                     .foregroundColor(Color(ThemeManager.shared.currentTheme.textSecondary))
             }
 
-            Section("Indicators") {
+            Section("What the marks mean") {
                 GitStatusPreview()
             }
         }

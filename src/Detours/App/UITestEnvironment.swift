@@ -250,7 +250,30 @@ enum UITestEnvironment {
         }
     }
 
+    // Only the staged qualification app reads the sandboxed runner's folder settings.
+    private static let testFolders: (root: URL, control: URL)? = {
+        guard Bundle.main.bundleURL.resolvingSymlinksInPath().path.hasSuffix("/.build/app/Detours.app") else {
+            return nil
+        }
+        let parent = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Containers/MAF.DetoursUITests.xctrunner/Data/DetoursQualification")
+            .resolvingSymlinksInPath()
+        let file = parent.appendingPathComponent("active-folders.json")
+        guard let data = try? Data(contentsOf: file),
+              let paths = try? JSONDecoder().decode([String: String].self, from: data),
+              let fixturePath = paths["root"], let controlPath = paths["control"] else { return nil }
+        let root = URL(fileURLWithPath: fixturePath).standardizedFileURL.resolvingSymlinksInPath()
+        let control = URL(fileURLWithPath: controlPath).standardizedFileURL.resolvingSymlinksInPath()
+        guard root.deletingLastPathComponent().path == "/Users/Shared/DetoursQualification",
+              UUID(uuidString: root.lastPathComponent) != nil,
+              control.path.hasPrefix(parent.path + "/"),
+              (try? root.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true,
+              (try? control.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true else { return nil }
+        return (root, control)
+    }()
+
     static var isEnabled: Bool {
+        if testFolders != nil { return true }
         guard let root = ProcessInfo.processInfo.environment["DETOURS_UI_TEST_ROOT"] else {
             return false
         }
@@ -329,11 +352,11 @@ enum UITestEnvironment {
     static let windowsRemoteHostDisplayName = "UITest Windows"
 
     static var rootDirectory: URL? {
-        directory(fromEnvironmentVariable: "DETOURS_UI_TEST_ROOT")
+        testFolders?.root ?? directory(fromEnvironmentVariable: "DETOURS_UI_TEST_ROOT")
     }
 
     static var controlDirectory: URL? {
-        directory(fromEnvironmentVariable: "DETOURS_UI_TEST_CONTROL_ROOT") ?? rootDirectory
+        testFolders?.control ?? directory(fromEnvironmentVariable: "DETOURS_UI_TEST_CONTROL_ROOT") ?? rootDirectory
     }
 
     private static func directory(fromEnvironmentVariable name: String) -> URL? {

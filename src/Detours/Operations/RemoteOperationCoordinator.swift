@@ -29,7 +29,7 @@ actor RemoteOperationCoordinator {
     private let resolve: @Sendable (UUID) async throws -> Endpoint
     private var active: Set<OperationItemID> = []
     var activeBatches: Set<UUID> = []
-    private static let logger = Logger(subsystem: "com.detours", category: "remote-operation")
+    static let logger = Logger(subsystem: "com.detours", category: "remote-operation")
 
     init(store: RemoteOperationStore, resolve: @escaping @Sendable (UUID) async throws -> Endpoint) {
         self.store = store
@@ -115,6 +115,7 @@ actor RemoteOperationCoordinator {
         defer { lifetime.release() }
         let ready = try await endpoint.session.ensureReady()
         if format == "rar", !ready.handshake.capabilities.contains(.rarExtraction) {
+            if case .windows = path { throw FileOperationError.archiveExtractionFailed(WindowsFailure.missingArchiveTool("RAR")) }
             throw OperationCompatibilityError.missingCapabilities([.rarExtraction])
         }
         let location = OperationLocation(account: ready.handshake.account, path: path)
@@ -334,7 +335,19 @@ actor RemoteOperationCoordinator {
         snapshot.items[position] = item
         try save(snapshot)
         // Persist before the transport can write its first byte. Any failed exchange remains non-replayable.
-        let reply = try await send(item.identity)
+        let reply: OperationReply
+        let intent = item.result.intent
+        if step == .prepare, let location = intent.sources.first ?? intent.destination {
+            let path = RemoteOperationPresentation.path(location)
+            let name = path.split(whereSeparator: { $0 == "/" || $0 == "\\" }).last.map(String.init) ?? path
+            let total = intent.payloadProof?.byteCount ?? intent.sourceManifest?.proof.byteCount ?? intent.sourceObservations.first?.byteCount ?? 0
+            let verb = intent.action == .archiveCreate ? "Archiving" : intent.action == .archiveExtract ? "Extracting" : "Copying"
+            let progress = ServerTransferProgress(operation: id.operation, name: name, total: total, verb: verb)
+            let identity = item.identity
+            reply = try await progress.tracking { try await send(identity) }
+        } else {
+            reply = try await send(item.identity)
+        }
         try consume(reply, id: id, completed: step)
     }
 

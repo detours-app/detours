@@ -14,6 +14,30 @@ enum DetoursUITestApp {
     }
 }
 
+extension XCTestCase {
+    func configureTestFolders(for app: XCUIApplication, root: URL, control: URL) {
+        guard ProcessInfo.processInfo.environment["DETOURS_QUALIFICATION_UI_ROOT"] == root.path else {
+            app.launchEnvironment["DETOURS_UI_TEST_ROOT"] = root.path
+            app.launchEnvironment["DETOURS_UI_TEST_CONTROL_ROOT"] = control.path
+            return
+        }
+        // Launch Services drops both arguments and environment variables from sandboxed callers.
+        let file = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("DetoursQualification/active-folders.json")
+        do {
+            let data = try JSONEncoder().encode(["root": root.path, "control": control.path])
+            try data.write(to: file, options: .atomic)
+            addTeardownBlock {
+                if FileManager.default.fileExists(atPath: file.path) {
+                    try FileManager.default.removeItem(at: file)
+                }
+            }
+        } catch {
+            XCTFail("Could not share the test folders with Detours. \(error)")
+        }
+    }
+}
+
 extension XCUIApplication {
     /// Find an outline row containing a static text element with the specified text
     /// Uses .containing() which is lazily evaluated during waitForExistence
@@ -529,6 +553,19 @@ extension BaseUITest {
     /// the same responder path as the user-facing shortcut.
     func pressF7Key() {
         app.typeKey(XCUIKeyboardKey.F7, modifierFlags: [])
+    }
+
+    /// Answers the macOS password window for an encrypted disk image through XCTest's own interface.
+    /// Returns what the window did, because macOS may refuse test input there.
+    func answerDiskImagePassword(_ password: String) -> String {
+        let agent = XCUIApplication(bundleIdentifier: "com.apple.SecurityAgent")
+        let field = agent.secureTextFields.firstMatch
+        guard field.waitForExistence(timeout: 10) else { return "MISSING password field" }
+        field.typeText(password)
+        let typed = (field.value as? String)?.count ?? 0
+        guard typed == password.count else { return "REFUSED, field holds \(typed) characters" }
+        agent.buttons["OK"].firstMatch.click()
+        return "Answered"
     }
 
     /// Post Space as a real HID event without XCUITest's typeKey idle snapshot, so a capture taken

@@ -192,7 +192,7 @@ final class SettingsManager {
         guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
             return url.absoluteString
         }
-        components.user = nil
+        if components.password != nil { components.user = nil }
         components.password = nil
         return components.url?.absoluteString ?? url.absoluteString
     }

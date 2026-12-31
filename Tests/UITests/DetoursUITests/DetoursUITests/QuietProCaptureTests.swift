@@ -79,6 +79,170 @@ final class QuietProCaptureTests: BaseUITest {
         captureReleasePreview("README.md", marker: "TaskFlow", pane: app.rightPaneOutlineView, attachment: "release-dark-markdown")
     }
 
+    func testCaptureReleaseGuideWindow() throws {
+        continueAfterFailure = false
+        try resizeMainWindow(width: 1080, height: 566)
+        try applyAppearanceSettings(theme: "dark", fontSize: 14, density: "comfortable")
+        try stageGuideWindow()
+        try navigatePaneToFixtureRoot(paneIndex: 1, pane: "right")
+        let right = app.rightPaneOutlineView
+        try openGuideTabs(["Documents", "Invoices", "Travel"], in: right, pane: "right")
+        right.outlineRow(withStaticText: "Letters").disclosureTriangles.firstMatch.click()
+        XCTAssertTrue(right.staticTexts["Invitation.pdf"].waitForExistence(timeout: 5))
+        let selection = try requestRemotePaneState(pane: "right").selectedLocations
+        for path in selection {
+            let name = URL(fileURLWithPath: path).lastPathComponent
+            XCUIElement.perform(withKeyModifiers: .command) { self.clickRow(name, in: right) }
+        }
+        let left = app.leftPaneOutlineView
+        try openGuideTabs(["Downloads", "Projects", "Photos"], in: left, pane: "left")
+        clickRow("Report.pdf", in: left)
+        XCTAssertTrue(try requestRemotePaneState(pane: "right").selectedLocations.isEmpty)
+        XCTAssertTrue(try requestRemotePaneState(pane: "left").selectedLocations.first?.hasSuffix("/Report.pdf") == true)
+        attachScreenshot("release-guide-window", of: app.windows.firstMatch)
+    }
+
+    private func openGuideTabs(_ folders: [String], in outline: XCUIElement, pane: String) throws {
+        try open("Family documents and pictures", in: outline, pane: pane)
+        try open("Anna", in: outline, pane: pane)
+        for count in 2...folders.count {
+            pressCharKey("t", modifiers: .command)
+            XCTAssertTrue(waitForCondition {
+                guard let state = try? self.requestRemotePaneState(pane: pane) else { return false }
+                return state.tabCount == count && state.displayedLocation?.hasSuffix("/Anna") == true
+            })
+        }
+        for index in folders.indices.reversed() {
+            try open(folders[index], in: outline, pane: pane)
+            if index > 0 {
+                pressKey(.leftArrow, modifiers: .option)
+                XCTAssertTrue(waitForCondition {
+                    (try? self.requestRemotePaneState(pane: pane))?.selectedTabIndex == index - 1
+                })
+            }
+        }
+    }
+
+    private func stageGuideWindow() throws {
+        let manager = FileManager.default
+        let sample = manager.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let home = sample.appendingPathComponent("Anna")
+        try manager.createDirectory(at: home, withIntermediateDirectories: true)
+        defer { try? manager.removeItem(at: sample) }
+        let files: [(String, Int)] = [
+            ("Downloads/Airport map.pdf", 368), ("Downloads/Beach.jpg", 2180),
+            ("Downloads/Board meeting.docx", 42), ("Downloads/Cabin booking.pdf", 175),
+            ("Downloads/Concert tickets.pdf", 217), ("Downloads/Family photos.zip", 8750),
+            ("Downloads/Menu.pdf", 132), ("Downloads/Notes.txt", 3),
+            ("Downloads/Packing list.txt", 1), ("Downloads/Report.pdf", 485),
+            ("Downloads/Shopping list.txt", 2), ("Downloads/Train times.pdf", 96),
+            ("Downloads/Trip costs.xlsx", 23), ("Downloads/Workshop.key", 1620),
+            ("Documents/Contracts/Lease.pdf", 330), ("Documents/Insurance/Car.pdf", 720),
+            ("Documents/Letters/Invitation.pdf", 127), ("Documents/Letters/Thank you.docx", 34),
+            ("Documents/Receipts/Laptop.pdf", 246), ("Documents/Recipes/Bread.pdf", 184),
+            ("Documents/Taxes/Statement.pdf", 890), ("Documents/Work/Minutes.docx", 62),
+            ("Documents/Address book.csv", 19), ("Documents/Budget.xlsx", 52),
+            ("Documents/Calendar.pdf", 215), ("Documents/Garden plan.png", 1310),
+            ("Documents/Reading list.txt", 4)
+        ]
+        for folder in ["Projects", "Photos", "Invoices", "Travel"] {
+            try manager.createDirectory(at: home.appendingPathComponent(folder), withIntermediateDirectories: false)
+        }
+        for (index, file) in files.enumerated() {
+            let url = home.appendingPathComponent(file.0)
+            let parent = url.deletingLastPathComponent()
+            try manager.createDirectory(at: parent, withIntermediateDirectories: true)
+            try Data(repeating: 65, count: file.1 * 1_000).write(to: url)
+            let date = Date(timeIntervalSince1970: 1_798_016_400 - Double((index * 7) % 29) * 183_420)
+            try manager.setAttributes([.modificationDate: date], ofItemAtPath: url.path)
+            try manager.setAttributes([.modificationDate: date], ofItemAtPath: parent.path)
+        }
+        try performFixtureMutation(action: "importFile", relativePath: "Family documents and pictures", contents: sample.path)
+    }
+
+    func testCaptureReleaseGuide() throws {
+        continueAfterFailure = false
+        try resizeMainWindow(width: 1080, height: 560)
+        try applyAppearanceSettings(theme: "dark", fontSize: 14, density: "comfortable")
+        try stageGuideFolders()
+        let left = app.leftPaneOutlineView
+        try navigatePaneToFixtureRoot(paneIndex: 1, pane: "right")
+        for (pane, outline, folder) in [("right", app.rightPaneOutlineView, "Documents"), ("left", left, "Downloads")] {
+            try open("Personal files and folders", in: outline, pane: pane)
+            try open(folder, in: outline, pane: pane)
+        }
+        app.rightPaneOutlineView.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8)).click()
+        clickRow("Report.pdf", in: left)
+        pressKey(.return, modifiers: .shift)
+        XCTAssertTrue(waitForCondition { (try? self.requestRemotePaneState().firstResponderDescription) == "NSTextView" })
+        app.typeText("Annual report")
+        attachScreenshot("release-guide-rename", of: app.windows.firstMatch)
+        pressKey(.escape)
+
+        openQuickNavForKeyboardInput()
+        app.textFields["quickNavSearchField"].typeText("Budget")
+        XCTAssertTrue(app.staticTexts["quickNavResultPath"].firstMatch.waitForExistence(timeout: 10))
+        let quick = app.windows.containing(.textField, identifier: "quickNavSearchField").firstMatch
+        attachScreenshot("release-guide-quick", of: quick)
+        pressKey(.escape)
+
+        try captureGuideLogin()
+        clickRow("Rental agreement.txt", in: app.rightPaneOutlineView)
+        captureGuideSearch()
+    }
+
+    private func stageGuideFolders() throws {
+        let base = "Personal files and folders"
+        for folder in ["", "/Downloads", "/Documents", "/Documents/Contracts", "/Documents/Invoices", "/Documents/Letters", "/Documents/Receipts"] {
+            try performFixtureMutation(action: "createDirectory", relativePath: base + folder)
+        }
+        try performFixtureMutation(action: "write", relativePath: "\(base)/Downloads/Report.pdf", contents: releaseReport())
+        for file in ["Board meeting.txt", "Packing list.txt", "Shopping list.txt", "Train times.txt"] {
+            try performFixtureMutation(action: "write", relativePath: "\(base)/Downloads/\(file)", contents: "\(file)\nTravel plans and notes for the meeting.\n")
+        }
+        let contract = """
+        Rental agreement
+
+        The lease starts on 1 January.
+        The notice period is three months.
+        Please give notice in writing.
+        """
+        try performFixtureMutation(action: "write", relativePath: "\(base)/Documents/Rental agreement.txt", contents: contract)
+    }
+
+    private func captureGuideLogin() throws {
+        let servers = ["files.example": ["Documents"]]
+        try JSONEncoder().encode(servers).write(
+            to: uiTestControlRootURL.appendingPathComponent(".detours-sample-shares.json"), options: .atomic
+        )
+        app.menuBars.menuBarItems["File"].click()
+        app.menuItems["Connect to Network Share..."].click()
+        XCTAssertTrue(app.textFields["shareAddressField"].waitForExistence(timeout: 5))
+        app.typeText("files.example\r")
+        XCTAssertTrue(app.secureTextFields["sharePasswordField"].waitForExistence(timeout: 10))
+        app.typeText("anna")
+        attachScreenshot("release-guide-login", of: app.sheets.firstMatch)
+        app.buttons["shareCancelButton"].click()
+        XCTAssertTrue(app.sheets.firstMatch.waitForNonExistence(timeout: 5))
+    }
+
+    private func captureGuideSearch() {
+        pressCharKey("f", modifiers: [.command, .shift])
+        XCTAssertTrue(app.textFields["contentSearchField"].waitForExistence(timeout: 5))
+        pressCharKey("a", modifiers: .command)
+        app.typeText("notice period")
+        let panel = app.windows.containing(.textField, identifier: "contentSearchField").firstMatch
+        XCTAssertTrue(panel.descendants(matching: .any).matching(identifier: "contentSearchResult").firstMatch.waitForExistence(timeout: 10))
+        pressKey(.downArrow)
+        pressCharKey(" ")
+        let preview = app.windows.matching(NSPredicate(format: "title == %@", "Rental agreement.txt")).firstMatch
+        XCTAssertTrue(preview.waitForExistence(timeout: 10))
+        attachScreenshot("release-guide-results", of: panel)
+        attachScreenshot("release-guide-match", of: preview)
+        pressKey(.escape)
+        pressKey(.escape)
+    }
+
     func testCaptureReleaseHostSuggestions() throws {
         continueAfterFailure = false
         try applyAppearanceSettings(theme: "dark", fontSize: 13, density: "compact")
@@ -88,7 +252,7 @@ final class QuietProCaptureTests: BaseUITest {
     private func captureReleaseHostPicker() {
         pressCharKey("k", modifiers: .command)
         let sheet = app.sheets.firstMatch
-        XCTAssertTrue(sheet.waitForExistence(timeout: 5), "Cmd-K should open Add Remote Host")
+        XCTAssertTrue(sheet.waitForExistence(timeout: 5), "Cmd-K should open Add SSH Server")
         let search = sheet.textFields.firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 3))
         search.click()
@@ -113,8 +277,7 @@ final class QuietProCaptureTests: BaseUITest {
         XCTAssertTrue(waitForCondition(timeout: 3) { !preview.exists }, "The preview should close")
     }
 
-    private func captureReleasePDFPreview() throws {
-        let name = "Q3-2026-Financial-Report.pdf"
+    private func releaseReport() throws -> String {
         let pages = [
             ["Quarterly overview", "Revenue                         CHF 248,600", "Operating expenses              CHF 176,200",
              "Operating result                 CHF 72,400", "", "Revenue grew across the design and research teams.",
@@ -150,6 +313,12 @@ final class QuietProCaptureTests: BaseUITest {
         document += "trailer\n<< /Size \(offsets.count) /Root 1 0 R >>\nstartxref\n\(crossReference)\n%%EOF\n"
         let parsed = try XCTUnwrap(PDFDocument(data: Data(document.utf8)), "The sample PDF must be readable")
         XCTAssertEqual(parsed.pageCount, 2)
+        return document
+    }
+
+    private func captureReleasePDFPreview() throws {
+        let name = "Q3-2026-Financial-Report.pdf"
+        let document = try releaseReport()
         try performFixtureMutation(action: "write", relativePath: name, contents: document)
         try navigatePaneToFixtureRoot(paneIndex: 0, pane: "left")
         clickRow(name, in: app.leftPaneOutlineView)

@@ -1,9 +1,12 @@
-:root { color-scheme: dark; --bg: #0d1117; --surface: #151b23; --line: #303b46; --text: #e6edf3; --muted: #a4b1bf; --accent: #80d9d0; }
+:root { color-scheme: light dark; --bg: #fafbf9; --surface: #e1f2ed; --line: #d8e4df; --text: #132d2b; --muted: #506460; --accent: #0f766e; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0e1718; --surface: #183534; --line: #2a403f; --text: #f3f8f6; --muted: #b3c6c3; --accent: #66d6c7; }
+}
 * { box-sizing: border-box; }
 html { scroll-padding-top: 28px; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
 a { color: var(--accent); text-underline-offset: 3px; }
-a:hover { color: #b4fff4; }
+a:hover { text-decoration: underline; }
 a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 5px; border-radius: 3px; }
 .skip { position: fixed; left: 20px; top: -100px; z-index: 10; background: var(--surface); padding: 12px; }
 .skip:focus { top: 12px; }
@@ -11,12 +14,16 @@ a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outli
 .topbar-inner { max-width: 1260px; margin: auto; padding: 22px 36px; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
 .brand { display: flex; gap: 13px; align-items: center; text-decoration: none; color: var(--text); font-weight: 650; font-size: 20px; }
 .brand img { width: 52px; height: 52px; }
-.topbar nav { display: flex; gap: 24px; font-size: 14px; }
+.topbar nav { display: flex; gap: 30px; font-size: 15px; font-weight: 520; }
+.topbar nav a { color: inherit; text-decoration: none; }
+.topbar nav a:hover { color: var(--accent); text-decoration: underline; }
 .layout { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 58px; max-width: 1260px; margin: auto; padding: 42px 36px 90px; }
 .contents { align-self: start; position: sticky; top: 24px; max-height: calc(100vh - 48px); overflow-y: auto; font-size: 14px; }
 .eyebrow { color: var(--muted); text-transform: uppercase; letter-spacing: .12em; font-size: 11px; font-weight: 700; margin: 0 0 16px; }
 .contents a { display: block; padding: 5px 0; color: var(--muted); text-decoration: none; }
 .contents a:hover { color: var(--accent); }
+.contents a[aria-current] { color: var(--accent); font-weight: 650; }
+.scripted .contents .toc-sub:not(.open) { display: none; }
 .contents .toc-sub { padding-left: 14px; border-left: 1px solid var(--line); margin: 2px 0 2px 2px; font-size: 13px; }
 article { min-width: 0; max-width: 850px; }
 h1, h2, h3 { line-height: 1.25; letter-spacing: -.025em; }
@@ -24,7 +31,12 @@ h1 { font-size: clamp(32px, 4vw, 44px); margin: 0 0 20px; }
 h2 { margin: 64px 0 22px; padding-top: 28px; border-top: 1px solid var(--line); font-size: 28px; }
 h3 { margin: 34px 0 14px; font-size: 20px; }
 h1 + p { font-size: 20px; line-height: 1.5; color: var(--muted); }
-h1 + p + p { color: var(--muted); font-size: 13px; }
+h1 + p + ol { columns: 2; column-gap: 40px; margin: 22px 0; padding-left: 28px; }
+h1 + p + ol li { margin: 0; padding: 4px 0; break-inside: avoid; }
+h1 + p + ol li::marker { color: var(--muted); font-variant-numeric: tabular-nums; }
+h1 + p + ol a { text-decoration: none; }
+h1 + p + ol a:hover { text-decoration: underline; }
+h1 + p + ol + p { color: var(--muted); font-size: 13px; }
 p { margin: 0 0 18px; }
 ul, ol { padding-left: 24px; margin: 16px 0 24px; }
 li { margin: 6px 0; }
@@ -32,14 +44,23 @@ strong { font-weight: 650; }
 hr { display: none; }
 .figure { margin: 28px 0 34px; }
 .figure a { display: block; }
-.figure img { display: block; max-width: 100%; max-height: 620px; width: auto; height: auto; margin: auto; }
+.figure img { display: block; max-width: 100%; max-height: 620px; width: auto; height: auto; margin: auto; cursor: zoom-in; }
+.figure img:focus-visible { outline: 2px solid var(--accent); outline-offset: 5px; }
+.zoom { outline: 0; border: 0; padding: 0; background: none; max-width: 96vw; max-height: 96vh; cursor: zoom-out; }
+.zoom::backdrop { background: rgb(0 0 0 / .8); }
+.zoom img { display: block; max-width: 96vw; max-height: 96vh; }
+.mark { display: inline-block; width: 1.3em; font-size: 16px; line-height: 1; }
+.mark.orange { color: light-dark(#b86e00, #e3a03a); }
+.mark.green { color: light-dark(#2f8a4c, #5bbe7a); }
+.mark.grey { color: light-dark(#8a867f, #8e8a83); }
+.mark.red { color: light-dark(#c42b1c, #ff6b5e); }
 figcaption { font-size: 13px; color: var(--muted); margin-top: 13px; text-align: center; }
 .table-scroll { overflow-x: auto; margin: 20px 0 28px; border: 1px solid var(--line); border-radius: 8px; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
 th { text-align: left; font-weight: 600; color: var(--text); background: var(--surface); }
 th, td { padding: 11px 15px; vertical-align: top; border-bottom: 1px solid var(--line); }
 tr:last-child td { border-bottom: 0; }
-td:first-child { width: 49%; }
+td:first-child:nth-last-child(2) { width: 49%; }
 code { font: .88em ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--surface); border-radius: 4px; padding: 2px 5px; overflow-wrap: anywhere; }
 pre { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); padding: 18px; border-radius: 8px; }
 pre code { padding: 0; overflow-wrap: normal; }
@@ -50,12 +71,15 @@ blockquote p:last-child { margin: 0; }
 @media (max-width: 850px) {
   .topbar-inner { padding: 16px 22px; }
   .topbar nav { gap: 15px; }
+  .brand { font-size: 17px; gap: 8px; }
+  .brand img { width: 43px; height: 43px; }
   .layout { display: block; padding: 28px 22px 60px; }
   .contents { display: none; }
   .mobile-contents { display: block; margin-bottom: 30px; border: 1px solid var(--line); border-radius: 8px; padding: 13px 16px; background: var(--surface); }
   .mobile-contents summary { cursor: pointer; color: var(--accent); }
   .mobile-contents a { display: block; padding: 5px 0; text-decoration: none; }
   .mobile-contents .toc-sub { padding-left: 15px; font-size: 14px; }
+  h1 + p + ol { columns: 1; }
   h2 { margin-top: 44px; font-size: 26px; }
   .figure { margin-left: -8px; margin-right: -8px; }
   th, td { padding: 10px 12px; }
@@ -67,4 +91,7 @@ blockquote p:last-child { margin: 0; }
   article { max-width: none; }
   h2, h3 { break-after: avoid; }
   .figure, tr { break-inside: avoid; }
+}
+@media (max-width: 600px) {
+  .topbar nav a:not(:last-child) { display: none; }
 }

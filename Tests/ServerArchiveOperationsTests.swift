@@ -73,8 +73,6 @@ final class ServerArchiveOperationsTests: XCTestCase {
         let temp = try createTempDirectory()
         defer { cleanupTempDirectory(temp) }
         let source = try createTestFile(in: temp, name: "secret.txt", content: "helper secret")
-        let zipArchive = temp.appendingPathComponent("input.zip")
-        try Data("placeholder".utf8).write(to: zipArchive)
         let ptyInvocations = LockedBox<[PtyProcessInvocation]>([])
         let toolResolutions = LockedBox(0)
         let operations = ArchiveOperations(
@@ -87,35 +85,13 @@ final class ServerArchiveOperationsTests: XCTestCase {
                 return PtyProcessResult(status: 0, output: Data())
             }
         )
-        let eightyBytes = String(repeating: "a", count: 80)
-        let multibyteEightyOneBytes = String(repeating: "a", count: 79) + "é"
-
-        _ = try operations.createArchive(
-            items: [source.path],
-            format: "zip",
-            archiveName: "accepted",
-            password: eightyBytes
-        )
-        XCTAssertThrowsError(
-            try operations.createArchive(
-                items: [source.path],
-                format: "zip",
-                archiveName: "rejected",
-                password: multibyteEightyOneBytes
-            )
-        ) {
-            XCTAssertEqual(
-                $0 as? ArchiveOperationsError,
-                .invalidPassword("ZIP passwords are limited to 80 UTF-8 bytes")
-            )
-        }
-        XCTAssertThrowsError(
-            try operations.extractArchive(archive: zipArchive.path, password: String(repeating: "b", count: 81))
-        ) {
-            XCTAssertEqual(
-                $0 as? ArchiveOperationsError,
-                .invalidPassword("ZIP passwords are limited to 80 UTF-8 bytes")
-            )
+        _ = try operations.createArchive(items: [source.path], format: "zip", archiveName: "accepted",
+                                         password: String(repeating: "a", count: 99))
+        for password in ["é", "🍎", String(repeating: "a", count: 100)] {
+            XCTAssertThrowsError(try operations.createArchive(items: [source.path], format: "zip",
+                                                               archiveName: "rejected", password: password)) {
+                XCTAssertEqual($0 as? ArchiveOperationsError, .invalidPassword(ZipProtection.strongLimit))
+            }
         }
         _ = try operations.createArchive(
             items: [source.path],

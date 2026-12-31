@@ -18,7 +18,7 @@ struct GitOperations {
     private let gitCommandTimeout: TimeInterval = 5
 
     func status(in directory: String) throws -> [ServerGitStatusEntry] {
-        guard isGitRepository(directory) else { return [] }
+        guard FileManager.default.isExecutableFile(atPath: "/usr/bin/git"), isGitRepository(directory) else { return [] }
 
         let output = try runGit(arguments: ["status", "--porcelain", "-uall"], in: directory)
         let gitRoot = try? runGit(arguments: ["rev-parse", "--show-toplevel"], in: directory)

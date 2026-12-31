@@ -5,6 +5,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) var mainWindowController: MainWindowController?
     private var systemEventMonitor: Any?
     private var keyDownEventMonitor: Any?
+    private weak var aboutPanel: NSWindow?
     private var uiTestCommandPollingTask: Task<Void, Never>?
     private var observesUITestCommandNotifications = false
     private var lastUITestResizeCommandID: String?
@@ -21,11 +22,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var lastUITestFixtureMutationCommandID: String?
     var terminationTask: Task<Void, Never>?
     var terminationDeadlineTask: Task<Void, Never>?
-    var pendingTerminationReply: (() -> Void)?
+    var pendingTerminationReply: ((Bool) -> Void)?
     var terminationTimeout: Duration = .seconds(2)
     var terminationCleanupOverride: (() async -> Void)?
     var terminationFinderCleanupOverride: (() async -> Void)?
-    var terminationReplyOverride: (() -> Void)?
+    var terminationReplyOverride: ((Bool) -> Void)?
+    var fileWorkForQuit = FileWorkForQuit()
+    var quitTask: Task<Void, Never>?
     var finderInfoURLs: Set<URL> = []
     var finderCleanupProcess: Process?
 
@@ -39,6 +42,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // directory, and the limit a GUI app inherits runs out sooner than a
         // couple of expanded panes do.
         FileDescriptorLimit.raiseSoftLimit()
+        Task { await SSHControlSocket.closeAbandoned(in: RemoteConnectionRegistry.shared.controlDirectory) }
 
         // Reduce tooltip delay from default ~1000ms to 200ms
         UserDefaults.standard.set(200, forKey: "NSInitialToolTipDelay")
@@ -58,10 +62,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         keyDownEventMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard let splitVC = self?.mainWindowController?.splitViewController else { return event }
+            if let panel = self?.aboutPanel, event.window === panel, DismissibleWindow.isDismissKey(event) {
+                panel.performClose(nil)
+                return nil
+            }
             return splitVC.handleGlobalKeyDown(event) ? nil : event
         }
 
         installUITestHooks()
+        AppUpdater.start()
         Task { await FileOperationQueue.shared.restoreRemoteResults() }
     }
 
@@ -138,10 +147,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func runKeychainLifecycleForUITest() async {
-        let store = KeychainCredentialStore(
-            service: "com.detours.uitests.\(UUID().uuidString)",
-            accessControlFlags: []
-        )
+        var requests: [String] = []
+        let store = KeychainCredentialStore(isolatedWith: { requests.append($0) })
         let account = "detours-uitest-\(UUID().uuidString)"
         let otherAccount = "detours-uitest-\(UUID().uuidString)"
         defer {
@@ -150,14 +157,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         do {
-            guard !store.hasCredential(server: account),
-                  !store.hasCredential(server: otherAccount) else {
+            guard try !store.hasCredential(server: account),
+                  try !store.hasCredential(server: otherAccount) else {
                 throw keychainLifecycleError("isolated accounts were not initially empty")
             }
 
             try store.save(server: account, username: "test-user", password: "test-password")
-            guard store.hasCredential(server: account),
-                  !store.hasCredential(server: otherAccount) else {
+            guard try store.hasCredential(server: account),
+                  try !store.hasCredential(server: otherAccount) else {
                 throw keychainLifecycleError("saved credential was not isolated by account")
             }
 
@@ -166,12 +173,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 throw keychainLifecycleError("retrieved credential did not match the saved value")
             }
 
+            let replacement = UUID().uuidString
+            try store.save(server: account, username: "replacement", password: replacement)
+            guard case let .saved(user, value) = try await store.login(server: account, username: "replacement"),
+                  user == "replacement", value == replacement else {
+                throw keychainLifecycleError("the replacement login was unavailable")
+            }
             try store.delete(server: account)
             let deletedCredential = try await store.retrieve(server: account)
-            guard !store.hasCredential(server: account) else {
+            guard try !store.hasCredential(server: account) else {
                 throw keychainLifecycleError("deleted credential remained visible")
             }
-            guard case nil = deletedCredential else {
+            guard case nil = deletedCredential, requests == [account, account] else {
                 throw keychainLifecycleError("deleted credential remained accessible")
             }
             UITestEnvironment.writeKeychainLifecycleResult(success: true)
@@ -634,11 +647,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         mainWindowController?.splitViewController.refresh(sender)
     }
 
+    @objc func findInFiles(_ sender: Any?) {
+        let preview = activePreview
+        if let search = preview?.previewDelegate as? ContentSearchController {
+            search.searchFromPreview()
+            return
+        }
+        let phrase = preview?.find.phrase
+        preview?.previewDelegate?.previewWindowDidRequestClose()
+        mainWindowController?.splitViewController.findInFiles(phrase: phrase?.isEmpty == true ? nil : phrase)
+    }
+
     @objc func quickOpen(_ sender: Any?) {
         mainWindowController?.splitViewController.quickOpen(sender)
     }
 
+    private var activePreview: DetoursPreviewWindowController? {
+        (NSApp.keyWindow?.windowController as? DetoursPreviewWindowController)
+            ?? (NSApp.keyWindow as? FloatingSearchPanel)?.resultPreview
+    }
+
+    @objc func findNext(_ sender: Any?) { activePreview?.find.next() }
+    @objc func findPrevious(_ sender: Any?) { activePreview?.find.previous() }
+
     @objc func filter(_ sender: Any?) {
+        if let preview = activePreview { preview.find.show(); return }
         mainWindowController?.splitViewController.filter(sender)
     }
 
@@ -680,7 +713,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         paragraphStyle.alignment = .center
         paragraphStyle.lineSpacing = 1
 
-        let credits = NSAttributedString(
+        let credits = NSMutableAttributedString(
             string: Self.aboutCreditsText,
             attributes: [
                 .font: NSFont.systemFont(ofSize: 12),
@@ -688,7 +721,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 .paragraphStyle: paragraphStyle
             ]
         )
+        credits.addAttribute(.link, value: Self.aboutLink, range: (credits.string as NSString).range(of: "GitHub"))
 
+        let previous = NSApp.keyWindow
         NSApp.orderFrontStandardAboutPanel(options: [
             .applicationIcon: NSApp.applicationIconImage as Any,
             .applicationName: "Detours",
@@ -696,21 +731,59 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .version: "",  // Hide build number
             .credits: credits
         ])
+        if let panel = NSApp.keyWindow, panel !== previous {
+            aboutPanel = panel
+            Self.fitAboutCredits(in: panel)
+        }
+    }
+
+    /// The system panel shows eight lines of credits and scrolls the rest out of sight.
+    private static func fitAboutCredits(in panel: NSWindow) {
+        func creditsView(in view: NSView) -> NSTextView? {
+            if let scroll = view as? NSScrollView, let text = scroll.documentView as? NSTextView { return text }
+            return view.subviews.lazy.compactMap(creditsView).first
+        }
+        guard let content = panel.contentView, let text = creditsView(in: content), let scroll = text.enclosingScrollView,
+              let layout = text.layoutManager, let container = text.textContainer else { return }
+        layout.ensureLayout(for: container)
+        let missing = ceil(layout.usedRect(for: container).height + 2 * text.textContainerInset.height - scroll.contentSize.height)
+        guard missing > 0 else { return }
+        var frame = panel.frame
+        frame.size.height += missing
+        frame.origin.y -= missing
+        panel.setFrame(frame, display: true)
     }
 
     nonisolated static func aboutApplicationVersion(bundle: Bundle) -> String {
         bundle.infoDictionary?["CFBundleShortVersionString"] as? String ?? "Unknown"
     }
 
-    nonisolated static let aboutCreditsText =
-        "Detours is a keyboard-first dual-pane file manager for macOS. Browse local folders and SSH hosts " +
-        "with tabs, Quick Open, previews, git status, and safe file operations."
+    nonisolated static let aboutLink = "https://github.com/detours-app/detours"
+    nonisolated static let aboutCreditsText = """
+        Detours is a keyboard-first file manager for the Mac. Work in two panes with tabs, jump to a file, look inside it and search inside documents.
+
+        Free and open source on GitHub
+        """
+
+    nonisolated static let userGuideAddress = "https://detours-app.github.io/detours/USER_GUIDE.html"
+
+    @objc func showUserGuide(_ sender: Any?) {
+        if let url = URL(string: Self.userGuideAddress), NSWorkspace.shared.open(url) { return }
+        let alert = NSAlert()
+        alert.messageText = "Detours can't open the user guide"
+        alert.informativeText = "Open \(Self.userGuideAddress) in your browser."
+        alert.runErrorModal()
+    }
 
     @objc func showRemoteTrashInfo(_ sender: Any?) {
         RemoteTrashExplainer.showFromHelp()
     }
 
     // MARK: - Preferences
+
+    @objc func checkForUpdates(_ sender: Any?) {
+        AppUpdater.shared?.checkForUpdates()
+    }
 
     @objc func showPreferences(_ sender: Any?) {
         PreferencesWindowController.shared.showWindow(nil)
@@ -721,6 +794,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 extension AppDelegate: NSMenuItemValidation {
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        guard mainWindowController?.window?.attachedSheet == nil else { return false }
+        if menuItem.action == #selector(selectNextTab(_:)) || menuItem.action == #selector(selectPreviousTab(_:)) {
+            return (mainWindowController?.splitViewController.activePane.tabs.count ?? 0) > 1
+        }
+        if menuItem.action == #selector(checkForUpdates(_:)) {
+            return AppUpdater.shared?.canCheckForUpdates ?? false
+        }
+        if menuItem.action == #selector(filter(_:)) {
+            menuItem.title = activePreview == nil ? "Filter" : "Find in Preview"
+            return true
+        }
+        if menuItem.action == #selector(findNext(_:)) || menuItem.action == #selector(findPrevious(_:)) {
+            return (activePreview?.find.count ?? 0) > 0
+        }
+        if menuItem.action == #selector(findInFiles(_:)) {
+            return mainWindowController?.splitViewController.contentSearchRoot != nil
+        }
         if menuItem.action == #selector(toggleStatusBar(_:)) {
             menuItem.title = SettingsManager.shared.settings.showStatusBar ? "Hide Status Bar" : "Show Status Bar"
         }

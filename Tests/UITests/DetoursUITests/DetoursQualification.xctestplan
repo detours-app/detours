@@ -47,7 +47,8 @@
       "containerPath" : "container:DetoursUITests.xcodeproj",
       "identifier" : "A90D87812F20E7C70044CCE6",
       "name" : "DetoursUITests"
-    }
+    },
+    "uiTestingScreenshotsLifetime" : "keepAlways"
   },
   "testTargets" : [
     {

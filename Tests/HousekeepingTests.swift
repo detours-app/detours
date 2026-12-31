@@ -109,7 +109,7 @@ final class HousekeepingTests: XCTestCase {
     @MainActor
     func testViewMenuHasToggleHiddenFiles() {
         setupMainMenu(target: AppDelegate())
-        let item = NSApp.mainMenu?.item(withTitle: "View")?.submenu?.item(withTitle: "Toggle Hidden Files")
+        let item = NSApp.mainMenu?.item(withTitle: "View")?.submenu?.item(withTitle: "Show or Hide Hidden Files")
 
         XCTAssertNotNil(item)
         XCTAssertEqual(item?.action, #selector(AppDelegate.toggleHiddenFiles(_:)))
@@ -128,9 +128,10 @@ final class HousekeepingTests: XCTestCase {
             return
         }
 
-        XCTAssertNotNil(fileMenu.item(withTitle: "Add Remote Host..."))
+        XCTAssertEqual(ShortcutAction.connectToServer.displayName, "Add SSH Server")
+        XCTAssertNotNil(fileMenu.item(withTitle: "Add SSH Server..."))
         XCTAssertNotNil(fileMenu.item(withTitle: "Connect to Network Share..."))
-        XCTAssertNil(goMenu.item(withTitle: "Add Remote Host..."))
+        XCTAssertNil(goMenu.item(withTitle: "Add SSH Server..."))
         XCTAssertNil(goMenu.item(withTitle: "Connect to Network Share..."))
     }
 
@@ -154,14 +155,10 @@ final class HousekeepingTests: XCTestCase {
     }
 
     func testAboutPanelCreditsDescribeCurrentApp() {
-        let text = AppDelegate.aboutCreditsText
+        XCTAssertEqual(AppDelegate.aboutCreditsText, """
+            Detours is a keyboard-first file manager for the Mac. Work in two panes with tabs, jump to a file, look inside it and search inside documents.
 
-        XCTAssertTrue(text.contains("Detours is a keyboard-first"))
-        XCTAssertTrue(text.contains("dual-pane"))
-        XCTAssertTrue(text.contains("SSH hosts"))
-        XCTAssertTrue(text.contains("Quick Open"))
-        XCTAssertTrue(text.contains("previews"))
-        XCTAssertTrue(text.contains("git status"))
-        XCTAssertTrue(text.contains("safe file operations"))
+            Free and open source on GitHub
+            """)
     }
 }

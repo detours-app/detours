@@ -1,10 +1,15 @@
 import AppKit
 
-extension PaneViewController {
+extension PaneViewController: NSPopoverDelegate {
+    func popoverDidClose(_ notification: Notification) {
+        if statusBar.mode == .normal { restoreStatusBarIfForceShown() }
+    }
+
     private func showDetailPopover() {
         let queue = FileOperationQueue.shared
         if let result = remoteResultPresentation {
             let popover = OperationDetailPopover(result: result)
+            popover.delegate = self
             popover.show(relativeTo: statusBar.bounds, of: statusBar, preferredEdge: .maxY)
             detailPopover = popover
             return
@@ -26,14 +31,16 @@ extension PaneViewController {
     }
 
     func showRemoteResult(_ result: RemoteOperationPresentation) {
-        guard !result.snapshot.items.isEmpty else { return }
+        guard !result.snapshot.items.isEmpty || result.transfer != nil else { return }
         detailPopover?.update(result)
         let queue = FileOperationQueue.shared
         guard queue.currentRemoteResultID == result.id || remoteResultPresentation?.id == result.id else { return }
         remoteResultPresentation = result
         ensureOperationStatusBarVisible()
         statusBar.onProgressClick = { [weak self] in self?.showDetailPopover() }
-        statusBar.showRemoteResult(result)
+        statusBar.showRemoteResult(result) { [weak self] in
+            self?.finishShowingResult()
+        }
     }
 
     private func ensureOperationStatusBarVisible() {
@@ -103,14 +110,10 @@ extension PaneViewController {
                 self?.showDetailPopover()
             }
         } else if let completion {
-            statusBar.showCompletion(message: completion)
-            statusBar.onProgressClick = nil
-            // Re-hide after completion if force-shown
-            if operationStatusBarForceShown {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) { [weak self] in
-                    self?.restoreStatusBarIfForceShown()
-                }
+            statusBar.showCompletion(message: completion) { [weak self] in
+                self?.restoreStatusBarIfForceShown()
             }
+            statusBar.onProgressClick = nil
         } else {
             // Cancelled — revert immediately
             statusBar.showNormal()
@@ -119,8 +122,26 @@ extension PaneViewController {
         }
     }
 
+    func clearOperationResults() {
+        clearOperationResult()
+        splitCoordinator?.otherPane(from: self).clearOperationResult()
+    }
+
+    private func clearOperationResult() {
+        guard statusBar.mode == .error || statusBar.mode == .notice ||
+            (statusBar.mode == .completion && remoteResultPresentation != nil) else { return }
+        statusBar.showNormal()
+        finishShowingResult()
+    }
+
+    private func finishShowingResult() {
+        remoteResultPresentation = nil
+        statusBar.onProgressClick = nil
+        restoreStatusBarIfForceShown()
+    }
+
     func restoreStatusBarIfForceShown() {
-        guard operationStatusBarForceShown else { return }
+        guard operationStatusBarForceShown, detailPopover?.isShown != true else { return }
         operationStatusBarForceShown = false
         if !SettingsManager.shared.settings.showStatusBar {
             updateStatusBarVisibility()

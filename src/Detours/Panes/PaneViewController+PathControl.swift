@@ -57,7 +57,7 @@ extension PaneViewController {
                 title: titles[index],
                 hasIcon: index == 0 && breadcrumbHost != nil,
                 isCurrent: index == titles.count - 1,
-                isLast: false
+                isLast: index == titles.count - 1
             )
         }
 
@@ -75,14 +75,26 @@ extension PaneViewController {
         }
 
         // If it fits, use all items
-        if totalWidth <= availableWidth || items.count <= 3 {
+        if totalWidth <= availableWidth || items.count < 2 || availableWidth <= 0 {
             pathControl.pathItems = items
             pathItemURLs = itemURLs
             updatePathControlColors()
             return
         }
 
-        // Truncate: keep first item, ellipsis, and as many trailing items as fit
+        // Reserve a readable part of the current folder before keeping any ancestors.
+        let last = items.count - 1
+        let leafWidth = min(100, itemWidth(at: last))
+        let gap = items.count > 2 ? ellipsisWidth + DroppablePathControl.separatorWidth : 0
+        if itemWidth(at: 0) + gap + leafWidth > availableWidth || items.count == 2 {
+            let indices = itemWidth(at: 0) + leafWidth <= availableWidth && items.count == 2 ? [0, last] : [last]
+            pathControl.pathItems = indices.map { items[$0] }
+            pathItemURLs = indices.map { itemURLs[$0] }
+            updatePathControlColors()
+            return
+        }
+
+        // Keep the first item and as many trailing items as fit.
         let firstItem = items[0]
         var trailingItems: [(NSPathControlItem, URL?)] = []
         var trailingWidth: CGFloat = 0
@@ -93,7 +105,7 @@ extension PaneViewController {
         // Add items from the end until we run out of space
         for i in stride(from: items.count - 1, through: 1, by: -1) {
             let textWidth = itemWidth(at: i)
-            if trailingWidth + textWidth + reservedWidth <= availableWidth {
+            if i == last || trailingWidth + textWidth + reservedWidth <= availableWidth {
                 trailingWidth += textWidth
                 trailingItems.insert((items[i], itemURLs[i]), at: 0)
             } else {
@@ -121,7 +133,7 @@ extension PaneViewController {
     private static func remoteHostBreadcrumbIcon(side: CGFloat = 15) -> NSImage? {
         let config = NSImage.SymbolConfiguration(pointSize: side, weight: .regular)
             .applying(NSImage.SymbolConfiguration(paletteColors: [ThemeManager.shared.currentTheme.textSecondary]))
-        guard let symbol = NSImage(systemSymbolName: "network", accessibilityDescription: "Remote host")?
+        guard let symbol = NSImage(systemSymbolName: "network", accessibilityDescription: "SSH server")?
             .withSymbolConfiguration(config) else {
             return nil
         }
@@ -207,9 +219,9 @@ extension PaneViewController {
         if let tab = selectedTab,
            let host = tab.remoteHost {
             guard let provider = tab.remoteProvider else { return }
+            clearOperationResults()
             tab.navigateRemote(host: host, path: url.path, provider: provider)
-            updatePathControl()
-            updateNavigationControls()
+            reloadTabBar()
             scheduleSessionSave()
             return
         }

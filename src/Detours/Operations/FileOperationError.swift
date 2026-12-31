@@ -11,6 +11,8 @@ enum FileOperationError: Error {
     case archiveToolNotFound(String)
     case archiveProcessFailed(String)
     case archiveExtractionFailed(String)
+    case archiveCreationFailed(String)
+    case extractionDiagnostic(String)
     case insufficientDiskSpace
     case archivePasswordRequired
     case archivePasswordInvalid(String)
@@ -24,25 +26,27 @@ extension FileOperationError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case let .destinationExists(url):
-            return "An item named \"\(url.lastPathComponent)\" already exists."
+            return "“\(url.lastPathComponent)” already exists. Choose another name."
         case let .sourceNotFound(url):
-            return "The item \"\(url.lastPathComponent)\" could not be found."
+            return "Couldn’t find “\(url.lastPathComponent)”. Refresh the folder and try again."
         case let .permissionDenied(url):
-            return "Permission denied for \"\(url.lastPathComponent)\"."
+            return "You don’t have permission to change “\(url.lastPathComponent)”. Ask the owner for access."
         case .diskFull:
-            return "The disk is full."
+            return "The disk is full. Free up space and try again."
         case .cancelled:
-            return "The operation was cancelled."
+            return "Cancelled."
         case let .partialFailure(_, failed):
             return "\(failed.count) item\(failed.count == 1 ? "" : "s") failed."
         case let .unknown(error):
-            return error.localizedDescription
-        case let .archiveToolNotFound(tool):
-            return "\(tool) is not installed. Install it via Homebrew: brew install \(tool)"
+            return FileProblem.message(error, changing: true)
+        case .archiveToolNotFound:
+            return "Detours couldn’t open its archive tools. Try another archive app."
         case let .archiveProcessFailed(message):
-            return "Archive creation failed: \(message)"
-        case let .archiveExtractionFailed(message):
-            return "Archive extraction failed: \(message)"
+            return FileProblem.archive(message, creating: true)
+        case let .archiveCreationFailed(message), let .archiveExtractionFailed(message):
+            return message
+        case let .extractionDiagnostic(message):
+            return FileProblem.archive(message, creating: false)
         case .insufficientDiskSpace:
             return "Not enough disk space to create the archive."
         case .archivePasswordRequired:
@@ -50,13 +54,13 @@ extension FileOperationError: LocalizedError {
         case let .archivePasswordInvalid(message):
             return message
         case .invalidName:
-            return "The name must be a single file or folder name."
+            return "Enter one file or folder name without a slash or colon."
         case let .itemBusy(url):
             return "\"\(url.lastPathComponent)\" is still being copied. Wait for the copy to finish."
         case let .linkTargetMissing(name):
-            return "The link \(name) points to an item that does not exist."
+            return "The destination of “\(name)” is missing. Check the link and try again."
         case let .linkLoops(name):
-            return "The link \(name) leads in a loop."
+            return "“\(name)” points back to itself or a folder being copied. Leave the link out of the copy."
         }
     }
 }

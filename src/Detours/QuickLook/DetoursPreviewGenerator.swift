@@ -1,6 +1,8 @@
 import AppKit
 import CryptoKit
 import Foundation
+import ImageIO
+import UniformTypeIdentifiers
 
 enum DetoursPreviewContext: String {
     case local
@@ -51,7 +53,7 @@ final class DetoursPreviewGenerator: DetoursPreviewGenerating, @unchecked Sendab
     /// and the theme: without it, changing how previews are built leaves every file already
     /// previewed showing the old document forever, because nothing else about it has changed. Raise
     /// this whenever the generated document changes.
-    static let currentDocumentFormatVersion = "14"
+    static let currentDocumentFormatVersion = "15"
 
     /// How many lines of a file are built up front. Beyond this the rest is added as it is scrolled
     /// towards, which is almost never on a file of tens of thousands of lines.
@@ -135,6 +137,20 @@ final class DetoursPreviewGenerator: DetoursPreviewGenerating, @unchecked Sendab
         }
 
         let sample = try readSample(from: request.sourceURL)
+        if sample.isEmpty { return try notice("This file is empty.", for: request) }
+        if let type = UTType(filenameExtension: request.sourceURL.pathExtension), type.conforms(to: .image) {
+            // Keep vector and specialist formats with their native viewer.
+            guard (CGImageSourceCopyTypeIdentifiers() as? [String])?.contains(type.identifier) == true else {
+                return request.sourceURL
+            }
+            guard let image = CGImageSourceCreateWithURL(request.sourceURL as CFURL, nil),
+                  CGImageSourceGetCount(image) > 0,
+                  CGImageSourceCopyPropertiesAtIndex(image, 0, nil) != nil,
+                  CGImageSourceGetStatusAtIndex(image, 0) == .statusComplete else {
+                return try notice("This picture is damaged or has the wrong file extension.", for: request)
+            }
+            return request.sourceURL
+        }
         let kind = DetoursPreviewKind.classify(url: request.sourceURL, sampleData: sample)
         guard kind.isSupported else {
             return request.sourceURL
@@ -187,19 +203,24 @@ final class DetoursPreviewGenerator: DetoursPreviewGenerating, @unchecked Sendab
                 return request.sourceURL
             }
             document = gridHTML(request: request, grid: grid, lossyDecode: false)
-        case .wordDocument:
-            guard let archive = try? DetoursOfficeArchive(data: data),
-                  let parsed = try? DetoursWordDocument.read(archive: archive) else {
+        case .wordDocument, .spreadsheet:
+            // Password-protected Office documents can use an OLE wrapper instead of ZIP.
+            if data.starts(with: [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1]) { return request.sourceURL }
+            do {
+                let archive = try DetoursOfficeArchive(data: data)
+                if kind == .wordDocument {
+                    document = wordHTML(request: request, document: try DetoursWordDocument.read(archive: archive))
+                } else {
+                    let workbook = try DetoursExcelWorkbook.read(archive: archive)
+                    guard let generated = workbookHTML(request: request, workbook: workbook) else { return request.sourceURL }
+                    document = generated
+                }
+            } catch DetoursOfficeArchiveError.encrypted, DetoursOfficeArchiveError.unsupportedCompression,
+                    DetoursOfficeArchiveError.expansionLimitExceeded, DetoursExcelWorkbookError.strictFormat {
                 return request.sourceURL
+            } catch {
+                return try notice("This document is damaged or has the wrong file extension.", for: request)
             }
-            document = wordHTML(request: request, document: parsed)
-        case .spreadsheet:
-            guard let archive = try? DetoursOfficeArchive(data: data),
-                  let workbook = try? DetoursExcelWorkbook.read(archive: archive),
-                  let generated = workbookHTML(request: request, workbook: workbook) else {
-                return request.sourceURL
-            }
-            document = generated
         case .unsupported:
             return request.sourceURL
         }
@@ -227,6 +248,31 @@ final class DetoursPreviewGenerator: DetoursPreviewGenerating, @unchecked Sendab
 
         try publish(document, at: entry.htmlURL)
         return entry.htmlURL
+    }
+
+    func noticeHTML(_ message: String, name: String, theme: Theme, fontSize: CGFloat) -> String {
+        """
+        <!doctype html><meta charset="utf-8">
+        <style>
+        \(themeVariablesCSS(for: theme, fontSize: fontSize))
+        body { margin:0; min-height:100vh; display:grid; place-items:center; text-align:center;
+               font:var(--detours-font-size) -apple-system; color:var(--detours-text-primary);
+               background:var(--detours-background); overflow-wrap:anywhere }
+        main { padding:2em } p { color:var(--detours-text-secondary) }
+        </style>
+        <main><strong>\(Self.escapeHTML(name))</strong><p>\(Self.escapeHTML(message))</p></main>
+        """
+    }
+
+    private func notice(_ message: String, for request: DetoursPreviewRequest) throws -> URL {
+        let html = noticeHTML(message, name: request.displayName, theme: request.theme, fontSize: request.fontSize)
+        let directory = cacheRoot.appendingPathComponent(Self.sha256(html), isDirectory: true)
+        try createUserOnlyDirectory(cacheRoot)
+        try createUserOnlyDirectory(directory)
+        let url = directory.appendingPathComponent("preview.html")
+        try Task.checkCancellation()
+        try write(html, to: url)
+        return url
     }
 
     private func publish(_ document: GeneratedDocument, at htmlURL: URL) throws {

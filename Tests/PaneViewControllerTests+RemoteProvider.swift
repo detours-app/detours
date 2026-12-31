@@ -5,6 +5,118 @@ import RemoteOperationSupport
 @testable import detours_server
 
 extension PaneViewControllerTests {
+    func testServerFolderHistoryAndSelection() throws {
+        let local = try createTempDirectory()
+        defer { cleanupTempDirectory(local) }
+        for kind in [RemoteHostKind.unix, .windows] {
+            let host = RemoteHost(displayName: "Sample", sshTarget: "unused", kind: kind)
+            let root = Location.remote(hostID: host.id, path: kind == .windows ? "/C:/taskflow" : "/taskflow")
+            let docs = root.appendingPathComponent("docs")
+            let note = docs.appendingPathComponent("note.txt")
+            let link = root.appendingPathComponent("current")
+            let target = root.parent.appendingPathComponent("release")
+            let provider = PaneRemoteProvider(listings: [
+                root.path: [
+                    .remoteDirectory(hostID: host.id, path: root.path + "/assets", name: "assets"),
+                    .remoteDirectory(hostID: host.id, path: docs.path, name: "docs"),
+                    LoadedFileEntry(location: link, url: Location.remoteFileURL(link.path), name: "current",
+                                    isDirectory: false, isSymbolicLink: true)
+                ],
+                docs.path: [.remoteFile(hostID: host.id, path: note.path, name: "note.txt")],
+                target.path: []
+            ], links: [link: target])
+            let pane = PaneViewController()
+            pane.loadViewIfNeeded()
+            let tab = pane.createTab(at: local)
+            let list = tab.fileListViewController
+            func loaded(_ location: Location) -> Bool {
+                tab.location == location && list.currentRemoteLocation == location && !list.isNavigationLoadInFlight
+            }
+            func open(_ location: Location) throws {
+                list.openRemoteItem(try XCTUnwrap(list.dataSource.items.first { $0.location == location }))
+            }
+
+            pane.loadRemoteHost(host, provider: provider, path: root.path)
+            waitUntil(loaded(root))
+            list.loadRemoteDirectory(host: host, path: docs.path, provider: provider, selectingItemPath: note.path)
+            waitUntil(loaded(docs) && list.selectedLocations == [note])
+            pane.goBack()
+            XCTAssertEqual(tab.location, root)
+            guard tab.location == root else { continue }
+            waitUntil(loaded(root) && list.selectedLocations == [docs])
+            XCTAssertTrue(pane.forwardButton.isEnabled)
+            pane.goForward()
+            waitUntil(loaded(docs))
+            XCTAssertFalse(tab.canGoForward)
+            pane.fileListDidRequestParentNavigation()
+            waitUntil(loaded(root))
+            pane.goBack()
+            waitUntil(loaded(docs))
+            pane.goBack()
+            waitUntil(loaded(root) && list.selectedLocations == [docs])
+
+            try open(link)
+            waitUntil(loaded(target))
+            XCTAssertFalse(tab.canGoForward)
+            pane.goBack()
+            waitUntil(loaded(root) && list.selectedLocations == [link])
+            pane.goForward()
+            waitUntil(loaded(target))
+            pane.goBack()
+            waitUntil(loaded(root) && list.selectedLocations == [link])
+
+            try open(docs)
+            waitUntil(loaded(docs))
+            let calls = provider.listCallCount(for: docs.path)
+            pane.refresh()
+            waitUntil(provider.listCallCount(for: docs.path) > calls)
+            list.loadRemoteDirectory(host: host, path: docs.path, provider: provider)
+            waitUntil(loaded(docs))
+            pane.goBack()
+            waitUntil(loaded(root) && list.selectedLocations == [docs])
+            pane.goBack()
+            XCTAssertNil(tab.remoteHost)
+            XCTAssertFalse(tab.canGoBack)
+            pane.goForward()
+            waitUntil(loaded(root))
+            pane.goForward()
+            waitUntil(loaded(docs))
+            XCTAssertFalse(tab.canGoForward)
+
+            pane.goBack()
+            waitUntil(loaded(root))
+            let replacement = PaneRemoteProvider()
+            list.loadRemoteDirectory(host: host, path: root.path, provider: replacement)
+            waitUntil(loaded(root))
+            XCTAssertTrue(tab.remoteProvider as? PaneRemoteProvider === replacement)
+            pane.goForward()
+            waitUntil(loaded(docs))
+            XCTAssertTrue(list.currentRemoteProvider as? PaneRemoteProvider === replacement)
+            let latest = PaneRemoteProvider()
+            list.loadRemoteDirectory(host: host, path: docs.path, provider: latest)
+            waitUntil(loaded(docs))
+            pane.goBack()
+            waitUntil(loaded(root))
+            XCTAssertTrue(list.currentRemoteProvider as? PaneRemoteProvider === latest)
+            list.loadDirectory(local)
+            waitUntil(!list.isNavigationLoadInFlight)
+            XCTAssertEqual(tab.location, .local(local))
+            XCTAssertNil(tab.remoteHost)
+
+            let restored = pane.createTab(at: local)
+            restored.showPendingRemoteHost(host, path: root.path, addToHistory: false)
+            pane.resumePendingRemoteTabs(for: host, provider: provider)
+            waitUntil(!restored.fileListViewController.isNavigationLoadInFlight)
+            XCTAssertFalse(restored.canGoBack)
+            restored.fileListViewController.loadRemoteDirectory(host: host, path: docs.path, provider: provider)
+            waitUntil(restored.location == docs)
+            XCTAssertTrue(pane.backButton.isEnabled)
+            pane.goBack()
+            waitUntil(restored.fileListViewController.selectedLocations == [docs])
+            XCTAssertFalse(restored.canGoBack)
+        }
+    }
+
     func testTransferredRemoteTabKeepsItsSavedTargetAndBreadcrumbHost() throws {
         let split = MainSplitViewController()
         split.loadViewIfNeeded()
@@ -15,9 +127,13 @@ extension PaneViewControllerTests {
         split.leftPane.loadRemoteHost(host, provider: PaneRemoteProvider(), path: "/remote/projects")
         waitUntil(moved.fileListViewController.currentRemoteLocation == .remote(hostID: host.id, path: "/remote/projects"))
         defer { moved.fileListViewController.shutdown() }
+        let window = NSWindow(contentViewController: split)
+        split.setActivePane(0)
 
         split.moveTab(moved, fromPane: split.leftPane, toPane: split.rightPane, atIndex: 0)
 
+        XCTAssertTrue(split.activePane === split.rightPane, "The pane that receives the tab becomes active")
+        XCTAssertTrue(window.firstResponder === moved.fileListViewController.tableView, "The keyboard follows the tab")
         let index = try XCTUnwrap(split.rightPane.tabs.firstIndex { $0 === moved })
         XCTAssertEqual(split.rightPane.tabRemoteTargets[index], RemoteTabSessionTarget(hostID: host.id, path: "/remote/projects"))
         XCTAssertTrue(breadcrumbTitles(in: split.rightPane.view).contains("Transferred host"))
@@ -265,6 +381,14 @@ extension PaneViewControllerTests {
 
         waitUntil(pane.selectedTab?.fileListViewController.currentRemoteLocation == .remote(hostID: host.id, path: "/"))
         waitUntil(pane.selectedTab?.title == "win-carriercall")
+        XCTAssertTrue(shownTexts(in: pane.tabBar).contains("win-carriercall"), "The tab must show the new folder's name")
+        XCTAssertFalse(shownTexts(in: pane.tabBar).contains("sans"))
+    }
+
+    private func shownTexts(in view: NSView) -> [String] {
+        view.subviews.flatMap { subview in
+            [(subview as? NSTextField)?.stringValue].compactMap { $0 } + shownTexts(in: subview)
+        }
     }
 
     func testRemoteTabUsesPlainFolderIcon() throws {
@@ -471,7 +595,10 @@ final class PaneRemoteProvider: FileProvider, @unchecked Sendable {
     private var listings: [String: [LoadedFileEntry]]
     private var listCallCounts: [String: Int] = [:]
 
-    init(listings: [String: [LoadedFileEntry]] = [:]) {
+    private let links: [Location: Location]
+
+    init(listings: [String: [LoadedFileEntry]] = [:], links: [Location: Location] = [:]) {
+        self.links = links
         self.listings = listings
     }
 
@@ -494,7 +621,10 @@ final class PaneRemoteProvider: FileProvider, @unchecked Sendable {
         }
     }
 
-    func stat(_ location: Location) async throws -> LoadedFileEntry { throw FileProviderError.unsupportedOperation("stat") }
+    func stat(_ location: Location) async throws -> LoadedFileEntry {
+        guard links.values.contains(location) else { throw FileProviderError.unsupportedOperation("stat") }
+        return LoadedFileEntry(location: location, url: Location.remoteFileURL(location.path), name: location.lastPathComponent, isDirectory: true)
+    }
     func copy(_ sources: [Location], to destination: Location) async throws -> [Location] { [] }
     func move(_ sources: [Location], to destination: Location) async throws -> [Location] { [] }
     func delete(_ items: [Location]) async throws {}
@@ -509,7 +639,7 @@ final class PaneRemoteProvider: FileProvider, @unchecked Sendable {
     func unwatch(_ watch: FileProviderWatch) async {}
     func gitStatus(for directory: Location) async -> [Location: GitStatus] { [:] }
     func folderSize(for location: Location) async throws -> Int64 { 0 }
-    func readSymlink(_ location: Location) async throws -> Location { location }
+    func readSymlink(_ location: Location) async throws -> Location { links[location] ?? location }
     func openForQuickLook(_ location: Location) async throws -> URL { URL(fileURLWithPath: "/tmp/unused") }
 }
 

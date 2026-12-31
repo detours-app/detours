@@ -17,7 +17,7 @@ struct RemoteHomeDirectoryProbe {
         [
             "-o", "BatchMode=yes",
             "-o", "ConnectTimeout=8",
-        ] + hostTrust.sshArguments + [
+        ] + hostTrust.independentArguments + [
             sshTarget,
             "printf %s \"$HOME\"",
         ]

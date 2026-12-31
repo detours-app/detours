@@ -5,19 +5,21 @@ extension FileOperationQueue {
     // MARK: - Fast-lane Operations
 
     func performFastRename(item: URL, to newName: String) async throws -> URL {
+        quickOperationCount += 1
+        defer { quickOperationCount -= 1 }
         let invalidChars = CharacterSet(charactersIn: ":/")
         if newName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            throw FileOperationError.unknown(NSError(domain: "Detours", code: 1, userInfo: [NSLocalizedDescriptionKey: "Name cannot be empty."]))
+            throw FileOperationError.invalidName
         }
 
         if newName.rangeOfCharacter(from: invalidChars) != nil {
-            throw FileOperationError.unknown(NSError(domain: "Detours", code: 1, userInfo: [NSLocalizedDescriptionKey: "Name contains invalid characters."]))
+            throw FileOperationError.invalidName
         }
 
         try refuseIfReserved(item)
 
         let destination = item.deletingLastPathComponent().appendingPathComponent(newName)
-        if FileManager.default.fileExists(atPath: destination.path) || isReserved(destination) {
+        if Self.nameIsOccupied(from: item, to: destination) || isReserved(destination) {
             throw FileOperationError.destinationExists(destination)
         }
 
@@ -34,12 +36,14 @@ extension FileOperationQueue {
     }
 
     func performFastCopy(items: [URL], to destination: URL, undoManager: UndoManager?) async throws -> [URL] {
+        quickOperationCount += 1
+        defer { quickOperationCount -= 1 }
         let fileManager = FileManager.default
         var successes: [(destination: URL, displaced: LocalDisplacedItem?)] = []
         var failures: [(URL, Error)] = []
         var conflictChoice: ConflictChoice?
 
-        for source in items {
+        transfer: for source in items {
             let initialDestination = destination.appendingPathComponent(source.lastPathComponent)
             var destinationURL = initialDestination
             var skipped = false
@@ -58,6 +62,9 @@ extension FileOperationQueue {
                             conflictChoice = resolution.choice
                         }
                         switch resolution.choice {
+                        case .stop:
+                            conflictChoice = .stop
+                            break transfer
                         case .skip:
                             skipped = true
                         case .replace:
@@ -101,17 +108,7 @@ extension FileOperationQueue {
         if failures.isEmpty, !successes.isEmpty, let undoManager {
             let copiedFiles = successes.map(\.destination)
             let displacedItems = successes.compactMap(\.displaced)
-            undoManager.registerUndo(withTarget: self) { target in
-                do {
-                    try target.undoLocalReplacementSync(
-                        createdItems: copiedFiles,
-                        displacedItems: displacedItems
-                    )
-                    target.announceRestored(displacedItems.map(\.original))
-                } catch {
-                    target.presentUndoError(error, using: undoManager)
-                }
-            }
+            registerCopyUndo(copiedFiles, displaced: displacedItems, using: undoManager)
             let actionName = successes.count == 1
                 ? "Copy \"\(successes[0].destination.lastPathComponent)\""
                 : "Copy \(successes.count) Items"
@@ -122,16 +119,19 @@ extension FileOperationQueue {
 
         let copiedItems = successes.map(\.destination)
         try handleFailures(successes: copiedItems, failures: failures)
+        if conflictChoice == .stop { throw FileOperationError.cancelled }
         return copiedItems
     }
 
     func performFastMove(items: [URL], to destination: URL, undoManager: UndoManager?) async throws -> [URL] {
+        quickOperationCount += 1
+        defer { quickOperationCount -= 1 }
         let fileManager = FileManager.default
         var successes: [(source: URL, destination: URL, displaced: LocalDisplacedItem?)] = []
         var failures: [(URL, Error)] = []
         var conflictChoice: ConflictChoice?
 
-        for source in items {
+        transfer: for source in items {
             let initialDestination = destination.appendingPathComponent(source.lastPathComponent)
             var destinationURL = initialDestination
             var skipped = false
@@ -152,6 +152,9 @@ extension FileOperationQueue {
                             conflictChoice = resolution.choice
                         }
                         switch resolution.choice {
+                        case .stop:
+                            conflictChoice = .stop
+                            break transfer
                         case .skip:
                             skipped = true
                         case .replace:
@@ -202,19 +205,7 @@ extension FileOperationQueue {
         if failures.isEmpty, !successes.isEmpty, let undoManager {
             let movedItems = successes
             let displacedItems = successes.compactMap(\.displaced)
-            undoManager.registerUndo(withTarget: self) { target in
-                do {
-                    for item in movedItems {
-                        try target.moveSync(from: item.destination, to: item.source)
-                    }
-                    for item in displacedItems.reversed() {
-                        try Self.restoreLocalDisplacementSync(item)
-                    }
-                    target.announceRestored(movedItems.map(\.source))
-                } catch {
-                    target.presentUndoError(error, using: undoManager)
-                }
-            }
+            registerMoveUndo(movedItems.map { ($0.destination, $0.source) }, displaced: displacedItems, using: undoManager)
             let actionName = successes.count == 1 ? "Move \"\(successes[0].destination.lastPathComponent)\"" : "Move \(successes.count) Items"
             undoManager.setActionName(actionName)
         } else {
@@ -222,10 +213,13 @@ extension FileOperationQueue {
         }
 
         try handleFailures(successes: successes.map { $0.destination }, failures: failures)
+        if conflictChoice == .stop { throw FileOperationError.cancelled }
         return successes.map { $0.destination }
     }
 
     func performFastDuplicate(items: [URL], undoManager: UndoManager?) async throws -> [URL] {
+        quickOperationCount += 1
+        defer { quickOperationCount -= 1 }
         var successes: [URL] = []
         var failures: [(URL, Error)] = []
 
@@ -253,13 +247,7 @@ extension FileOperationQueue {
 
         if failures.isEmpty, !successes.isEmpty, let undoManager {
             let duplicatedFiles = successes
-            undoManager.registerUndo(withTarget: self) { target in
-                do {
-                    try target.recycleSync(items: duplicatedFiles)
-                } catch {
-                    target.presentUndoError(error, using: undoManager)
-                }
-            }
+            registerTrash(duplicatedFiles, using: undoManager, change: "duplicate")
             let actionName = successes.count == 1 ? "Duplicate \"\(successes[0].lastPathComponent)\"" : "Duplicate \(successes.count) Items"
             undoManager.setActionName(actionName)
         }
@@ -269,6 +257,8 @@ extension FileOperationQueue {
     }
 
     func performFastDelete(items: [URL], undoManager: UndoManager?) async throws {
+        quickOperationCount += 1
+        defer { quickOperationCount -= 1 }
         var successes: [(original: URL, trash: URL)] = []
         var failures: [(URL, Error)] = []
 
@@ -294,21 +284,7 @@ extension FileOperationQueue {
 
         if failures.isEmpty, !successes.isEmpty, let undoManager {
             let itemsToRestore = successes
-            undoManager.registerUndo(withTarget: self) { target in
-                do {
-                    let restoredURLs = try target.restoreFromTrashSync(items: itemsToRestore)
-                    target.announceRestored(restoredURLs)
-                    undoManager.registerUndo(withTarget: target) { target2 in
-                        do {
-                            try target2.recycleSync(items: restoredURLs)
-                        } catch {
-                            target2.presentUndoError(error, using: undoManager)
-                        }
-                    }
-                } catch {
-                    target.presentUndoError(error, using: undoManager)
-                }
-            }
+            registerRestore(itemsToRestore, using: undoManager)
             let actionName = successes.count == 1 ? "Delete \"\(successes[0].original.lastPathComponent)\"" : "Delete \(successes.count) Items"
             undoManager.setActionName(actionName)
         }
@@ -317,6 +293,8 @@ extension FileOperationQueue {
     }
 
     func performFastCreateFolder(in directory: URL, name: String, undoManager: UndoManager?) async throws -> URL {
+        quickOperationCount += 1
+        defer { quickOperationCount -= 1 }
         let destination = uniqueFolderDestination(in: directory, baseName: name)
         reserveDestination(destination)
         defer { releaseDestination(destination) }
@@ -332,13 +310,7 @@ extension FileOperationQueue {
 
         if let undoManager {
             let createdFolder = destination
-            undoManager.registerUndo(withTarget: self) { target in
-                do {
-                    try target.recycleSync(items: [createdFolder])
-                } catch {
-                    target.presentUndoError(error, using: undoManager)
-                }
-            }
+            registerTrash([createdFolder], using: undoManager, change: "new folder")
             undoManager.setActionName("New Folder")
         }
 
@@ -346,6 +318,8 @@ extension FileOperationQueue {
     }
 
     func performFastCreateFile(in directory: URL, name: String, content: Data, undoManager: UndoManager?) async throws -> URL {
+        quickOperationCount += 1
+        defer { quickOperationCount -= 1 }
         let destination = uniqueFileDestination(in: directory, baseName: name)
         reserveDestination(destination)
         defer { releaseDestination(destination) }
@@ -360,13 +334,7 @@ extension FileOperationQueue {
 
         if let undoManager {
             let createdFile = destination
-            undoManager.registerUndo(withTarget: self) { target in
-                do {
-                    try target.recycleSync(items: [createdFile])
-                } catch {
-                    target.presentUndoError(error, using: undoManager)
-                }
-            }
+            registerTrash([createdFile], using: undoManager, change: "new file")
             undoManager.setActionName("New File")
         }
 

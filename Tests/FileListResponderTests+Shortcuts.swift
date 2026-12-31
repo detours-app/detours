@@ -253,9 +253,16 @@ extension FileListResponderTests {
             try await Task.sleep(nanoseconds: 10_000_000)
         }
         let field = try XCTUnwrap(inlineRenameField(in: viewController.tableView))
-        field.stringValue = "invalid/name"
-
-        viewController.renameController.commitRename()
+        var rejected: [String] = []
+        viewController.renameController.nameConflictPresenter = { name, _, _, done in
+            rejected.append(name)
+            done()
+        }
+        for name in ["invalid/name", "", "bad:name"] {
+            field.stringValue = name
+            viewController.renameController.commitRename()
+        }
+        XCTAssertEqual(rejected, ["invalid/name", "", "bad:name"])
         XCTAssertEqual(inlineRenameFieldCount(in: viewController.tableView), 1)
 
         viewController.renameController.cancelRename()

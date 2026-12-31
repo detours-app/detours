@@ -85,7 +85,7 @@ extension WindowsOperationScripts {
             } catch {
                 if ($null -ne $context.record.receipt) { throw }
                 $receipt = New-WindowsReceipt $context 'terminal' 'failedUnchanged'
-                $receipt.sourceDisposition = 'unknown'; $receipt.failure = $_.Exception.Message
+                $receipt.sourceDisposition = 'unknown'; $receipt.failure = Get-DetoursFailure $_ $source
                 Save-WindowsReceipt $context $receipt
             }
         } finally { foreach ($ownedLock in $locks.Values) { $ownedLock.Dispose() } }

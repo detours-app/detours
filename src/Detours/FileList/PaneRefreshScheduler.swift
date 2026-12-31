@@ -6,7 +6,7 @@ enum PaneListingFetchError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .providerUnavailable:
-            return "The remote connection is unavailable."
+            return "The connection to the server is unavailable."
         }
     }
 }

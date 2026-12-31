@@ -34,18 +34,26 @@ final class RenameController: NSObject, NSTextFieldDelegate {
     private var currentUndoManager: UndoManager?
     private var isPresentingNameConflict = false
 
-    /// Presents the taken-name alert and calls the completion once it is
+    /// Presents a name validation alert and calls the completion once it is
     /// dismissed. Replaceable so tests can observe the conflict without a
     /// modal sheet.
-    var nameConflictPresenter: (_ name: String, _ window: NSWindow?, _ completion: @escaping @MainActor () -> Void) -> Void = { name, window, completion in
+    var nameConflictPresenter: (_ name: String, _ problem: String?, _ window: NSWindow?, _ completion: @escaping @MainActor () -> Void) -> Void = { name, problem, window, completion in
         let alert = NSAlert()
-        alert.messageText = "The name \"\(name)\" is already taken."
-        alert.informativeText = "Please choose a different name."
+        if let problem {
+            alert.messageText = problem
+        } else if name.isEmpty {
+            alert.messageText = "Enter a name."
+        } else if name.contains("/") || name.contains(":") {
+            alert.messageText = "Names cannot contain a slash or a colon."
+        } else {
+            alert.messageText = "The name \"\(name)\" is already taken."
+        }
+        alert.informativeText = "Choose a different name and press Return."
         alert.addButton(withTitle: "OK")
         if let window {
-            alert.beginSheetModal(for: window) { _ in completion() }
+            alert.beginDismissibleSheet(for: window) { _ in completion() }
         } else {
-            alert.runModal()
+            alert.runErrorModal()
             completion()
         }
     }
@@ -145,7 +153,7 @@ final class RenameController: NSObject, NSTextFieldDelegate {
     private func selectFilenameStem(in field: NSTextField, for item: FileItem) {
         guard let editor = field.currentEditor() else { return }
 
-        let name = item.name
+        let name = editor.string
         let extensionStart = (name as NSString).range(of: ".", options: .backwards)
         if extensionStart.location != NSNotFound && extensionStart.location > 0 && !item.isDirectory {
             editor.selectedRange = NSRange(location: 0, length: extensionStart.location)
@@ -173,7 +181,12 @@ final class RenameController: NSObject, NSTextFieldDelegate {
 
     func commitRename() {
         guard let item = currentItem, let field = textField else { return }
+        let windows = FileOperationQueue.shared.isWindowsDestination(item.location)
         let newName = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        if windows, let problem = WindowsPath.nameProblem(newName) {
+            presentNameConflict(newName, problem: problem)
+            return
+        }
         let invalidChars = CharacterSet(charactersIn: ":/")
 
         // Keep new-item state until validation succeeds. Invalid input must
@@ -181,13 +194,13 @@ final class RenameController: NSObject, NSTextFieldDelegate {
         let wasNewItem = isNewItem
 
         if newName.isEmpty || newName.rangeOfCharacter(from: invalidChars) != nil {
-            NSSound.beep()
+            presentNameConflict(newName)
             return
         }
 
         // If name unchanged for new item, register undo for folder creation with original name
         // If name unchanged for existing item, just cancel
-        if newName == item.name {
+        if newName.utf8.elementsEqual(item.name.utf8) {
             if wasNewItem, let undoManager = currentUndoManager {
                 if case .remote = item.location {
                     let location = item.location
@@ -196,19 +209,9 @@ final class RenameController: NSObject, NSTextFieldDelegate {
                             FileOperationQueue.shared.presentError(error)
                         }
                     }
-                } else {
-                    // Register undo for "New Folder" with original name
-                    let createdLocation = item.location
-                    undoManager.registerUndo(withTarget: FileOperationQueue.shared) { target in
-                        target.performAsyncUndo(using: undoManager) {
-                            try await PaneFileOperationCoordinator.shared.perform(
-                                affecting: [createdLocation.deletingLastPathComponent()]
-                            ) {
-                                try await target.delete(items: [createdLocation], undoManager: nil)
-                            }
-                        }
-                    }
-                    undoManager.setActionName("New Folder")
+                } else if case .local(let url) = item.location {
+                    FileOperationQueue.shared.registerTrash([url], using: undoManager, change: item.isDirectory ? "new folder" : "new file")
+                    undoManager.setActionName(item.isDirectory ? "New Folder" : "New File")
                 }
             }
             isNewItem = false
@@ -222,12 +225,6 @@ final class RenameController: NSObject, NSTextFieldDelegate {
         }
 
         let oldLocation = item.location
-        let oldURL: URL?
-        if case .local(let url) = oldLocation {
-            oldURL = url
-        } else {
-            oldURL = nil
-        }
         let undoManager = currentUndoManager
         isNewItem = false
         cancelRename()
@@ -243,42 +240,15 @@ final class RenameController: NSObject, NSTextFieldDelegate {
 
                 if case .remote = newLocation {
                     if wasNewItem { try await FileOperationQueue.shared.registerCreatedRemoteUndo(newLocation, with: undoManager) }
-                } else if wasNewItem {
-                    // For new folders: undo trashes the folder (synchronous)
-                    let createdLocation = newLocation
-                    undoManager?.registerUndo(withTarget: FileOperationQueue.shared) { target in
-                        target.performAsyncUndo(using: undoManager) {
-                            try await PaneFileOperationCoordinator.shared.perform(
-                                affecting: [createdLocation.deletingLastPathComponent()]
-                            ) {
-                                try await target.delete(items: [createdLocation], undoManager: nil)
-                            }
-                        }
-                    }
-                    undoManager?.setActionName("New Folder")
-                } else {
-                    // Rename undo is a listing-affecting operation like any
-                    // other: it enters through the coordinator so watcher work
-                    // holds until the rename-back lands.
-                    undoManager?.registerUndo(withTarget: FileOperationQueue.shared) { target in
-                        target.performAsyncUndo(using: undoManager) {
-                            try await PaneFileOperationCoordinator.shared.perform(
-                                affecting: [newLocation.deletingLastPathComponent()]
-                            ) {
-                                if let oldURL {
-                                    try FileManager.default.moveItem(at: newURL, to: oldURL)
-                                }
-                            }
-                            target.announceRestored([oldLocation])
-                        }
-                    }
-                    undoManager?.setActionName("Rename")
+                } else if wasNewItem, let undoManager {
+                    FileOperationQueue.shared.registerTrash([newURL], using: undoManager, change: item.isDirectory ? "new folder" : "new file")
+                    undoManager.setActionName(item.isDirectory ? "New Folder" : "New File")
                 }
 
                 delegate?.renameController(self, didRename: item, to: newURL)
             } catch FileOperationError.destinationExists {
                 // The editor is already gone; the item keeps its previous name.
-                nameConflictPresenter(newName, tableView?.window) {}
+                nameConflictPresenter(newName, nil, tableView?.window) {}
             } catch {
                 FileOperationQueue.shared.presentError(error)
             }
@@ -288,7 +258,7 @@ final class RenameController: NSObject, NSTextFieldDelegate {
     private func nameIsTaken(_ newName: String, for item: FileItem) -> Bool {
         if case .local(let itemURL) = item.location {
             let destination = itemURL.deletingLastPathComponent().appendingPathComponent(newName)
-            if FileManager.default.fileExists(atPath: destination.path) {
+            if FileOperationQueue.nameIsOccupied(from: itemURL, to: destination) {
                 return true
             }
         }
@@ -299,15 +269,21 @@ final class RenameController: NSObject, NSTextFieldDelegate {
     /// user can pick another name or press Escape. Focus loss while the alert
     /// is up must not re-enter the commit, and the field must be refocused
     /// afterwards because a click-away has already ended its editing session.
-    private func presentNameConflict(_ newName: String) {
-        guard !isPresentingNameConflict else { return }
+    private func presentNameConflict(_ newName: String, problem: String? = nil) {
+        guard !isPresentingNameConflict, let field = textField else { return }
+        let draft = field.currentEditor()?.string ?? field.stringValue
         isPresentingNameConflict = true
-        nameConflictPresenter(newName, tableView?.window) { [weak self] in
+        nameConflictPresenter(newName, problem, tableView?.window) { [weak self, weak field] in
             guard let self else { return }
-            self.isPresentingNameConflict = false
-            guard let field = self.textField else { return }
-            self.tableView?.window?.makeFirstResponder(field)
-            field.currentEditor()?.selectAll(nil)
+            // Refocusing can synchronously end the old field editor.
+            defer { self.isPresentingNameConflict = false }
+            guard let field, field === self.textField else { return }
+            field.stringValue = draft
+            field.window?.makeFirstResponder(field)
+            if let editor = field.currentEditor() {
+                editor.string = draft
+                if let item = self.currentItem { self.selectFilenameStem(in: field, for: item) }
+            }
         }
     }
 

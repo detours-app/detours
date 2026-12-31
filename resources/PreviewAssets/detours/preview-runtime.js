@@ -28,7 +28,7 @@
     }
 
     if (!window.DetoursMarkdownRenderer || typeof window.DetoursMarkdownRenderer.render !== "function") {
-      target.innerHTML = '<div class="warning">Detours could not load the Markdown renderer. The source view remains available.</div>';
+      target.innerHTML = '<div class="warning">Detours couldn’t show this document with formatting. Choose Source to read the text.</div>';
       document.documentElement.dataset.markdownPreviewReady = "failed";
       return;
     }
@@ -40,7 +40,7 @@
       window.__detoursMarkdownPreviewHTML = target.innerHTML;
       document.documentElement.dataset.markdownPreviewReady = "true";
     } catch (_) {
-      target.innerHTML = '<div class="warning">Detours could not render this Markdown document. The source view remains available.</div>';
+      target.innerHTML = '<div class="warning">Detours couldn’t show this document with formatting. Choose Source to read the text.</div>';
       document.documentElement.dataset.markdownPreviewReady = "failed";
     }
   }

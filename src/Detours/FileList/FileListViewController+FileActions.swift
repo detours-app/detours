@@ -90,12 +90,12 @@ extension FileListViewController {
             } else {
                 alert.messageText = "Delete \(localURLs.count) items permanently?"
             }
-            alert.informativeText = "This volume doesn't support Trash. Items will be deleted immediately and can't be recovered."
+            alert.informativeText = "This drive has no Trash. You can’t undo this deletion."
             alert.addButton(withTitle: "Delete")
             alert.addButton(withTitle: "Cancel")
             alert.buttons[0].hasDestructiveAction = true
 
-            let response = alert.runModal()
+            let response = alert.runDismissibleModal()
             guard response == .alertFirstButtonReturn else { return }
 
             performDeleteImmediately(locations: locations)
@@ -134,14 +134,14 @@ extension FileListViewController {
         } else {
             alert.messageText = "Delete \(locations.count) items immediately?"
         }
-        alert.informativeText = "This item will be deleted immediately. You can't undo this action."
+        alert.informativeText = "This skips the Trash. You can’t undo this deletion."
         alert.addButton(withTitle: "Delete")
         alert.addButton(withTitle: "Cancel")
 
         // Make Delete button destructive (red)
         alert.buttons[0].hasDestructiveAction = true
 
-        Self.performPermanentDeleteIfConfirmed(response: alert.runModal(), locations: locations) { locations in
+        Self.performPermanentDeleteIfConfirmed(response: alert.runDismissibleModal(), locations: locations) { locations in
             performDeleteImmediately(locations: locations)
         }
     }
@@ -229,24 +229,11 @@ extension FileListViewController {
 
     func createNewFolder() {
         guard !isSharedTopLevelView else { return }
-        guard let currentLocation = currentRemoteLocation ?? currentDirectory.map(Location.local) else { return }
+        guard let currentLocation = currentRemoteLocation ?? currentDirectory.map(Location.local),
+              let destination = effectivePasteDestinationLocation else { return }
 
         // Save current selection so we can restore it if user cancels
         selectionBeforeNewItem = selectedURLs.first
-
-        // Determine where to create the new folder based on selection
-        let destination: Location
-        if let selectedItem = selectedItems.first {
-            if selectedItem.isDirectory {
-                // Create INSIDE the selected folder
-                destination = selectedItem.location
-            } else {
-                // Create in the same folder as the selected file
-                destination = selectedItem.location.deletingLastPathComponent()
-            }
-        } else {
-            destination = currentLocation
-        }
 
         Task { @MainActor in
             do {
@@ -267,24 +254,11 @@ extension FileListViewController {
 
     func createNewFile(name: String) {
         guard !isSharedTopLevelView else { return }
-        guard let currentLocation = currentRemoteLocation ?? currentDirectory.map(Location.local) else { return }
+        guard let currentLocation = currentRemoteLocation ?? currentDirectory.map(Location.local),
+              let destination = effectivePasteDestinationLocation else { return }
 
         // Save current selection so we can restore it if user cancels
         selectionBeforeNewItem = selectedURLs.first
-
-        // Determine where to create the new file based on selection
-        let destination: Location
-        if let selectedItem = selectedItems.first {
-            if selectedItem.isDirectory {
-                // Create INSIDE the selected folder
-                destination = selectedItem.location
-            } else {
-                // Create in the same folder as the selected file
-                destination = selectedItem.location.deletingLastPathComponent()
-            }
-        } else {
-            destination = currentLocation
-        }
 
         Task { @MainActor in
             do {
@@ -324,24 +298,33 @@ extension FileListViewController {
         )
     }
 
-    func promptForNewFile() {
-        guard let destination = currentRemoteLocation ?? currentDirectory.map(Location.local) else { return }
+    func promptForNewFile(draft: String = "Untitled", problem: String? = nil) {
+        guard !isSharedTopLevelView, let destination = effectivePasteDestinationLocation else { return }
         guard let window = view.window else { return }
 
         let alert = NSAlert()
         alert.messageText = "New Empty File"
-        alert.informativeText = "Enter a name for the new file:"
+        alert.informativeText = problem ?? "Enter a name for the new file:"
         alert.addButton(withTitle: "Create")
         alert.addButton(withTitle: "Cancel")
 
         let textField = NSTextField(frame: NSRect(x: 0, y: 0, width: 250, height: 24))
-        textField.stringValue = "Untitled"
+        textField.stringValue = draft
         alert.accessoryView = textField
+        alert.window.initialFirstResponder = textField
 
         alert.beginSheetModal(for: window) { [weak self] response in
             guard let self, response == .alertFirstButtonReturn else { return }
+            let windows = FileOperationQueue.shared.isWindowsDestination(destination)
             let fileName = textField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !fileName.isEmpty else { return }
+            if windows, let reason = WindowsPath.nameProblem(fileName) {
+                self.promptForNewFile(draft: fileName, problem: reason)
+                return
+            }
+            guard !fileName.isEmpty else {
+                FileOperationQueue.shared.presentError(FileOperationError.invalidName)
+                return
+            }
 
             Task { @MainActor in
                 do {
@@ -350,7 +333,7 @@ extension FileListViewController {
                     ) {
                         try await FileOperationQueue.shared.createFile(in: destination, name: fileName, undoManager: self.undoManager)
                     }
-                    self.refreshSelectingLocations([newFile])
+                    self.refreshSelectingLocations([newFile], expandingTo: destination)
                 } catch {
                     FileOperationQueue.shared.presentError(error)
                 }

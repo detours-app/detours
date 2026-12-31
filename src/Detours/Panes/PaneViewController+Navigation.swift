@@ -3,15 +3,10 @@ import AppKit
 // MARK: - Navigation (delegate to selected tab)
 
 extension PaneViewController {
-    func navigate(to url: URL, iCloudListingMode: ICloudListingMode = .normal, selectingItem itemToSelect: URL? = nil) {
-        // Clear status bar error on navigation
-        if case .error = statusBar.mode {
-            statusBar.showNormal()
-            statusBar.onProgressClick = nil
-            restoreStatusBarIfForceShown()
-        }
+    func navigate(to url: URL, iCloudListingMode: ICloudListingMode = .normal, selectingItem itemToSelect: URL? = nil, returningTo image: URL? = nil) {
+        clearOperationResults()
 
-        selectedTab?.navigate(to: url, iCloudListingMode: iCloudListingMode, selectingItem: itemToSelect)
+        selectedTab?.navigate(to: url, iCloudListingMode: iCloudListingMode, selectingItem: itemToSelect, returningTo: image)
         updateRemoteHostBadge()
         updatePathControl()
         reloadTabBar() // Title may have changed
@@ -20,6 +15,7 @@ extension PaneViewController {
 
     func goBack() {
         guard selectedTab?.goBack() == true else { return }
+        clearOperationResults()
         updateRemoteHostBadge()
         updatePathControl()
         reloadTabBar()
@@ -32,6 +28,7 @@ extension PaneViewController {
 
     func goForward() {
         guard selectedTab?.goForward() == true else { return }
+        clearOperationResults()
         updateRemoteHostBadge()
         updatePathControl()
         reloadTabBar()
@@ -43,7 +40,8 @@ extension PaneViewController {
     }
 
     func goUp() {
-        selectedTab?.goUp()
+        guard selectedTab?.goUp() == true else { return }
+        clearOperationResults()
         updateRemoteHostBadge()
         updatePathControl()
         reloadTabBar()
@@ -56,15 +54,6 @@ extension PaneViewController {
 
     var currentDirectory: URL? {
         selectedTab?.currentDirectory
-    }
-
-    /// Returns the effective destination for file operations based on current selection.
-    /// If a folder is selected in the file list, returns that folder.
-    /// If a file is selected, returns its parent directory.
-    /// If nothing is selected, returns the current directory (pane root).
-    var effectiveDestination: URL? {
-        guard let tab = selectedTab, tab.iCloudListingMode != .sharedTopLevel else { return nil }
-        return tab.fileListViewController.effectivePasteDestination ?? tab.currentDirectory
     }
 
     var effectiveDestinationLocation: Location? {

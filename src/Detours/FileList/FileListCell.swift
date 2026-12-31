@@ -2,6 +2,7 @@ import AppKit
 
 final class FileListCell: NSTableCellView, RowSelectionStyling {
     private let gitMark = GitMarkView()
+    private let gitMarkBacking = NSView()
     private let iconView = NSImageView()
     private let cloudIcon = NSImageView()
     private let linkIcon = NSImageView()
@@ -65,7 +66,7 @@ final class FileListCell: NSTableCellView, RowSelectionStyling {
 
         lockIcon.imageScaling = .scaleProportionallyUpOrDown
         lockIcon.contentTintColor = .secondaryLabelColor
-        lockIcon.image = NSImage(systemSymbolName: "lock.fill", accessibilityDescription: "Permission denied")
+        lockIcon.image = NSImage(systemSymbolName: "lock.fill", accessibilityDescription: "No permission to open this item")
         lockIcon.isHidden = true
         addSubview(lockIcon)
 
@@ -87,10 +88,15 @@ final class FileListCell: NSTableCellView, RowSelectionStyling {
         sharedLabel.setContentCompressionResistancePriority(.defaultHigh, for: .horizontal)
         addSubview(sharedLabel)
 
+        gitMarkBacking.wantsLayer = true
+        gitMarkBacking.layer?.cornerRadius = GitMarkView.backingSize / 2
+        gitMarkBacking.isHidden = true
+        addSubview(gitMarkBacking)
         addSubview(gitMark)
 
         // Layout
         gitMark.translatesAutoresizingMaskIntoConstraints = false
+        gitMarkBacking.translatesAutoresizingMaskIntoConstraints = false
         iconView.translatesAutoresizingMaskIntoConstraints = false
         cloudIcon.translatesAutoresizingMaskIntoConstraints = false
         linkIcon.translatesAutoresizingMaskIntoConstraints = false
@@ -153,6 +159,10 @@ final class FileListCell: NSTableCellView, RowSelectionStyling {
             gitMarkWidthConstraint!,
             gitMark.heightAnchor.constraint(equalToConstant: GitMarkView.markSize),
             gitMark.centerYAnchor.constraint(equalTo: nameLabel.centerYAnchor),
+            gitMarkBacking.centerXAnchor.constraint(equalTo: gitMark.centerXAnchor),
+            gitMarkBacking.centerYAnchor.constraint(equalTo: gitMark.centerYAnchor),
+            gitMarkBacking.widthAnchor.constraint(equalToConstant: GitMarkView.backingSize),
+            gitMarkBacking.heightAnchor.constraint(equalToConstant: GitMarkView.backingSize),
 
             // Shared label: after name and mark, before trailing edge
             sharedLabel.leadingAnchor.constraint(equalTo: gitMark.trailingAnchor, constant: 8),
@@ -273,18 +283,20 @@ final class FileListCell: NSTableCellView, RowSelectionStyling {
         let isVisible = status != .clean
         gitMarkGapConstraint?.constant = isVisible ? 5 : 0
         gitMarkWidthConstraint?.constant = isVisible ? GitMarkView.markSize : 0
-        gitMark.color = Self.gitMarkColor(for: status, theme: ThemeManager.shared.currentTheme, selection: rowSelectionState)
+        let theme = ThemeManager.shared.currentTheme
+        gitMark.color = Self.gitMarkColor(for: status, theme: theme, selection: rowSelectionState)
+        gitMarkBacking.isHidden = !isVisible || rowSelectionState != .active
+        gitMarkBacking.layer?.backgroundColor = theme.content.cgColor
     }
 
-    /// Git mark colour for the row's state: white or the selection text on an active
-    /// selection, otherwise the git token held to 3:1 against the surface it sits on.
+    /// Git mark colour for the row's state: the git token held to 3:1 against the surface
+    /// it sits on. On an active selection that is a disc in the list's own background, so
+    /// the mark keeps the colour it has on every other row.
     static func gitMarkColor(for status: GitStatus, theme: Theme, selection: RowSelectionState) -> NSColor {
         switch selection {
-        case .active:
-            return theme.selectionText
         case .inactive:
             return ChromeContrast.stateIndicatorColor(preferred: status.color(in: theme), fallback: theme.textPrimary, on: theme.inactiveSelection)
-        case .none:
+        case .active, .none:
             return ChromeContrast.stateIndicatorColor(preferred: status.color(in: theme), fallback: theme.textPrimary, on: theme.content)
         }
     }
@@ -323,6 +335,7 @@ final class FileListCell: NSTableCellView, RowSelectionStyling {
         nameLabel.alphaValue = alpha
         sharedLabel.alphaValue = alpha
         var label = itemName
+        if !isReadable { label += ". You don’t have permission to open it. Ask the owner for access." }
         if let gitLabel = gitStatus?.markLabel {
             label += ", \(gitLabel)"
         }

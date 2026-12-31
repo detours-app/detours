@@ -361,7 +361,7 @@ extension FileListViewController {
             // Steady-state local failure retains the displayed tree and shows
             // the overlay; navigation failures keep their existing path.
             failedLocalRefreshDirectory = request.directory
-            let loadError = (error as? DirectoryLoadError) ?? .other(error.localizedDescription)
+            let loadError = (error as? DirectoryLoadError) ?? .other(FileProblem.message(error, action: "refresh", name: request.directory.lastPathComponent))
             showErrorOverlay(for: loadError)
         }
     }

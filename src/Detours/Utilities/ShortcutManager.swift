@@ -20,6 +20,7 @@ final class ShortcutManager {
         .rename: KeyCombo(keyCode: 120),                                      // F2
         .openInNewTab: KeyCombo(keyCode: 125, modifiers: [.command, .shift]), // Cmd-Shift-Down
         .toggleHiddenFiles: KeyCombo(keyCode: 47, modifiers: [.command, .shift]), // Cmd-Shift-.
+        .findInFiles: KeyCombo(keyCode: 3, modifiers: [.command, .shift]),
         .quickOpen: KeyCombo(keyCode: 35, modifiers: .command),               // Cmd-P
         .refresh: KeyCombo(keyCode: 15, modifiers: .command),                 // Cmd-R
         .toggleSidebar: KeyCombo(keyCode: 29, modifiers: .command),           // Cmd-0

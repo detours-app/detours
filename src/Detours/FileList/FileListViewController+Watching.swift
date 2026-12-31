@@ -106,7 +106,7 @@ extension FileListViewController {
             }
             providerWatches[normalizedLocation] = ProviderWatchRecord(watch: watch, provider: provider)
         } catch {
-            logger.warning("Failed to watch directory through FileProvider: \(location.path, privacy: .public) error=\(error.localizedDescription, privacy: .public)")
+            logger.warning("Failed to watch directory through FileProvider: \(location.path, privacy: .private) error=\(error.localizedDescription, privacy: .private)")
         }
     }
 
@@ -172,7 +172,7 @@ extension FileListViewController {
         guard let currentDirectory else { return }
         let basePath = currentDirectory.standardizedFileURL.path
         let changedPath = changedURL.standardizedFileURL.path
-        guard changedPath.hasPrefix(basePath) else { return }
+        guard changedPath.isPath(atOrBelow: basePath) else { return }
 
         // Walk every ancestor between currentDirectory and changedURL (inclusive)
         // and mark their cached folder sizes stale. A change deep inside an
@@ -180,7 +180,7 @@ extension FileListViewController {
         // now stale, but we keep the previous value visible until the
         // recalculation finishes so the cell doesn't blink to "—".
         var path = changedURL.standardizedFileURL
-        while path.path.hasPrefix(basePath) && path.path != basePath {
+        while path.path.isPath(atOrBelow: basePath) && path.path != basePath {
             FolderSizeCache.shared.markStale(url: path)
             let parent = path.deletingLastPathComponent().standardizedFileURL
             if parent.path == path.path { break }

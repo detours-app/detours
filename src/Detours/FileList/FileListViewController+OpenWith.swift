@@ -107,10 +107,10 @@ extension FileListViewController {
 
     func prepareOpenWithLaunch(applicationURL: URL, items: [FileItem]) throws -> OpenWithLaunch {
         guard Self.canOpenWith(items), !isSharedTopLevelView else {
-            throw FileProviderError.unsupportedOperation("Open With requires a selection of local items or remote items.")
+            throw FileProblem("Choose files on your Mac or on one server.")
         }
         for item in items where !item.isReadable && !item.isNavigableFolder {
-            throw FileProviderError.unsupportedOperation("Permission denied: \"\(item.name)\"")
+            throw FileProblem("You don’t have permission to open “\(item.name)”. Ask the owner for access.")
         }
         if items.allSatisfy(\.isLocal) {
             return OpenWithLaunch(items: items, applicationURL: applicationURL, urls: items.map(\.url), route: .local)
@@ -120,14 +120,14 @@ extension FileListViewController {
                 guard case .remote(let hostID, let path) = item.location,
                       let host = currentRemoteHost?.id == hostID ? currentRemoteHost : RemoteHostStore.shared.host(id: hostID),
                       let url = editor.remoteURL(sshTarget: host.sshTarget, path: path, isDirectory: item.isNavigableFolder) else {
-                    throw FileProviderError.unsupportedOperation("Could not open \"\(item.name)\" in the selected remote editor.")
+                    throw FileProblem("Couldn’t open “\(item.name)” in this app. Choose another app.")
                 }
                 return url
             }
             return OpenWithLaunch(items: items, applicationURL: applicationURL, urls: urls, route: .nativeRemote)
         }
         guard !items.contains(where: \.isNavigableFolder) else {
-            throw FileProviderError.unsupportedOperation("Remote folders require an application with remote folder support. Choose Redmargin, Visual Studio Code, Cursor or Zed.")
+            throw FileProblem("This app can’t open folders on the server. Choose another app.")
         }
         return OpenWithLaunch(items: items, applicationURL: applicationURL, urls: [], route: .downloadedDocument)
     }
@@ -139,7 +139,7 @@ extension FileListViewController {
         }
         if launch.route == .downloadedDocument {
             guard currentRemoteProvider != nil else {
-                throw FileProviderError.unsupportedOperation("Connect to the remote host before opening these documents.")
+                throw FileProviderError.unsupportedOperation("Connect to the server before opening these documents.")
             }
             for item in launch.items { openRemoteItem(item, applicationURL: launch.applicationURL) }
             return

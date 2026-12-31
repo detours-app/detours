@@ -83,9 +83,7 @@ final class ServerOperationServiceTests: XCTestCase {
             XCTAssertEqual(try Data(contentsOf: fixture.root.appendingPathComponent("source")), fixture.bytes)
             let attributes = try FileManager.default.attributesOfItem(atPath: fixture.destination.path)
             XCTAssertEqual((attributes[.posixPermissions] as? NSNumber)?.intValue, 0o751)
-            #if canImport(Darwin)
             XCTAssertEqual(attributes[.modificationDate] as? Date, Date(timeIntervalSince1970: 1_600_000_000))
-            #endif
         }
     }
 
@@ -221,7 +219,7 @@ final class ServerOperationServiceTests: XCTestCase {
             do {
                 _ = try await fixture.service.prepareUpload(fixture.identity, contents: bad)
                 XCTFail("Mismatching bytes were accepted")
-            } catch { XCTAssertEqual(error as? OperationContractError, .invalidReceipt) }
+            } catch { XCTAssertEqual(error as? OperationContractError, bad.count == 32 ? .invalidReceipt : .incompleteTransfer) }
             XCTAssertEqual(try fixture.service.status(fixture.identity).receipt?.outcome, .failedUnchanged)
             XCTAssertFalse(FileManager.default.fileExists(atPath: fixture.destination.path))
             XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: fixture.root.path), ["journal"])
@@ -325,9 +323,12 @@ final class ServerOperationServiceTests: XCTestCase {
         do {
             _ = try await fixture.service.prepareStream(fixture.identity, input: pipe.fileHandleForReading)
             XCTFail("Short stream was accepted")
-        } catch { XCTAssertEqual(error as? OperationContractError, .invalidReceipt) }
-        XCTAssertEqual(try fixture.service.status(fixture.identity).receipt?.outcome, .failedUnchanged)
+        } catch { XCTAssertEqual(error as? OperationContractError, .incompleteTransfer) }
+        let receipt = try fixture.service.status(fixture.identity).receipt
+        XCTAssertEqual(receipt?.outcome, .failedUnchanged)
+        XCTAssertEqual(receipt?.failure, "incompleteTransfer")
         XCTAssertFalse(FileManager.default.fileExists(atPath: fixture.destination.path))
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: fixture.root.path), ["journal"])
     }
 
     func testStatusAndCancellationDoNotNeedWorkerOwnership() async throws {

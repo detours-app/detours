@@ -58,6 +58,7 @@ final class MainSplitViewController: NSSplitViewController {
     let defaults = UserDefaults.standard
     var lastMediaKeyCode: Int?
     var lastMediaKeyTimestamp: TimeInterval = 0
+    let contentSearchController = ContentSearchController()
     var quickNavController: QuickNavController?
     var saveSessionWorkItem: DispatchWorkItem?
     var previousSplitSubviewFrames: [NSRect] = []

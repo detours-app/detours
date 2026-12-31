@@ -116,7 +116,7 @@ final class RemoteTransferChannelTests: XCTestCase {
         XCTAssertTrue(arguments.contains("StrictHostKeyChecking=yes"))
         XCTAssertTrue(arguments.contains("UserKnownHostsFile=\(knownHosts.path)"))
         XCTAssertTrue(arguments.contains("NumberOfPasswordPrompts=0"))
-        XCTAssertTrue(arguments.contains("ControlPath=\(temp.path)/%C"))
+        XCTAssertTrue(arguments.contains(SSHControlSocket.option(temp, "example")))
     }
 
     func testNonUTF8PathTransfersWithRawBytes() throws {

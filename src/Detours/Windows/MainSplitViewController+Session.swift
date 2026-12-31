@@ -143,6 +143,11 @@ extension MainSplitViewController {
         let operationHelper = Self.makeUITestLocalHelper()
         registerUITestRemoteProvider(provider, host: host, helper: operationHelper)
         guard leftPane.selectedTab != nil else { return }
+        if mode == .disconnected {
+            leftPane.showConnectingRemoteHost(host)
+            RemoteConnectionStateStore.shared.setState(.disconnected, for: host.id)
+            return
+        }
         leftPane.loadRemoteHost(host, provider: provider)
         if UITestEnvironment.mirrorsRemoteInBothPanes,
            let rightTab = rightPane.selectedTab {

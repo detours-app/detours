@@ -88,7 +88,7 @@ final class RemoteOperationRecoveryTests: XCTestCase {
         let queue = FileOperationQueue.shared
         queue.acceptedCoordinator = fixture.coordinator()
         await queue.restoreRemoteResults()
-        XCTAssertEqual(queue.remoteRecoveryMessage, "Saved remote operation records could not be read. No file changes were repeated.")
+        XCTAssertEqual(queue.remoteRecoveryMessage, "Detours couldn’t read your recent server changes. Check the files before trying again.")
         XCTAssertEqual(try Data(contentsOf: record), corrupt)
         XCTAssertEqual(try Data(contentsOf: fixture.source), fixture.bytes)
         let requests = await fixture.boundary.requests

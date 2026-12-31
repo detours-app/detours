@@ -5,6 +5,7 @@ struct VolumeEjectionError: LocalizedError {
     let output: String
 
     var errorDescription: String? {
+        FileProblem.log(output)
         let detail = output.lowercased()
         if detail.contains("resource busy") || detail.contains("in use") {
             return "A file or app is using the disk. Close files and apps using it, then try ejecting it again."
@@ -17,8 +18,7 @@ struct VolumeEjectionError: LocalizedError {
             return "macOS denied permission to eject the disk. Try ejecting it in Finder or Disk Utility."
         }
         if detail.contains("could not be unmounted") || detail.contains("failed to unmount") {
-            return "macOS could not unmount the disk. Close files and apps using it, then try again. " +
-                "If it still fails, try ejecting it in Disk Utility."
+            return "macOS could not unmount the disk. Try ejecting it in Disk Utility."
         }
         return "macOS could not eject the disk. Try ejecting it in Disk Utility to see more information."
     }
@@ -39,8 +39,7 @@ struct VolumeEjectionError: LocalizedError {
             return VolumeEjectionError(status: Int32(clamping: underlying.code), output: reason)
                 .localizedDescription
         }
-        return "macOS could not eject the disk. Close files and apps using it, then try again. " +
-            "If it still fails, try ejecting it in Disk Utility."
+        return "macOS could not eject the disk. Try ejecting it in Disk Utility."
     }
 
     static func run(_ process: Process) throws {

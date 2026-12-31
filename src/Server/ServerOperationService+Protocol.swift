@@ -101,7 +101,7 @@ extension ServerOperationService {
             return try await withCheckedThrowingContinuation { continuation in
                 DispatchQueue.global(qos: .userInitiated).async {
                     do {
-                        continuation.resume(returning: .status(try self.status(identity)))
+                        continuation.resume(returning: .status(try self.reportedStatus(identity)))
                     } catch { continuation.resume(throwing: error) }
                 }
             }

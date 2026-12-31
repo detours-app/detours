@@ -332,6 +332,16 @@ run_cleanup() {
     ! pgrep -x xctest >/dev/null 2>&1 || fail "xctest remains active during cleanup"
     ! pgrep -x xcodebuild >/dev/null 2>&1 || fail "xcodebuild remains active during cleanup"
 
+    # Cancellation can stop XCTest before its teardown runs.
+    local settings="$RUNNER_CONTROL_PARENT/active-folders.json"
+    local control
+    if [[ -f "$settings" && ! -L "$settings" ]]; then
+        control="$(plutil -extract control raw -o - "$settings")" || fail "Cannot read the active test folders"
+        if [[ "$control" == "$RUNNER_CONTROL_PARENT/$QUALIFICATION_COMMIT/$QUALIFICATION_RUN_ID/"* ]]; then
+            mv "$settings" "$(run_dir)/cleanup/interrupted-folders.json" || fail "Cannot clear the active test folders"
+        fi
+    fi
+
     descriptors_dir="$(run_dir)/roots"
     fixture_file="$(run_dir)/fixtures.env"
     if [[ -f "$descriptors_dir/smb.json" && -f "$fixture_file" ]]; then

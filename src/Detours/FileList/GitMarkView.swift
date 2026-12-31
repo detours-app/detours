@@ -17,6 +17,8 @@ extension GitStatus {
 /// untracked ring and conflict diamond, so the state never depends on colour alone.
 final class GitMarkView: NSView {
     static let markSize: CGFloat = 8
+    /// The disc behind the mark on an active selection.
+    static let backingSize: CGFloat = 14
 
     var status: GitStatus = .clean {
         didSet {

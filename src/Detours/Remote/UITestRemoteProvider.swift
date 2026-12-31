@@ -529,6 +529,39 @@ actor UITestRemoteProvider: FileProvider {
         throw FileProviderError.unsupportedOperation("archiveExtract")
     }
 
+    nonisolated func searchContents(_ request: FolderSearchRequest) -> FolderSearchStream {
+        FolderSearchStream { continuation in
+            let task = Task {
+                do {
+                    let root = try await self.confinedURL(for: request.root, mustExist: true)
+                    let local = FolderSearchRequest(root: .local(root), query: request.query, includeHidden: request.includeHidden)
+                    for try await batch in LocalFileProvider.shared.searchContents(local) {
+                        try Task.checkCancellation()
+                        var events = [FolderSearchEvent]()
+                        for item in batch {
+                            guard case .local(let url) = item.location else {
+                                events.append(item)
+                                continue
+                            }
+                            let location = await self.remoteLocation(for: url)
+                            guard !location.path.split(separator: "/").contains(where: { Self.isControlFile(String($0)) }) else { continue }
+                            events.append(.init(location: location, event: item.event))
+                        }
+                        if !events.isEmpty { continuation.yield(events) }
+                        if events.contains(where: { $0.location != nil }),
+                           let hold = UITestEnvironment.controlDirectory?.appendingPathComponent("hold-content-results") {
+                            while FileManager.default.fileExists(atPath: hold.path) {
+                                try await Task.sleep(for: .milliseconds(25))
+                            }
+                        }
+                    }
+                    continuation.finish()
+                } catch { continuation.finish(throwing: error) }
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+
     nonisolated func find(query: String, cap: Int) -> AsyncThrowingStream<[FoundItem], Error> {
         let hostID = self.hostID
         let base = self.base

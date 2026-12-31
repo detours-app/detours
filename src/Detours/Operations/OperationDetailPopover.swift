@@ -125,7 +125,7 @@ private struct OperationDetailView: View {
 
             HStack {
                 Spacer()
-                Button("Cancel Operation") {
+                Button("Cancel") {
                     onCancel?()
                 }
                 .controlSize(.small)

@@ -2,6 +2,38 @@ import XCTest
 @testable import Detours
 
 final class NonUTF8FilenameTests: XCTestCase {
+    func testMissingGitReplyIsNotACleanRepository() async throws {
+        let host = UUID()
+        let provider = RemoteFileProvider(
+            hostID: host, rpcClient: NonUTF8RPCClient(responses: [[]]),
+            transferChannel: RemoteTransferChannel(sshTarget: "devtest")
+        )
+        do {
+            _ = try await provider.gitStatus(for: .remote(hostID: host, path: "/tmp"))
+            XCTFail("Missing status was treated as a clean repository")
+        } catch {
+            XCTAssertTrue(error.localizedDescription.contains("Git status"))
+        }
+    }
+
+    func testPreviewKeepsServerDate() async throws {
+        let hostID = UUID()
+        let date = Date(timeIntervalSince1970: 1600000000)
+        let entry = RemoteFileEntry(
+            path: RemotePath("/tmp/file"), name: Data("file".utf8), isDirectory: false,
+            fileSize: 1, contentModificationDate: date
+        )
+        let provider = RemoteFileProvider(
+            hostID: hostID,
+            rpcClient: NonUTF8RPCClient(responses: [[RemoteFileProvider.encodeFileEntries([entry])], [Data([42])]]),
+            transferChannel: RemoteTransferChannel(sshTarget: "devtest")
+        )
+        let file = try await provider.openForQuickLook(.remote(hostID: hostID, path: "/tmp/file"))
+        defer { try? FileManager.default.removeItem(at: file) }
+        let attributes = try FileManager.default.attributesOfItem(atPath: file.path)
+        XCTAssertEqual(attributes[.modificationDate] as? Date, date)
+    }
+
     func testRenderUsesReplacementGlyph() async throws {
         let hostID = UUID()
         let rawName = Data([0x66, 0xff, 0x2e, 0x74, 0x78, 0x74])

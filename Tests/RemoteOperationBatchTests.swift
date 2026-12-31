@@ -80,6 +80,10 @@ final class RemoteOperationBatchTests: XCTestCase {
         await fixture.boundary.resume()
         let result = try await running.value
         XCTAssertTrue(result.record.cancellationRequested)
+        XCTAssertEqual(result.items[0].outcome, .failedUnchanged)
+        XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: fixture.root.path).allSatisfy {
+            !$0.hasPrefix(".detours-partial-")
+        })
         XCTAssertTrue(result.items[1].sent.isEmpty)
         XCTAssertTrue(result.items[2].sent.isEmpty)
         XCTAssertFalse(FileManager.default.fileExists(atPath: fixture.destination.path))

@@ -70,10 +70,10 @@ final class QuickNavHistoryStore {
             let backup = storageURL.appendingPathExtension("unreadable-\(Int(Date().timeIntervalSince1970))-\(UUID().uuidString)")
             do {
                 try FileManager.default.moveItem(at: storageURL, to: backup)
-                logger.error("Unreadable query history at \(storageURL.path, privacy: .public) moved to \(backup.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+                logger.error("Unreadable query history at \(storageURL.path, privacy: .private) moved to \(backup.path, privacy: .private): \(error.localizedDescription, privacy: .private)")
             } catch {
                 canSave = false
-                logger.error("Could not move unreadable query history from \(storageURL.path, privacy: .public) to \(backup.path, privacy: .public); refusing to overwrite it: \(error.localizedDescription, privacy: .public)")
+                logger.error("Could not move unreadable query history from \(storageURL.path, privacy: .private) to \(backup.path, privacy: .private); refusing to overwrite it: \(error.localizedDescription, privacy: .private)")
             }
         }
     }
@@ -81,7 +81,7 @@ final class QuickNavHistoryStore {
     private func save() {
         guard let storageURL else { return }
         guard canSave else {
-            logger.error("Query history cannot be saved without overwriting unreadable history at \(storageURL.path, privacy: .public)")
+            logger.error("Query history cannot be saved without overwriting unreadable history at \(storageURL.path, privacy: .private)")
             return
         }
         do {
@@ -90,7 +90,7 @@ final class QuickNavHistoryStore {
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
             try encoder.encode(document).write(to: storageURL, options: .atomic)
         } catch {
-            logger.error("Could not save query history at \(storageURL.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+            logger.error("Could not save query history at \(storageURL.path, privacy: .private): \(error.localizedDescription, privacy: .private)")
         }
     }
 

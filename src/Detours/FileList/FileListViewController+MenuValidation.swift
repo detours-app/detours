@@ -6,7 +6,18 @@ import os.log
 
 extension FileListViewController: NSMenuItemValidation {
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        guard viewIfLoaded?.window?.attachedSheet == nil else { return false }
         switch menuItem.action {
+        case #selector(goBack(_:)):
+            return (navigationDelegate as? PaneViewController)?.selectedTab?.canGoBack == true
+        case #selector(goForward(_:)):
+            return (navigationDelegate as? PaneViewController)?.selectedTab?.canGoForward == true
+        case #selector(goUp(_:)):
+            if let currentRemoteLocation {
+                return currentRemoteProvider != nil && currentRemoteLocation.path != "/"
+            }
+            guard let currentDirectory else { return false }
+            return currentDirectory.path != "/" && !FileListDataSource.isMobileDocuments(currentDirectory)
         case #selector(copy(_:)):
             return !selectedLocations.isEmpty
         case #selector(getInfo(_:)):

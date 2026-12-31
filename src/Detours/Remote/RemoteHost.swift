@@ -63,7 +63,7 @@ struct RemoteHost: Codable, Equatable, Hashable, Identifiable, Sendable {
         return collapsed.isEmpty ? "remote-file" : collapsed
     }
 
-    private static func shortCacheToken(for id: UUID, length: Int) -> String {
+    static func shortCacheToken(for id: UUID, length: Int) -> String {
         String(id.uuidString.replacingOccurrences(of: "-", with: "").prefix(length)).lowercased()
     }
 }

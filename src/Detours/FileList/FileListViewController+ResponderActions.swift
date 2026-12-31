@@ -102,9 +102,15 @@ extension FileListViewController {
         // Open the windows
         let openLines = urls.map { "open information window of (POSIX file \"\(escapeForAppleScript($0.path))\" as alias)" }
         let openScript = "tell application \"Finder\"\n    activate\n" + openLines.map { "    " + $0 }.joined(separator: "\n") + "\nend tell"
-        if NSAppleScript(source: openScript)?.executeAndReturnError(nil) != nil {
-            (NSApp.delegate as? AppDelegate)?.finderInfoURLs.formUnion(urls)
+        var failure: NSDictionary?
+        guard NSAppleScript(source: openScript)?.executeAndReturnError(&failure) != nil else {
+            let reason = failure?[NSAppleScript.errorMessage] as? String ?? "Finder could not show the file information."
+            FileProblem.log(reason)
+            let item = urls.count == 1 ? "“\(urls[0].lastPathComponent)”" : "these files"
+            FileOperationQueue.shared.presentError(FileProblem("Couldn’t show information for \(item). Try Get Info in Finder."))
+            return
         }
+        (NSApp.delegate as? AppDelegate)?.finderInfoURLs.formUnion(urls)
 
         // Position windows after a brief delay - cascade down and LEFT
         let capturedURLs = urls
@@ -128,8 +134,11 @@ extension FileListViewController {
     }
 
     private func openRemoteInfoWindows(for items: [FileItem]) {
-        guard let provider = currentRemoteProvider else { return }
-        let hostName = currentRemoteHost?.displayName ?? "Remote Host"
+        guard let provider = currentRemoteProvider else {
+            FileOperationQueue.shared.presentError(FileItemOpeningError.remoteProviderUnavailable)
+            return
+        }
+        let hostName = currentRemoteHost?.displayName ?? "SSH Server"
 
         for (index, item) in items.enumerated() {
             Task { @MainActor in
@@ -154,7 +163,7 @@ extension FileListViewController {
             if let size = try? await provider.folderSize(for: item.location) {
                 sizeText = formatInfoByteCount(size)
             } else {
-                sizeText = "—"
+                sizeText = "Couldn’t calculate the full size"
             }
         } else if let fileSize = entry.fileSize {
             sizeText = formatInfoByteCount(fileSize)
@@ -164,7 +173,7 @@ extension FileListViewController {
 
         let symlinkTarget: String?
         if entry.isSymbolicLink {
-            symlinkTarget = (try? await provider.readSymlink(item.location).path) ?? "Unavailable"
+            symlinkTarget = (try? await provider.readSymlink(item.location).path) ?? "Link destination unknown"
         } else {
             symlinkTarget = nil
         }
@@ -177,7 +186,7 @@ extension FileListViewController {
             size: sizeText,
             modified: formatInfoDate(entry.contentModificationDate),
             hidden: entry.isHidden ? "Yes" : "No",
-            readable: entry.isReadable ? "Yes" : "No",
+            readable: provider is WindowsRemoteProvider ? "Unknown" : (entry.isReadable ? "Yes" : "No"),
             symlinkTarget: symlinkTarget
         )
     }

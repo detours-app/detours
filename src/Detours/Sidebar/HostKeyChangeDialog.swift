@@ -15,7 +15,7 @@ struct HostKeyChangeDialog: View {
                     .foregroundStyle(Color(ThemeManager.shared.currentTheme.errorText))
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Host Key Changed")
+                    Text("Server Identity Changed")
                         .font(.headline)
                     Text(host.displayName)
                         .font(.subheadline)
@@ -27,6 +27,8 @@ struct HostKeyChangeDialog: View {
 
             Divider()
 
+            Text("Choose Disconnect unless the administrator confirms the new fingerprint.")
+                .fixedSize(horizontal: false, vertical: true)
             fingerprintBlock(title: "Known Fingerprint", value: oldFingerprint)
             fingerprintBlock(title: "New Fingerprint", value: newFingerprint)
 
@@ -38,12 +40,11 @@ struct HostKeyChangeDialog: View {
                 Button("Disconnect") {
                     onDisconnect()
                 }
-                .keyboardShortcut(.cancelAction)
+                .keyboardShortcut(.defaultAction)
 
-                Button("Trust New Key") {
+                Button("Trust Server") {
                     onTrustNewKey()
                 }
-                .keyboardShortcut(.defaultAction)
             }
         }
         .padding(20)
@@ -72,16 +73,18 @@ final class HostKeyChangeWindowController: NSWindowController {
     private var onDisconnect: (() -> Void)?
 
     init(host: RemoteHost, oldFingerprint: String, newFingerprint: String) {
-        let window = NSWindow(
+        let window = DismissibleWindow(
             contentRect: NSRect(x: 0, y: 0, width: 430, height: 320),
             styleMask: [.titled],
             backing: .buffered,
             defer: false
         )
         window.isReleasedWhenClosed = false
-        window.title = "Host Key Changed"
+        window.title = "Server Identity Changed"
 
         super.init(window: window)
+        window.dismissOnReturn = true
+        window.onDismiss = { [weak self] in self?.handleDisconnect() }
 
         window.contentView = NSHostingView(rootView: HostKeyChangeDialog(
             host: host,
@@ -101,12 +104,8 @@ final class HostKeyChangeWindowController: NSWindowController {
         guard let window else { return }
         self.onTrust = onTrust
         self.onDisconnect = onDisconnect
-
-        objc_setAssociatedObject(parentWindow, "hostKeyChangeController", self, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
-        parentWindow.beginSheet(window) { [weak parentWindow] _ in
-            if let parentWindow {
-                objc_setAssociatedObject(parentWindow, "hostKeyChangeController", nil, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
-            }
+        parentWindow.beginSheet(window) { _ in
+            self.clearCallbacks()
         }
     }
 

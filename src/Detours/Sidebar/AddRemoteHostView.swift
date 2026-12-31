@@ -27,7 +27,7 @@ enum AddRemoteHostPickerRow: Equatable, Identifiable {
         case .suggestion(let suggestion):
             suggestion
         case .guidance:
-            "Type an SSH host"
+            "Enter an SSH server name"
         }
     }
 }
@@ -38,6 +38,7 @@ final class AddRemoteHostModel {
     var sshTarget: String = "" {
         didSet {
             guard sshTarget != oldValue else { return }
+            errorMessage = nil
             selectedSuggestionIndex = nil
             refreshSuggestionState()
         }
@@ -49,7 +50,20 @@ final class AddRemoteHostModel {
     }
     var selectedSuggestionIndex: Int?
     var errorMessage: String?
-    var isTestingConnection = false
+
+    func showConnectionError(_ error: Error, target: String) {
+        let reason = RemoteHostSession.reason(for: error)
+        if case SSHHostTrustError.targetResolutionFailed = error {
+            errorMessage = "Check the server name and SSH settings for " + target + "."
+        } else {
+            errorMessage = reason.displayMessage(for: target)
+        }
+        FileProblem.log(String(reflecting: error))
+    }
+
+    var connectionTask: Task<Void, Never>?
+    var isTestingConnection: Bool { connectionTask != nil }
+    var focusRequest = 0
     private(set) var filteredSuggestions: [String] = []
     private(set) var visibleSuggestions: [String] = []
     private(set) var showsTypedTargetRow = false
@@ -264,7 +278,7 @@ struct AddRemoteHostView: View {
             return .handled
         }
         .onKeyPress(.return) {
-            Task { await addSelectedOrTypedHost() }
+            addSelectedOrTypedHost()
             return .handled
         }
     }
@@ -277,8 +291,9 @@ struct AddRemoteHostView: View {
 
             SSHSuggestionTextField(
                 text: $model.sshTarget,
-                placeholder: "Add remote host...",
+                placeholder: "Add SSH Server...",
                 isEnabled: !model.isTestingConnection,
+                focusRequest: model.focusRequest,
                 onTextChanged: {
                     model.resetSuggestionSelection()
                 },
@@ -289,7 +304,7 @@ struct AddRemoteHostView: View {
                     onCancel()
                 },
                 onCommit: {
-                    Task { await addSelectedOrTypedHost() }
+                    addSelectedOrTypedHost()
                 }
             )
             .frame(height: 24)
@@ -353,7 +368,7 @@ struct AddRemoteHostView: View {
                     .font(Font(ThemeManager.shared.currentTheme.uiFont(size: 13, weight: .medium)))
                     .lineLimit(1)
                     .truncationMode(.middle)
-                Text("Connects over SSH before adding it")
+                Text("Detours checks the connection before adding it.")
                     .font(Font(ThemeManager.shared.currentTheme.uiFont(size: 11)))
                     .foregroundStyle(Color(ThemeManager.shared.currentTheme.textSecondary))
                     .lineLimit(1)
@@ -383,11 +398,11 @@ struct AddRemoteHostView: View {
                 .foregroundStyle(Color(ThemeManager.shared.currentTheme.textSecondary))
 
             VStack(alignment: .leading, spacing: 2) {
-                Text("Type an SSH host")
+                Text("Enter an SSH server name")
                     .font(Font(ThemeManager.shared.currentTheme.uiFont(size: 13, weight: .medium)))
                     .lineLimit(1)
                     .truncationMode(.middle)
-                Text("~/.ssh/config aliases and recent hosts appear here")
+                Text("Or choose a saved connection.")
                     .font(Font(ThemeManager.shared.currentTheme.uiFont(size: 11)))
                     .foregroundStyle(Color(ThemeManager.shared.currentTheme.textSecondary))
                     .lineLimit(1)
@@ -399,7 +414,7 @@ struct AddRemoteHostView: View {
         .frame(height: 48)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Type an SSH host")
+        .accessibilityLabel("Enter an SSH server name")
     }
 
     private func suggestionRow(_ suggestion: String, isSelected: Bool) -> some View {
@@ -440,6 +455,7 @@ struct AddRemoteHostView: View {
         HStack(spacing: 16) {
             if model.isTestingConnection {
                 Text("Connecting...")
+                Text("esc cancel")
             } else {
                 Text("↑↓ navigate")
                 Text("↵ connect")
@@ -457,11 +473,12 @@ struct AddRemoteHostView: View {
         HStack(alignment: .top, spacing: 8) {
             Image(systemName: "exclamationmark.triangle.fill")
                 .foregroundStyle(Color(ThemeManager.shared.currentTheme.errorText))
-            Text(message)
-                .font(Font(ThemeManager.shared.currentTheme.uiFont(size: 12)))
-                .foregroundStyle(Color(ThemeManager.shared.currentTheme.errorText))
-                .lineLimit(2)
-                .truncationMode(.tail)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(message)
+                    .font(Font(ThemeManager.shared.currentTheme.uiFont(size: 12)))
+                    .foregroundStyle(Color(ThemeManager.shared.currentTheme.errorText))
+                    .lineLimit(3)
+            }
             Spacer()
         }
         .padding(.horizontal, 14)
@@ -470,42 +487,46 @@ struct AddRemoteHostView: View {
     }
 
     @MainActor
-    private func addSelectedOrTypedHost() async {
+    private func addSelectedOrTypedHost() {
+        guard !model.isTestingConnection else { return }
         model.applyCommitTarget()
-        await addHost()
+        addHost()
     }
 
     @MainActor
-    private func addHost() async {
-        guard !model.effectiveSSHTarget.isEmpty else { return }
-        guard !model.isTestingConnection else { return }
-        model.isTestingConnection = true
+    private func addHost() {
+        guard !model.effectiveSSHTarget.isEmpty, !model.isTestingConnection else { return }
+        let host = model.makeHost()
         model.errorMessage = nil
-        defer { model.isTestingConnection = false }
-
-        do {
-            switch try await onTestConnection(model.effectiveSSHTarget) {
-            case .trusted:
-                onAdd(model.makeHost())
+        model.connectionTask = Task { @MainActor in
+            do {
+                try Task.checkCancellation()
+                _ = try await onTestConnection(host.sshTarget)
+                try Task.checkCancellation()
+                onAdd(host)
+            } catch {
+                guard !Task.isCancelled else { return }
+                model.showConnectionError(error, target: host.sshTarget)
             }
-        } catch {
-            model.errorMessage = error.localizedDescription
+            model.connectionTask = nil
+            if model.errorMessage != nil { model.focusRequest += 1 }
         }
     }
 
     private func suggestionSourceDescription(for suggestion: String) -> String {
         RemoteHostStore.shared.hosts.contains { $0.sshTarget.caseInsensitiveCompare(suggestion) == .orderedSame }
-            ? "Recent remote host"
+            ? "Recent SSH server"
             : "~/.ssh/config"
     }
 
     private func activateRow(_ row: AddRemoteHostPickerRow) {
+        guard !model.isTestingConnection else { return }
         switch row {
         case .typedTarget:
-            Task { await addHost() }
+            addHost()
         case .suggestion(let suggestion):
             model.selectSuggestion(suggestion)
-            Task { await addHost() }
+            addHost()
         case .guidance:
             break
         }
@@ -516,6 +537,7 @@ private struct SSHSuggestionTextField: NSViewRepresentable {
     @Binding var text: String
     let placeholder: String
     let isEnabled: Bool
+    let focusRequest: Int
     let onTextChanged: () -> Void
     let onMoveSelection: (Int) -> Void
     let onCancel: () -> Void
@@ -550,6 +572,14 @@ private struct SSHSuggestionTextField: NSViewRepresentable {
         }
         nsView.placeholderString = placeholder
         nsView.isEnabled = isEnabled
+        if isEnabled, context.coordinator.parent.focusRequest != focusRequest {
+            DispatchQueue.main.async { [weak nsView] in
+                guard let field = nsView, field.isEnabled, let window = field.window,
+                      window.sheetParent?.attachedSheet === window else { return }
+                window.makeFirstResponder(field)
+                field.selectText(nil)
+            }
+        }
         nsView.font = ThemeManager.shared.currentTheme.uiFont(size: 16)
         nsView.onMoveSelection = onMoveSelection
         nsView.onCancel = onCancel

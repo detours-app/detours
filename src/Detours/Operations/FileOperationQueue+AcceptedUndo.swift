@@ -24,12 +24,7 @@ extension FileOperationQueue {
             if try await coordinator.takeUndoRegistration(item.identity.id) != nil { registered = true }
         }
         guard registered else { return }
-        undoManager.registerUndo(withTarget: self) { [weak undoManager] target in
-            target.performAsyncUndo(using: undoManager) {
-                let reversed = try await target.undoAcceptedOperation(result, removingCreatedItem: removingCreatedItem)
-                target.announceRestored(try await target.acceptedLocations(reversed))
-            }
-        }
+        AcceptedUndoStep(result, removing: removingCreatedItem).register(on: self, using: undoManager)
         undoManager.setActionName(name)
     }
 
@@ -97,4 +92,41 @@ extension FileOperationQueue {
         }
     }
 
+}
+
+@MainActor
+private final class AcceptedUndoStep {
+    private var snapshot: RemoteOperationStore.Snapshot
+    private var removing: OperationItemID?
+
+    init(_ snapshot: RemoteOperationStore.Snapshot, removing: OperationItemID?) {
+        self.snapshot = snapshot
+        self.removing = removing
+    }
+
+    func register(on queue: FileOperationQueue, using manager: UndoManager) {
+        (manager as? OperationUndoManager)?.willRegisterChange()
+        manager.registerUndo(withTarget: self) { [self, weak manager] _ in
+            guard let manager else { return }
+            // AppKit records the inverse only before the synchronous callback returns.
+            let history = manager as? OperationUndoManager
+            history?.beginReversal()
+            if !snapshot.items.contains(where: RemoteOperationCoordinator.canRestoreOriginal) {
+                register(on: queue, using: manager)
+            }
+            queue.performAsyncUndo(using: manager) { [self] in
+                var succeeded = false
+                defer { history?.endReversal(succeeded: succeeded) }
+                do {
+                    snapshot = try await queue.undoAcceptedOperation(snapshot, removingCreatedItem: removing)
+                    removing = nil
+                    succeeded = true
+                    queue.announceRestored(try await queue.acceptedLocations(snapshot))
+                } catch {
+                    manager.removeAllActions(withTarget: self)
+                    throw error
+                }
+            }
+        }
+    }
 }

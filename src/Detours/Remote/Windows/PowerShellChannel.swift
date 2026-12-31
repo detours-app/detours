@@ -1,4 +1,5 @@
 import Darwin
+import os
 import Foundation
 
 actor PowerShellChannel: RemoteConnectionHandle {
@@ -6,6 +7,8 @@ actor PowerShellChannel: RemoteConnectionHandle {
         let id: UInt64
         let operation: String
         let script: String
+        let cacheProtocol: Bool
+        let persistent: Bool
         let argumentsJSON: String
     }
 
@@ -14,16 +17,36 @@ actor PowerShellChannel: RemoteConnectionHandle {
         let ok: Bool
         let resultJSON: String?
         let error: String?
+        let retire: Bool?
     }
 
-    private let transport: any PowerShellChannelTransport
+    // A worker owns its FIFO, process and protocol cache. Only this actor mutates them.
+    private final class Worker {
+        let transport: any PowerShellChannelTransport
+        var started = false
+        var loadedProtocol = false
+        var busy = false
+        var waiters: [(id: UUID, continuation: CheckedContinuation<Void, Error>)] = []
+
+        init(_ transport: any PowerShellChannelTransport) { self.transport = transport }
+    }
+
+    private let progressFactory: (@Sendable () -> any PowerShellChannelTransport)?
+    private var progressWorkers: [UUID: Worker] = [:]
+    #if DEBUG
+    private(set) var processStarts = 0
+    private(set) var progressRequests = 0
+    #endif
+    private let operations: Worker
+    private let browsing: Worker?
+    private var transport: any PowerShellChannelTransport { operations.transport }
+    private var isStarted: Bool { operations.started || browsing?.started == true }
     private let independentTransportFactory: (@Sendable () -> any PowerShellChannelTransport)?
     private var independentTransports: [UUID: any PowerShellChannelTransport] = [:]
     private var independentTasks: [UUID: Task<Data, Error>] = [:]
     private let hostID: UUID?
     private let idleTimeout: TimeInterval
     private var nextRequestID: UInt64 = 1
-    private var isStarted = false
     private var activePaneCount = 0
     private var inFlightOperationCount = 0
     private var idleDisconnectTask: Task<Void, Never>?
@@ -31,12 +54,6 @@ actor PowerShellChannel: RemoteConnectionHandle {
     private var sessionManaged = false
     private var sessionGeneration: UInt64?
     private var sessionFailure: (@Sendable (UInt64, SSHConnectionFailureReason) async -> Void)?
-
-    // Serializes requests on the single shared oneShot transport: the actor releases its
-    // lock at every `await transport.*`, so without this gate a second concurrent `run()`
-    // could start its send/read while another is mid-flight and collide on the process.
-    private var isProcessingRequest = false
-    private var requestWaiters: [(id: UUID, continuation: CheckedContinuation<Void, Error>)] = []
 
     private var state: SSHConnectionState = .disconnected {
         didSet { publishStateChange(from: oldValue, to: state) }
@@ -52,27 +69,58 @@ actor PowerShellChannel: RemoteConnectionHandle {
     ) {
         self.hostID = hostID
         self.idleTimeout = idleTimeout
+        progressFactory = {
+            PowerShellProcessTransport(sshTarget: sshTarget, controlDirectory: controlDirectory, hostTrust: hostTrust)
+        }
         independentTransportFactory = {
             PowerShellProcessTransport(sshTarget: sshTarget, controlDirectory: controlDirectory,
                 hostTrust: hostTrust, executionMode: .oneShot)
         }
-        transport = PowerShellProcessTransport(
-            sshTarget: sshTarget,
-            controlDirectory: controlDirectory,
-            hostTrust: hostTrust,
-            executionMode: .oneShot
-        )
+        operations = Worker(PowerShellProcessTransport(sshTarget: sshTarget, controlDirectory: controlDirectory, hostTrust: hostTrust))
+        browsing = Worker(PowerShellProcessTransport(sshTarget: sshTarget, controlDirectory: controlDirectory, hostTrust: hostTrust))
     }
 
     init(transport: any PowerShellChannelTransport, hostID: UUID? = nil, idleTimeout: TimeInterval = 5 * 60,
          independentTransportFactory: (@Sendable () -> any PowerShellChannelTransport)? = nil) {
-        self.transport = transport
+        operations = Worker(transport)
+        browsing = nil
+        self.progressFactory = independentTransportFactory
         self.independentTransportFactory = independentTransportFactory
         self.hostID = hostID
         self.idleTimeout = idleTimeout
     }
 
     func run(_ script: PowerShellScript, operation: String, progress: RemoteMeasuredProgress? = nil) async throws -> Data {
+        guard operation == "List" || operation == "DriveList" else {
+            return try await performRequest(script, operation: operation, progress: progress)
+        }
+        try Task.checkCancellation()
+        // Leave the FIFO slot with the reader until its frame has drained. A newer
+        // listing can reuse that process without ever seeing the old reply.
+        let replies = AsyncThrowingStream<Data, Error> { continuation in
+            let task = Task {
+                do {
+                    let data = try await self.performRequest(script, operation: operation, progress: progress)
+                    continuation.yield(data)
+                    continuation.finish()
+                } catch { continuation.finish(throwing: error) }
+            }
+            continuation.onTermination = { reason in
+                guard case .cancelled = reason else { return }
+                Task {
+                    do { try await Task.sleep(for: .milliseconds(250)) } catch { return }
+                    task.cancel()
+                }
+            }
+        }
+        for try await data in replies {
+            try Task.checkCancellation()
+            return data
+        }
+        throw CancellationError()
+    }
+
+    private func performRequest(_ script: PowerShellScript, operation: String, progress: RemoteMeasuredProgress?) async throws -> Data {
         if sessionManaged {
             guard let session else { throw RemoteHostSessionError.retired }
             let lifetime = try await session.acquireLifetime(.reader)
@@ -86,6 +134,29 @@ actor PowerShellChannel: RemoteConnectionHandle {
         return try await runRequest(script, operation: operation, generation: nil, progress: progress)
     }
 
+    func progressReading(_ script: PowerShellScript, operation: String, monitor: UUID) async throws -> Data {
+        guard let progressFactory else { throw PowerShellChannelError.invalidResponse("No progress transport") }
+        let worker = progressWorkers[monitor] ?? Worker(progressFactory())
+        progressWorkers[monitor] = worker
+        try Task.checkCancellation()
+        if !worker.started {
+            try await worker.transport.start(dispatcherBase64: Self.dispatcherBase64)
+            worker.started = true
+            #if DEBUG
+            processStarts += 1
+            #endif
+        }
+        #if DEBUG
+        progressRequests += 1
+        #endif
+        return try await exchange(script, operation: operation, through: worker.transport, worker: worker,
+                                  cacheProtocol: script.source == WindowsOperationScripts.protocolScript)
+    }
+
+    func stopProgress(_ monitor: UUID) async {
+        if let worker = progressWorkers.removeValue(forKey: monitor) { await stop(worker) }
+    }
+
     func runIndependent(_ script: PowerShellScript, operation: String) async throws -> Data {
         guard let independentTransportFactory else {
             throw PowerShellChannelError.invalidResponse("Independent control transport is unavailable")
@@ -94,6 +165,9 @@ actor PowerShellChannel: RemoteConnectionHandle {
         defer { lifetime?.release() }
         let generation = try await readyForAuxiliaryRequest()
         let independent = independentTransportFactory()
+        #if DEBUG
+        processStarts += 1
+        #endif
         let id = UUID()
         independentTransports[id] = independent
         let task = Task {
@@ -183,33 +257,40 @@ actor PowerShellChannel: RemoteConnectionHandle {
         guard sessionGeneration == generation else { return }
         sessionGeneration = nil
         sessionFailure = nil
-        isStarted = false
-        await transport.stop()
+        await stopWorkers()
         await stopIndependentTransports()
         await transport.closeControlConnection()
     }
 
     private func runRequest(_ script: PowerShellScript, operation: String, generation: UInt64?, progress: RemoteMeasuredProgress? = nil) async throws -> Data {
-        try await acquireRequestSlot()
+        let isProtocol = script.source == WindowsOperationScripts.protocolScript
+        let worker = isProtocol ? operations : (browsing ?? operations)
+        try await acquireRequestSlot(worker)
         beginInFlightOperation()
         defer {
             endInFlightOperation()
-            releaseRequestSlot()
+            releaseRequestSlot(worker)
         }
         do {
             try Task.checkCancellation()
             if sessionManaged, generation == nil || generation != sessionGeneration { throw RemoteHostSessionError.obsoleteGeneration }
-            let reply = try await sendAndReceive(script, operation: operation, progress: progress)
+            if worker.started && !worker.transport.isRunning { await stop(worker) }
+            if !worker.started {
+                try await worker.transport.start(dispatcherBase64: Self.dispatcherBase64)
+                worker.started = true
+                #if DEBUG
+                processStarts += 1
+                #endif
+            }
+            if sessionManaged, generation != sessionGeneration { throw RemoteHostSessionError.obsoleteGeneration }
+            let reply = try await exchange(script, operation: operation, through: worker.transport,
+                                           progress: progress, worker: worker, cacheProtocol: isProtocol)
             if sessionManaged, generation != sessionGeneration { throw RemoteHostSessionError.obsoleteGeneration }
             return reply
-        } catch let error as PowerShellChannelError where Self.isRemoteOperationError(error) {
-            // An operation-level error from a responsive host is not a connection drop; surface
-            // it to the caller without restarting or publishing a failed state.
-            throw error
-        } catch is CancellationError {
-            await transport.stop()
-            throw CancellationError()
         } catch {
+            await stop(worker)
+            if error is CancellationError || Task.isCancelled { throw CancellationError() }
+            if case PowerShellChannelError.remoteError = error { throw error }
             if sessionManaged {
                 if let generation, generation == sessionGeneration {
                     await sessionFailure?(generation, RemoteHostSession.reason(for: error))
@@ -221,13 +302,24 @@ actor PowerShellChannel: RemoteConnectionHandle {
         }
     }
 
-    private func sendAndReceive(_ script: PowerShellScript, operation: String, progress: RemoteMeasuredProgress?) async throws -> Data {
-        try await startIfNeeded()
-        return try await exchange(script, operation: operation, through: transport, progress: progress)
+    private func stop(_ worker: Worker) async {
+        worker.started = false
+        worker.loadedProtocol = false
+        await worker.transport.stop()
+    }
+
+    private func stopOperations() async { await stop(operations) }
+
+    private func stopWorkers() async {
+        for id in Array(progressWorkers.keys) { await stopProgress(id) }
+        async let endOperations: Void = stopOperations()
+        if let browsing { await stop(browsing) }
+        await endOperations
     }
 
     private func exchange(_ script: PowerShellScript, operation: String,
-                          through transport: any PowerShellChannelTransport, progress: RemoteMeasuredProgress? = nil) async throws -> Data {
+                          through transport: any PowerShellChannelTransport, progress: RemoteMeasuredProgress? = nil,
+                          worker: Worker? = nil, cacheProtocol: Bool = false) async throws -> Data {
         try Task.checkCancellation()
         let requestID = nextRequestID
         nextRequestID += 1
@@ -235,7 +327,9 @@ actor PowerShellChannel: RemoteConnectionHandle {
         let request = Request(
             id: requestID,
             operation: operation,
-            script: script.sourceBase64UTF16LE,
+            script: cacheProtocol && worker?.loadedProtocol == true ? "" : script.sourceBase64UTF16LE,
+            cacheProtocol: cacheProtocol,
+            persistent: worker != nil,
             argumentsJSON: script.argumentsJSON
         )
         let payload = try JSONEncoder.detoursWindows.encode(request)
@@ -257,7 +351,12 @@ actor PowerShellChannel: RemoteConnectionHandle {
         // carried failed.
         if !sessionManaged { transition(to: .connected) }
         guard response.ok else {
-            throw PowerShellChannelError.remoteError(response.error ?? "PowerShell operation failed.")
+            let detail = response.error ?? "PowerShell operation failed."
+            Logger(subsystem: "com.detours", category: "windows").error("Windows \(operation) failed: \(detail, privacy: .private)")
+            throw PowerShellChannelError.remoteError(detail)
+        }
+        if let worker {
+            if response.retire == true { await stop(worker) } else if cacheProtocol { worker.loadedProtocol = true }
         }
         return Data((response.resultJSON ?? "null").utf8)
     }
@@ -270,22 +369,19 @@ actor PowerShellChannel: RemoteConnectionHandle {
     func forceReconnect() async throws {
         // Clear state before the teardown await so a concurrent request cannot observe a
         // stale "started" flag while the transport is stopping.
-        isStarted = false
         cancelIdleDisconnect()
         transition(to: .connecting)
-        await transport.stop()
-        try await startIfNeeded()
+        await stopWorkers()
         // Verify reachability with a trivial request so a successful manual reconnect
         // publishes .connected and resumes any paused queue operation.
         _ = try await run(PowerShellScript(source: "$true"), operation: "ReconnectCheck")
     }
 
     func disconnect() async {
-        isStarted = false
         activePaneCount = 0
         inFlightOperationCount = 0
         cancelIdleDisconnect()
-        await transport.stop()
+        await stopWorkers()
         // Close the shared control master so the host's watch and transfer sessions
         // multiplexed over it do not linger after the channel goes away (e.g. on app quit).
         await stopIndependentTransports()
@@ -296,9 +392,8 @@ actor PowerShellChannel: RemoteConnectionHandle {
     /// Exercises the same channel teardown and failed-state publication as an unexpected
     /// transport loss. This is reached only through the runtime-gated UI-test command seam.
     func interruptForUITest() async {
-        isStarted = false
         cancelIdleDisconnect()
-        await transport.stop()
+        await stopWorkers()
         await stopIndependentTransports()
         await transport.closeControlConnection()
         transition(to: .failed(reason: .transport("UI test connection dropped")))
@@ -359,15 +454,7 @@ actor PowerShellChannel: RemoteConnectionHandle {
         idleDisconnectTask = nil
         // Idle teardown is silent: the connection logically still exists (the next request
         // transparently reconnects), so it is not surfaced as a drop.
-        isStarted = false
-        await transport.stop()
-    }
-
-    /// True for an error the host returned about the operation itself (it responded, so the
-    /// connection is healthy), as opposed to a transport/protocol failure that is a real drop.
-    private static func isRemoteOperationError(_ error: PowerShellChannelError) -> Bool {
-        if case .remoteError = error { return true }
-        return false
+        await stopWorkers()
     }
 
     private func transition(to newState: SSHConnectionState) {
@@ -382,20 +469,20 @@ actor PowerShellChannel: RemoteConnectionHandle {
         }
     }
 
-    func pendingRequestCountForTesting() -> Int { requestWaiters.count }
+    func pendingRequestCountForTesting() -> Int { operations.waiters.count + (browsing?.waiters.count ?? 0) }
 
     /// FIFO mutex over the shared transport: each request fully completes its send and read
     /// before the next begins. Ownership passes directly to the next waiter on release.
-    private func acquireRequestSlot() async throws {
+    private func acquireRequestSlot(_ worker: Worker) async throws {
         try Task.checkCancellation()
-        if !isProcessingRequest {
-            isProcessingRequest = true
+        if !worker.busy {
+            worker.busy = true
             return
         }
         let id = UUID()
         try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-                requestWaiters.append((id, continuation))
+                worker.waiters.append((id, continuation))
             }
         } onCancel: {
             Task { await self.cancelRequestWaiter(id) }
@@ -403,29 +490,25 @@ actor PowerShellChannel: RemoteConnectionHandle {
     }
 
     private func cancelRequestWaiter(_ id: UUID) {
-        guard let index = requestWaiters.firstIndex(where: { $0.id == id }) else { return }
-        requestWaiters.remove(at: index).continuation.resume(throwing: CancellationError())
-    }
-
-    private func releaseRequestSlot() {
-        if requestWaiters.isEmpty {
-            isProcessingRequest = false
-        } else {
-            requestWaiters.removeFirst().continuation.resume()
+        for worker in [operations, browsing].compactMap({ $0 }) {
+            if let index = worker.waiters.firstIndex(where: { $0.id == id }) {
+                worker.waiters.remove(at: index).continuation.resume(throwing: CancellationError())
+                return
+            }
         }
     }
 
-    private func startIfNeeded() async throws {
-        guard !isStarted else { return }
-        try await transport.start(dispatcherBase64: Self.dispatcherBase64)
-        isStarted = true
+    private func releaseRequestSlot(_ worker: Worker) {
+        if worker.waiters.isEmpty {
+            worker.busy = false
+        } else {
+            worker.waiters.removeFirst().continuation.resume()
+        }
     }
 
     private func retireAfterProtocolFailure(reason: SSHConnectionFailureReason) async {
-        isStarted = false
         cancelIdleDisconnect()
         transition(to: .failed(reason: reason))
-        await transport.stop()
     }
 
 }

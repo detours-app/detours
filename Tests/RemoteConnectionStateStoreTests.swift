@@ -30,6 +30,22 @@ final class RemoteConnectionStateStoreTests: XCTestCase {
         XCTAssertFalse(store.isOwner(hostID: host, owner: current))
     }
 
+    func testInitialListingFailureSurvivesTransportShutdown() {
+        let store = RemoteConnectionStateStore.shared
+        let host = UUID()
+        let owner = UUID()
+        let retry = UUID()
+        defer { store.release(hostID: host, owner: retry) }
+        store.claim(hostID: host, owner: owner)
+        store.setState(.connected, for: host, owner: owner, generation: 1)
+        store.failOpening(hostID: host, owner: owner, reason: .transport("Missing home"))
+        store.setState(.disconnected, for: host, owner: owner, generation: 2)
+        XCTAssertEqual(store.state(for: host), .failed(reason: .transport("Missing home")))
+        store.claim(hostID: host, owner: retry)
+        store.failOpening(hostID: host, owner: owner, reason: .timedOut)
+        XCTAssertEqual(store.state(for: host), .connecting)
+    }
+
     func testSnapshotIncludesStateRecordedBeforeReaderStarts() {
         RemoteConnectionStateStore.shared.clearForTesting()
         defer { RemoteConnectionStateStore.shared.clearForTesting() }

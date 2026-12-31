@@ -23,16 +23,23 @@ for (let index = 0; index < tokens.length; index++) {
   token.attrSet('id', id);
   headings.push({ id, title, level: Number(token.tag.slice(1)) });
 }
-const toc = headings.filter(({ level, id }) => level === 2 || ['quick-open-cmd-p', 'supported-remote-hosts'].includes(id))
-  .map(({ id, title, level }) => `<a${level === 3 ? ' class="toc-sub"' : ''} href="#${id}">${escape(title)}</a>`).join('\n');
+// The page shows the subsections of the section being read. Without scripts, all of them show.
+let section = '';
+const toc = headings.filter(({ level }) => level > 1).map(({ id, title, level }) => {
+  if (level === 2) section = id;
+  return `<a${level === 3 ? ' class="toc-sub"' : ''} data-section="${section}" href="#${id}">${escape(title)}</a>`;
+}).join('\n');
 const png = (url) => {
   const bytes = readFileSync(url);
   if (bytes.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a') throw new Error(`Not a PNG: ${url}`);
   return `data:image/png;base64,${bytes.toString('base64')}`;
 };
+// Screenshots are Retina captures, so each one is shown at half its pixel width.
+const shownWidth = (url) => readFileSync(url).readUInt32BE(16) / 2;
 let body = markdown.renderer.render(tokens, markdown.options, {});
 body = body.replace(/<p><img src="([^"]+)" alt="([^"]*)"><\/p>/g, (_, path, alt) =>
-  `<figure class="figure"><img src="${png(new URL(path, docs))}" alt="${alt}" loading="lazy"><figcaption>${alt}</figcaption></figure>`);
+  `<figure class="figure"><img src="${png(new URL(path, docs))}" alt="${alt}" style="max-width:min(100%, ${shownWidth(new URL(path, docs))}px)" loading="lazy"><figcaption>${alt}</figcaption></figure>`);
+body = body.replace(/<td>([●■○◆]) (\w+)/g, (_, mark, colour) => `<td><span class="mark ${colour.toLowerCase()}" aria-hidden="true">${mark}</span> ${colour}`);
 body = body.replaceAll('<table>', '<div class="table-scroll"><table>').replaceAll('</table>', '</table></div>');
 body = body.replace(/href="(?!https?:|#)([^"]+)"/g, (_, path) => {
   if (!existsSync(new URL(path.split('#')[0], docs))) throw new Error(`Missing guide link: ${path}`);
@@ -46,22 +53,59 @@ const html = `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="The Detours user guide: navigation, previews, file operations, SSH hosts, settings and keyboard shortcuts.">
+<meta name="description" content="The Detours user guide: navigation, previews, file operations, SSH servers, settings and keyboard shortcuts.">
 <title>Detours User Guide</title>
+<link rel="icon" href="${png(new URL('../icons/Detours.png', docs))}">
 <style>${css}</style>
 </head>
 <body>
 <a class="skip" href="#guide">Skip to guide</a>
 <header class="topbar"><div class="topbar-inner">
-<a class="brand" href="#detours-user-guide"><img src="${png(new URL('../icons/Detours.png', docs))}" alt="" width="52" height="52">Detours</a>
-<nav aria-label="Project"><a href="https://github.com/detours-app/detours">GitHub</a><a href="#keyboard-shortcuts-reference">Shortcuts</a></nav>
+<a class="brand" href="https://detours-app.github.io/detours/"><img src="${png(new URL('../icons/Detours.png', docs))}" alt="" width="52" height="52">Detours File Manager</a>
+<nav aria-label="Project"><a href="https://github.com/detours-app/detours/releases/latest">Download</a><a href="https://github.com/detours-app/detours/releases">Release notes</a><a href="https://github.com/detours-app/detours">GitHub</a></nav>
 </div></header>
 <div class="layout">
 <aside class="contents"><p class="eyebrow">User guide</p><nav aria-label="Contents">${toc}</nav></aside>
 <main id="guide">
 <details class="mobile-contents"><summary>In this guide</summary><nav aria-label="Mobile contents">${toc}</nav></details>
-<article>${body}<footer class="footer">Detours is free and open source. <a href="#detours-user-guide">Back to top</a></footer></article>
+<article>${body}<footer class="footer">Detours is free and open source. <a href="https://detours-app.github.io/detours/">Detours home page</a></footer></article>
 </main></div>
+<dialog class="zoom" aria-label="Enlarged picture"><img alt=""></dialog>
+<script>
+const links = [...document.querySelectorAll('.contents a')]
+const targets = links.map(link => document.getElementById(link.hash.slice(1)))
+function showPlace() {
+  let current = 0
+  targets.forEach((target, index) => { if (target.getBoundingClientRect().top < 140) current = index })
+  if (innerHeight + scrollY >= document.documentElement.scrollHeight - 2) current = targets.length - 1
+  links.forEach((link, index) => {
+    link.classList.toggle('open', link.dataset.section === links[current].dataset.section)
+    if (index === current) link.setAttribute('aria-current', 'true')
+    else link.removeAttribute('aria-current')
+  })
+}
+document.documentElement.classList.add('scripted')
+addEventListener('scroll', showPlace, {passive: true})
+addEventListener('resize', showPlace)
+showPlace()
+const zoom = document.querySelector('.zoom')
+document.querySelectorAll('.figure img').forEach(picture => {
+  picture.tabIndex = 0
+  picture.setAttribute('role', 'button')
+  const enlarge = () => {
+    zoom.firstElementChild.src = picture.src
+    zoom.firstElementChild.alt = picture.alt
+    zoom.showModal()
+  }
+  picture.addEventListener('click', enlarge)
+  picture.addEventListener('keydown', event => {
+    if (event.key !== 'Enter' && event.key !== ' ') return
+    event.preventDefault()
+    enlarge()
+  })
+})
+zoom.addEventListener('click', () => zoom.close())
+</script>
 </body></html>
 `;
 for (const match of html.matchAll(/href="#([^"]+)"/g)) {

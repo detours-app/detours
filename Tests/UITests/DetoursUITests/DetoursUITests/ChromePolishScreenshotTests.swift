@@ -66,7 +66,7 @@ final class ChromePolishScreenshotTests: XCTestCase {
         )
         XCTAssertTrue(
             app.outlineRows.containing(.staticText, identifier: "Acme NAS").firstMatch.waitForExistence(timeout: 8),
-            "Mounted file server row should be visible"
+            "Mounted network share server row should be visible"
         )
     }
 

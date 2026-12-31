@@ -12,15 +12,22 @@ final class ShareMenuDelegate: NSObject, NSMenuDelegate {
         super.init()
     }
 
+    static func addSelectionHint(to menu: NSMenu, for list: FileListViewController) {
+        let message = list.selectedLocations.isEmpty
+            ? "No files selected"
+            : "Copy server files and folders to your Mac before sharing them."
+        let hint = NSMenuItem(title: message, action: nil, keyEquivalent: "")
+        hint.isEnabled = false
+        menu.addItem(hint)
+    }
+
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
 
         guard let fileListVC = fileListViewController else { return }
         let urls = fileListVC.selectedURLs
         guard !urls.isEmpty else {
-            let noItems = NSMenuItem(title: "No files selected", action: nil, keyEquivalent: "")
-            noItems.isEnabled = false
-            menu.addItem(noItems)
+            Self.addSelectionHint(to: menu, for: fileListVC)
             return
         }
 

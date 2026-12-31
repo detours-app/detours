@@ -24,9 +24,17 @@
     var scheme = list.getAttribute("data-chunk-scheme");
     var next = 1;
     var fetching = false;
+    var pending = [];
+    window.detoursLoadAll = function () {
+      return new Promise(function (resolve, reject) {
+        pending.push({resolve: resolve, reject: reject});
+        appendIfNeeded();
+      });
+    };
 
     function appendIfNeeded() {
       if (next > total) {
+        pending.splice(0).forEach(function (job) { job.resolve(); });
         scroller().removeEventListener("scroll", onScroll);
         window.removeEventListener("scroll", onScroll);
         return;
@@ -36,7 +44,7 @@
       }
       var view = scroller();
       var remaining = view.scrollHeight - view.scrollTop - view.clientHeight;
-      if (remaining > DISTANCE_FROM_END) {
+      if (!pending.length && remaining > DISTANCE_FROM_END) {
         return;
       }
       fetching = true;
@@ -48,9 +56,11 @@
           list.insertAdjacentHTML("beforeend", markup);
           fetching = false;
           // One chunk may still leave the end within reach, on a tall window.
-          window.requestAnimationFrame(appendIfNeeded);
+          if (pending.length) appendIfNeeded();
+          else window.requestAnimationFrame(appendIfNeeded);
         })
-        .catch(function () {
+        .catch(function (error) {
+          pending.splice(0).forEach(function (job) { job.reject(error); });
           fetching = false;
         });
     }

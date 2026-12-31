@@ -1,2 +1,5 @@
 # Preserve vendored upstream source bytes.
 SevenZip/** -whitespace
+
+# Preserve PDF byte offsets and fixed-width cross-reference records.
+resources/fixtures/content-search/**/*.pdf binary

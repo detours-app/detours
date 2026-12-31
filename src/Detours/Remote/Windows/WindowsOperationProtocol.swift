@@ -84,10 +84,12 @@ extension WindowsOperationScripts {
             $Location.account.accountIdentity -cne $Account.accountIdentity) { throw 'Operation location account mismatch.' }
         $path = [string]$Location.path.windows._0
         if ($path.Length -lt 3 -or -not [char]::IsLetter($path[0]) -or $path[1] -ne ':' -or [int]$path[2] -ne 92 -or $path.Substring(2).Contains(':') -or
-            @($path.Split([char[]]@(92, 47)) | Where-Object { $_ -eq '..' }).Count -gt 0) { throw 'Invalid Windows operation path.' }
+            @($path.Split([char[]]@(92, 47)) | Where-Object { $_ -in @('.', '..') }).Count -gt 0) { throw 'Invalid Windows operation path.' }
+        if ($path.Length -ge 180) { return '\\?\' + $path }
         [System.IO.Path]::GetFullPath($path)
     }
     function Get-WindowsOperationLocation([string]$Path, $Account) {
+        if ($Path.StartsWith('\\?\')) { $Path = $Path.Substring(4) }
         [pscustomobject]@{ account = $Account; path = @{ windows = @{ _0 = $Path } } }
     }
     function Get-WindowsOperationLookup([string]$Path, [bool]$Prove = $false, [bool]$Manifest = $false) {

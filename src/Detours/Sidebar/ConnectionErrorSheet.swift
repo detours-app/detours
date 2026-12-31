@@ -25,8 +25,6 @@ struct ConnectionErrorSheet: View {
     let diagnostics: RemoteConnectionDiagnostics
     var onDismiss: () -> Void
 
-    @State private var showDetails = false
-
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 12) {
@@ -47,29 +45,13 @@ struct ConnectionErrorSheet: View {
 
             Divider()
 
-            Text(diagnostics.summary)
-                .font(.body)
+            Text(SSHConnectionFailureReason.transport(diagnostics.sshStderr).displayMessage(for: hostName))
                 .fixedSize(horizontal: false, vertical: true)
-
-            DisclosureGroup("Show Details", isExpanded: $showDetails) {
-                ScrollView {
-                    Text(diagnostics.fullDiagnosticBlock)
-                        .font(.system(.caption, design: .monospaced))
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.top, 8)
-                }
-                .frame(maxHeight: 180)
-            }
+                .onAppear { FileProblem.log(diagnostics.fullDiagnosticBlock) }
 
             Spacer()
 
             HStack {
-                Button("Copy to Clipboard") {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(diagnostics.fullDiagnosticBlock, forType: .string)
-                }
-
                 Spacer()
 
                 Button("OK") {
@@ -88,7 +70,7 @@ final class ConnectionErrorWindowController: NSWindowController {
     private var onDismiss: (() -> Void)?
 
     init(hostName: String, diagnostics: RemoteConnectionDiagnostics) {
-        let window = NSWindow(
+        let window = DismissibleWindow(
             contentRect: NSRect(x: 0, y: 0, width: 480, height: 380),
             styleMask: [.titled],
             backing: .buffered,
@@ -98,6 +80,8 @@ final class ConnectionErrorWindowController: NSWindowController {
         window.title = "Connection Failed"
 
         super.init(window: window)
+        window.dismissOnReturn = true
+        window.onDismiss = { [weak self] in self?.handleDismiss() }
 
         window.contentView = NSHostingView(rootView: ConnectionErrorSheet(
             hostName: hostName,
@@ -116,12 +100,8 @@ final class ConnectionErrorWindowController: NSWindowController {
     func present(over parentWindow: NSWindow, onDismiss: @escaping () -> Void = {}) {
         guard let window else { return }
         self.onDismiss = onDismiss
-
-        objc_setAssociatedObject(parentWindow, "connectionErrorController", self, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
-        parentWindow.beginSheet(window) { [weak parentWindow] _ in
-            if let parentWindow {
-                objc_setAssociatedObject(parentWindow, "connectionErrorController", nil, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
-            }
+        parentWindow.beginSheet(window) { _ in
+            self.onDismiss = nil
         }
     }
 

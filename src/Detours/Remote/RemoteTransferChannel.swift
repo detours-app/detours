@@ -9,17 +9,15 @@ enum RemoteTransferError: LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
-        case .byteCountMismatch(let expected, let actual):
-            return "The transfer stopped after \(actual) of \(expected) bytes."
+        case .byteCountMismatch:
+            return "The copy is incomplete. Check the destination before trying again."
         case .acceptedOperationRequired:
-            return "Remote changes require an accepted operation. Reconnect with a compatible Detours client."
+            return "Detours couldn’t start the copy. Reconnect to the server and try again."
         case .invalidHandshake:
-            return "The remote host did not accept the transfer request."
+            return "The server refused the copy. Reconnect and try again."
         case .processFailed(let detail):
-            let trimmed = detail.trimmingCharacters(in: .whitespacesAndNewlines)
-            return trimmed.isEmpty
-                ? "The remote host closed the transfer connection."
-                : "The remote host refused the transfer: \(trimmed)"
+            FileProblem.log(detail)
+            return "Couldn’t confirm the copy. Check the destination before trying again."
         }
     }
 }
@@ -127,12 +125,13 @@ actor RemoteTransferChannel {
             direction: .download, source: source,
             destination: RemotePath(destination.path), byteCount: expectedByteCount
         )
+        let progress = RemoteMeasuredProgress()
         let body: @Sendable (RemoteProcessWorker) throws -> Void = { worker in
             try hostTrust.prepareKnownHostsFile()
             try worker.start()
             try worker.write(RPCStreamHandler.encodeFrame(handshake.binaryEncoded()))
             worker.closeInput()
-            try Self.receiveDownload(worker: worker, expectedByteCount: expectedByteCount, destination: destination)
+            try Self.receiveDownload(worker: worker, expectedByteCount: expectedByteCount, destination: destination, progress: progress)
         }
         if let session {
             try await session.performOwnedWorker(worker, kind: .reader, body: body)
@@ -141,10 +140,11 @@ actor RemoteTransferChannel {
         }
     }
 
-    private static func receiveDownload(worker: RemoteProcessWorker, expectedByteCount: Int64, destination: URL) throws {
+    private static func receiveDownload(worker: RemoteProcessWorker, expectedByteCount: Int64, destination: URL, progress: RemoteMeasuredProgress) throws {
         try receiveDownloadBytes(
             expectedByteCount: expectedByteCount,
             destination: destination,
+            progress: progress,
             source: DownloadByteSource(
                 read: { try worker.read(maximumBytes: $0, timeout: .seconds(30)) },
                 readOneExtraByte: { try worker.read(maximumBytes: 1, timeout: .seconds(10)) },
@@ -163,6 +163,7 @@ actor RemoteTransferChannel {
     static func receiveDownloadBytes(
         expectedByteCount: Int64,
         destination: URL,
+        progress: RemoteMeasuredProgress? = nil,
         source: DownloadByteSource
     ) throws {
         let partial = destination.deletingLastPathComponent()
@@ -181,6 +182,7 @@ actor RemoteTransferChannel {
                 guard !chunk.isEmpty else { break }
                 try handle.write(contentsOf: chunk)
                 written += Int64(chunk.count)
+                progress?.record(UInt64(written))
             }
             let extra = try source.readOneExtraByte()
             guard extra.isEmpty else {
@@ -230,7 +232,7 @@ actor RemoteTransferChannel {
         let monitor = Task {
             do {
                 while !Task.isCancelled {
-                    try await Task.sleep(for: .seconds(5))
+                    try await Task.sleep(for: .seconds(1))
                     let chunks = try await rpcClient.send(.operation(.status(identity)))
                     guard chunks.count == 1, let data = chunks.first,
                           case .status(let snapshot) = try OperationReply.decode(data),
@@ -296,7 +298,8 @@ actor RemoteTransferChannel {
     private func sshArguments() -> [String] {
         [
             "-o", "ControlMaster=auto",
-            "-o", "ControlPath=\(controlDirectory.path)/%C",
+            "-o", "ControlPersist=no",
+            "-o", SSHControlSocket.option(controlDirectory, sshTarget),
         ] + hostTrust.sshArguments + [
             sshTarget,
             remoteCommand,

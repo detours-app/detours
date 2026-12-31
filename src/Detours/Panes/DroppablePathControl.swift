@@ -263,7 +263,7 @@ final class DroppablePathControl: NSPathControl, NSDraggingSource {
             let size = title.size(withAttributes: attributes)
             let available = max(0, (isLast ? bounds.maxX : rect.maxX - Self.separatorWidth) - x)
             let paragraph = NSMutableParagraphStyle()
-            paragraph.lineBreakMode = .byTruncatingTail
+            paragraph.lineBreakMode = isLast ? .byTruncatingMiddle : .byTruncatingTail
             var truncating = attributes
             truncating[.paragraphStyle] = paragraph
             title.draw(

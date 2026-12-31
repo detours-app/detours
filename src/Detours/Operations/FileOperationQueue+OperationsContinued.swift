@@ -65,7 +65,7 @@ extension FileOperationQueue {
         guard remoteGroups(from: items) != nil else {
             throw FileProviderError.unsupportedOperation("Mixed local and remote delete is not implemented yet")
         }
-        RemoteTrashExplainer.showIfNeeded()
+        guard RemoteTrashExplainer.showIfNeeded() else { throw FileOperationError.cancelled }
         let operation = FileOperation.delete(items: items.map { URL(fileURLWithPath: $0.path) })
         startOperation(operation, totalCount: items.count)
         defer { finishOperation() }
@@ -165,17 +165,17 @@ extension FileOperationQueue {
 
         let invalidChars = CharacterSet(charactersIn: ":/")
         if newName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            throw FileOperationError.unknown(NSError(domain: "Detours", code: 1, userInfo: [NSLocalizedDescriptionKey: "Name cannot be empty."]))
+            throw FileOperationError.invalidName
         }
 
         if newName.rangeOfCharacter(from: invalidChars) != nil {
-            throw FileOperationError.unknown(NSError(domain: "Detours", code: 1, userInfo: [NSLocalizedDescriptionKey: "Name contains invalid characters."]))
+            throw FileOperationError.invalidName
         }
 
         try refuseIfReserved(item)
 
         let destination = item.deletingLastPathComponent().appendingPathComponent(newName)
-        if FileManager.default.fileExists(atPath: destination.path) || isReserved(destination) {
+        if Self.nameIsOccupied(from: item, to: destination) || isReserved(destination) {
             throw FileOperationError.destinationExists(destination)
         }
 
@@ -272,14 +272,7 @@ extension FileOperationQueue {
         // Only register undo if all items succeeded
         if failures.isEmpty, !successes.isEmpty, let undoManager {
             let duplicatedFiles = successes
-            undoManager.registerUndo(withTarget: self) { target in
-                // Undo duplicate by moving duplicates to trash (synchronous)
-                do {
-                    try target.recycleSync(items: duplicatedFiles)
-                } catch {
-                    target.presentUndoError(error, using: undoManager)
-                }
-            }
+            registerTrash(duplicatedFiles, using: undoManager, change: "duplicate")
             let actionName = successes.count == 1 ? "Duplicate \"\(successes[0].lastPathComponent)\"" : "Duplicate \(successes.count) Items"
             undoManager.setActionName(actionName)
         }
@@ -345,7 +338,7 @@ extension FileOperationQueue {
         undoManager: UndoManager? = nil
     ) async throws -> Location {
         guard let groups = remoteGroups(from: items), groups.count == 1, let hostItems = groups.values.first else {
-            throw FileProviderError.unsupportedOperation("Remote archive creation supports one host per operation")
+            throw FileProviderError.unsupportedOperation("Copy the files into one folder on the same server before creating an archive.")
         }
 
         let operation = FileOperation.archive(items: hostItems.map { URL(fileURLWithPath: $0.path) }, format: format)
@@ -368,7 +361,7 @@ extension FileOperationQueue {
             throw FileProviderError.expectedLocal(archive)
         }
         guard let format = ArchiveFormat.detect(from: URL(fileURLWithPath: archive.path)) else {
-            throw FileOperationError.archiveExtractionFailed("Unsupported archive format: \(archive.lastPathComponent)")
+            throw FileOperationError.extractionDiagnostic("Unsupported archive format: \(archive.lastPathComponent)")
         }
 
         let operation = FileOperation.extract(archive: URL(fileURLWithPath: archive.path), format: format)
@@ -405,13 +398,7 @@ extension FileOperationQueue {
             // Register undo to trash the created folder (synchronous)
             if let undoManager {
                 let createdFolder = destination
-                undoManager.registerUndo(withTarget: self) { target in
-                    do {
-                        try target.recycleSync(items: [createdFolder])
-                    } catch {
-                        target.presentUndoError(error, using: undoManager)
-                    }
-                }
+                registerTrash([createdFolder], using: undoManager, change: "new folder")
                 undoManager.setActionName("New Folder")
             }
 
@@ -440,13 +427,7 @@ extension FileOperationQueue {
             // Register undo to trash the created file (synchronous)
             if let undoManager {
                 let createdFile = destination
-                undoManager.registerUndo(withTarget: self) { target in
-                    do {
-                        try target.recycleSync(items: [createdFile])
-                    } catch {
-                        target.presentUndoError(error, using: undoManager)
-                    }
-                }
+                registerTrash([createdFile], using: undoManager, change: "new file")
                 undoManager.setActionName("New File")
             }
 

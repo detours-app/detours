@@ -7,8 +7,8 @@ final class RemoteOperationsWindowController: NSWindowController {
 
     private init() {
         let controller = NSHostingController(rootView: RemoteOperationsView())
-        let window = NSWindow(contentViewController: controller)
-        window.title = "Remote Operations"
+        let window = DismissibleWindow(contentViewController: controller)
+        window.title = "Server Activity"
         window.styleMask = [.titled, .closable, .miniaturizable]
         window.isReleasedWhenClosed = false
         window.standardWindowButton(.closeButton)?.setAccessibilityIdentifier("closeRemoteOperations")
@@ -49,7 +49,7 @@ private struct RemoteOperationsView: View {
                             .accessibilityLabel(title(snapshot))
                             .accessibilityIdentifier("remoteOperationRecord-" + snapshot.record.operation.uuidString)
                         }
-                        if snapshots.isEmpty { Text("No saved remote operations.").padding(12) }
+                        if snapshots.isEmpty { Text("No recent server changes.").padding(12) }
                     }
                 }
                 .frame(width: 260)
@@ -57,7 +57,7 @@ private struct RemoteOperationsView: View {
                 if let selected {
                     RemoteOperationDetailView(model: selected)
                 } else {
-                    Text("Select an operation to inspect its recorded result.")
+                    Text("Select a change to see what happened.")
                         .frame(width: 480, height: 400)
                 }
             }
@@ -84,10 +84,10 @@ private struct RemoteOperationsView: View {
 
     private func title(_ snapshot: RemoteOperationStore.Snapshot) -> String {
         let intent = snapshot.selections?.first ?? snapshot.items.first?.result.intent
-        guard let location = intent?.sources.first ?? intent?.destination else { return "Remote operation" }
+        guard let location = intent?.sources.first ?? intent?.destination else { return "Server change" }
         switch location.path {
         case .unix:
-            return URL(fileURLWithPath: RemoteOperationPresentation.path(location)).lastPathComponent
+            return URL(fileURLWithPath: RemoteOperationPresentation.displayPath(location)).lastPathComponent
         case .windows(let path): return String(path.split(separator: "\\").last ?? Substring(path))
         }
     }

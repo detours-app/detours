@@ -25,24 +25,22 @@ extension FileListViewController {
     }
 
     private func startLocalQuickLookGeneration(urls: [URL], panel: QLPreviewPanel?) {
-        guard !urls.isEmpty else { return }
-        let requestID = UUID()
-        quickLookRequestID = requestID
-        quickLookGenerationTask?.cancel()
-        // Whatever is on screen stays there until the next preview is ready. Emptying the panel
-        // first left it blank for as long as generation took, which reads as a white flash between
-        // files.
-
+        guard let first = urls.first else { return }
+        beginPreview(title: first.lastPathComponent, panel: panel, remote: false)
+        let requestID = quickLookRequestID
         let generator = quickLookPreviewGenerator
         let theme = ThemeManager.shared.currentTheme
         let fontSize = ThemeManager.shared.fontSize
         let wrapLines = SettingsManager.shared.previewWrapLines
         quickLookGenerationTask = Task { @MainActor in
+            var name = first.lastPathComponent
             do {
                 var previews: [DetoursQuickLookItem] = []
                 previews.reserveCapacity(urls.count)
                 for url in urls {
+                    name = url.lastPathComponent
                     try Task.checkCancellation()
+                    if let error = FileOpenHelper.localReadError(url) { throw error }
                     let preview = try await generator.previewURL(for: DetoursPreviewRequest(
                         sourceURL: url,
                         displayName: url.lastPathComponent,
@@ -54,6 +52,7 @@ extension FileListViewController {
                     previews.append(DetoursQuickLookItem(url: preview, title: url.lastPathComponent))
                 }
                 guard self.quickLookRequestID == requestID else { return }
+                self.quickLookPanelDelay?.cancel()
                 self.quickLookPreviewItems = previews
                 self.quickLookGenerationTask = nil
 
@@ -66,7 +65,7 @@ extension FileListViewController {
                    let sourceURL = urls.first,
                    Self.usesDetoursPreview(previewURL: previewURL, sourceURL: sourceURL) {
                     let frame = panel?.isVisible == true ? panel?.frame : nil
-                    if panel?.isVisible == true {
+                    if panel?.isVisible == true, self.detoursPreviewWindow?.isPresented != true {
                         self.clearQuickLookPreviewState(cancelTasks: false)
                         panel?.orderOut(nil)
                     }
@@ -85,8 +84,7 @@ extension FileListViewController {
                 }
             } catch {
                 guard self.quickLookRequestID == requestID else { return }
-                self.clearQuickLookPreviewState(cancelTasks: false)
-                FileOperationQueue.shared.presentError(error)
+                self.showPreviewFailure(error, title: name)
             }
         }
     }
@@ -119,14 +117,15 @@ extension FileListViewController {
         for item: FileItem,
         provider: any FileProvider
     ) async throws -> (location: Location, name: String, entry: LoadedFileEntry) {
-        var location = item.location
-        var name = item.name
-        if item.isSymbolicLink {
-            location = try await provider.readSymlink(item.location)
-            name = location.lastPathComponent
+        guard item.isSymbolicLink else {
+            return (item.location, item.name, try await provider.stat(item.location))
         }
-        let entry = try await provider.stat(location)
-        return (location, name, entry)
+        do {
+            let location = try await provider.readSymlink(item.location)
+            return (location, location.lastPathComponent, try await provider.stat(location))
+        } catch {
+            throw Self.linkError(error, name: item.name)
+        }
     }
 
     private func startRemoteQuickLook(for item: FileItem, panel: QLPreviewPanel) {
@@ -140,17 +139,9 @@ extension FileListViewController {
             return
         }
 
-        remoteQuickLookTask?.cancel()
-        quickLookGenerationTask?.cancel()
-        quickLookRequestID = UUID()
+        beginPreview(title: item.name, panel: panel, remote: true)
+        let requestID = quickLookRequestID
         remoteQuickLookRequestLocation = item.location
-        hideRemoteQuickLookProgressOverlay()
-        // Keep the current system preview while the next file downloads. Hiding the panel
-        // inside its arrow-key handler can close the preview session before the next file arrives.
-        if !panel.isVisible {
-            quickLookPreviewItems = []
-            showDetoursPreviewPreparing(title: item.name)
-        }
 
         remoteQuickLookTask = Task { @MainActor in
             do {
@@ -167,8 +158,10 @@ extension FileListViewController {
                     return
                 }
                 guard byteCount <= RemoteFileCache.quickLookMaximumBytes else {
-                    clearRemoteQuickLookState(cancelTask: false)
-                    presentRemoteQuickLookTooLarge(fileName: source.name, byteCount: byteCount)
+                    let size = ByteCountFormatter.string(fromByteCount: byteCount, countStyle: .file)
+                    showPreviewFailure(FileProblem(
+                        "“\(item.name)” (\(size)) exceeds the 100 MB preview limit. Copy it to your Mac to open it."
+                    ), title: item.name)
                     return
                 }
 
@@ -188,12 +181,13 @@ extension FileListViewController {
                 try Task.checkCancellation()
                 guard remoteQuickLookRequestLocation == item.location else { return }
 
+                quickLookPanelDelay?.cancel()
                 quickLookPreviewItems = [DetoursQuickLookItem(url: generatedPreviewURL, title: source.name)]
                 remoteQuickLookTask = nil
                 hideRemoteQuickLookProgressOverlay()
                 if Self.usesDetoursPreview(previewURL: generatedPreviewURL, sourceURL: previewURL) {
                     let frame = panel.isVisible ? panel.frame : nil
-                    if panel.isVisible {
+                    if panel.isVisible, detoursPreviewWindow?.isPresented != true {
                         panel.orderOut(nil)
                     }
                     self.showDetoursPreview(
@@ -206,13 +200,10 @@ extension FileListViewController {
                 // shell only once the downloaded file is ready for that viewer.
                 self.showSystemQuickLook(in: panel)
             } catch is CancellationError {
-                if remoteQuickLookRequestLocation == item.location {
-                    remoteQuickLookTask = nil
-                }
+                if quickLookRequestID == requestID { remoteQuickLookTask = nil }
             } catch {
-                guard remoteQuickLookRequestLocation == item.location else { return }
-                clearRemoteQuickLookState(cancelTask: false)
-                FileOperationQueue.shared.presentError(error)
+                guard quickLookRequestID == requestID, !Task.isCancelled else { return }
+                showPreviewFailure(error, title: item.name)
             }
         }
     }
@@ -232,18 +223,48 @@ extension FileListViewController {
         }
         quickLookGenerationTask = nil
         quickLookRequestID = UUID()
+        quickLookPanelDelay?.cancel()
+        quickLookPanelDelay = nil
         quickLookPreviewItems = []
         systemQuickLookFrame = nil
         clearRemoteQuickLookState(cancelTask: cancelTasks)
     }
 
-    private func presentRemoteQuickLookTooLarge(fileName: String, byteCount: Int64) {
-        let formatter = ByteCountFormatter()
-        formatter.countStyle = .file
-        let size = formatter.string(fromByteCount: byteCount)
-        FileOperationQueue.shared.presentError(
-            FileProviderError.unsupportedOperation("\"\(fileName)\" is \(size). Remote Quick Look supports files up to 100 MB.")
-        )
+    private func beginPreview(title: String, panel: QLPreviewPanel?, remote: Bool) {
+        let previous = quickLookPreviewItems
+        clearQuickLookPreviewState()
+        detoursPreviewSourceURL = nil
+        if let panel, panel.isVisible, detoursPreviewWindow?.isPresented != true {
+            // Keep the complete system item during its arrow-key callback to avoid a white flash.
+            quickLookPreviewItems = previous
+            let request = quickLookRequestID
+            quickLookPanelDelay = Task { @MainActor [weak self] in
+                do { try await Task.sleep(for: .seconds(DetoursPreviewWindowController.spinnerDelay)) } catch { return }
+                guard let self, self.quickLookRequestID == request, panel.isVisible else { return }
+                // The panel still reports itself visible during the closing animation.
+                // Once the spinner takes over, completion must not dismiss it again.
+                let theme = ThemeManager.shared.currentTheme
+                let controller = self.previewWindow(theme: theme)
+                controller.window?.setFrame(panel.frame, display: false)
+                controller.prepare(title: title, theme: theme)
+                controller.showSpinner()
+                panel.orderOut(nil)
+            }
+        } else if remote || detoursPreviewWindow?.isPresented == true {
+            let theme = ThemeManager.shared.currentTheme
+            previewWindow(theme: theme).prepare(title: title, theme: theme)
+        }
+    }
+
+    private func showPreviewFailure(_ error: Error, title: String) {
+        clearQuickLookPreviewState(cancelTasks: false)
+        detoursPreviewSourceURL = nil
+        let theme = ThemeManager.shared.currentTheme
+        let controller = previewWindow(theme: theme)
+        let needsHandoff = !controller.isPresented
+        if needsHandoff || controller.window?.title != title { controller.prepare(title: title, theme: theme) }
+        if needsHandoff, QLPreviewPanel.sharedPreviewPanelExists() { QLPreviewPanel.shared()?.orderOut(nil) }
+        controller.showFailure(FileProblem.message(error, action: "preview", name: title))
     }
 
     private func showRemoteQuickLookProgressOverlay(in panel: QLPreviewPanel, byteCount: Int64) {
@@ -263,9 +284,9 @@ extension FileListViewController {
         progress.maxValue = Double(max(byteCount, 1))
         progress.doubleValue = 0
         progress.translatesAutoresizingMaskIntoConstraints = false
-        progress.setAccessibilityLabel("Remote Quick Look download progress")
+        progress.setAccessibilityLabel("Preview download progress")
 
-        let label = NSTextField(labelWithString: "Downloading remote preview...")
+        let label = NSTextField(labelWithString: "Downloading preview...")
         label.alignment = .center
         label.font = theme.uiFont(size: 12)
         label.textColor = theme.textSecondary
@@ -317,7 +338,7 @@ extension FileListViewController {
                 guard index >= 0 && index < quickLookPreviewItems.count else { return nil }
                 return quickLookPreviewItems[index]
             }
-            if remoteQuickLookRequestLocation != nil {
+            if remoteQuickLookRequestLocation != nil || quickLookGenerationTask != nil {
                 return nil
             }
             let urls = selectedURLs
@@ -336,12 +357,7 @@ extension FileListViewController {
         if remoteRequestActive {
             return remotePreviewReady ? 1 : 0
         }
-        if generationActive {
-            // Report the previews already on screen so the panel keeps showing the previous file
-            // while the next one is built. Falling through to the selected URLs instead would hand
-            // the panel raw files and flash a system-drawn preview before the Detours one.
-            return generatedPreviewCount
-        }
+        if generationActive { return generatedPreviewCount }
         if generatedPreviewCount > 0 {
             return generatedPreviewCount
         }
@@ -431,11 +447,6 @@ extension FileListViewController {
         controller.present(previewURL: url, title: title, theme: theme)
     }
 
-    private func showDetoursPreviewPreparing(title: String) {
-        let theme = ThemeManager.shared.currentTheme
-        previewWindow(theme: theme).prepare(title: title, theme: theme)
-    }
-
     private func previewWindow(theme: Theme) -> DetoursPreviewWindowController {
         if let existing = detoursPreviewWindow { return existing }
         let controller = DetoursPreviewWindowController(theme: theme)
@@ -469,9 +480,7 @@ extension FileListViewController {
     func closeDetoursPreviewWindow() {
         guard let controller = detoursPreviewWindow, controller.isPresented else { return }
         controller.close(notifyingDelegate: false)
-        quickLookGenerationTask?.cancel()
-        quickLookGenerationTask = nil
-        quickLookPreviewItems = []
+        clearQuickLookPreviewState()
         detoursPreviewSourceURL = nil
     }
 
@@ -498,8 +507,12 @@ extension FileListViewController {
     /// This is a choice about the file in front of you, not a mode. Moving to another file previews
     /// it the usual way again.
     func openInSystemPreview() {
-        guard let sourceURL = detoursPreviewSourceURL,
-              let panel = QLPreviewPanel.shared() else { return }
+        guard let sourceURL = detoursPreviewSourceURL else { return }
+        openInSystemPreview(sourceURL)
+    }
+
+    func openInSystemPreview(_ sourceURL: URL) {
+        guard let panel = QLPreviewPanel.shared() else { return }
         let title = sourceURL.lastPathComponent
         quickLookRequestID = UUID()
         quickLookPreviewItems = [DetoursQuickLookItem(url: sourceURL, title: title)]
@@ -528,9 +541,6 @@ extension FileListViewController {
                 view.window?.makeFirstResponder(tableView)
                 return
             }
-            // The wait starts here, not when the document is handed over: preparing a long file is
-            // part of what the reader is waiting through.
-            previewWindow.beginLoading()
             startLocalQuickLookGeneration(urls: urls, panel: QLPreviewPanel.shared())
             return
         }
@@ -583,9 +593,8 @@ extension FileListViewController: DetoursPreviewWindowDelegate {
 
     func previewWindowDidRequestClose() {
         detoursPreviewWindow?.close(notifyingDelegate: false)
-        quickLookGenerationTask?.cancel()
-        quickLookGenerationTask = nil
-        quickLookPreviewItems = []
+        detoursPreviewSourceURL = nil
+        clearQuickLookPreviewState()
         view.window?.makeKeyAndOrderFront(nil)
         view.window?.makeFirstResponder(tableView)
     }

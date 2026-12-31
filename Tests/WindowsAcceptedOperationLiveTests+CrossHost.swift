@@ -77,9 +77,13 @@ extension WindowsAcceptedOperationLiveTests {
             throw OperationContractError.identityMismatch
         }
         let windowsTarget = try await windowsProvider.displayLocation(.windows(root + "\\target"))
+        let original = Date(timeIntervalSince1970: 1_610_000_000)
+        try FileManager.default.setAttributes([.modificationDate: original], ofItemAtPath: unix.source.path)
         let first = try await queue.move(items: [.remote(hostID: unix.hostID, path: unix.source.path)], to: windowsTarget)
         XCTAssertEqual(first, [windowsTarget.appendingPathComponent("source")])
         XCTAssertFalse(FileManager.default.fileExists(atPath: unix.source.path))
+        let targetInfo = try await windowsProvider.stat(windowsTarget.appendingPathComponent("source"))
+        XCTAssertEqual(targetInfo.contentModificationDate, original)
         let inspect = try PowerShellScript(source: PowerShellScript.prelude(operationBody: """
             param($Arguments)
             [Convert]::ToBase64String([System.IO.File]::ReadAllBytes((Join-Path $Arguments.root 'target/source')))
@@ -100,6 +104,8 @@ extension WindowsAcceptedOperationLiveTests {
         let returned = try await queue.move(items: first, to: .remote(hostID: unix.hostID, path: returnDirectory.path))
         XCTAssertEqual(returned, [.remote(hostID: unix.hostID, path: returnDirectory.appendingPathComponent("source").path)])
         XCTAssertEqual(try Data(contentsOf: returnDirectory.appendingPathComponent("source")), unix.bytes)
+        let attributes = try FileManager.default.attributesOfItem(atPath: returnDirectory.appendingPathComponent("source").path)
+        XCTAssertEqual(attributes[.modificationDate] as? Date, original)
         let missing = try await windows.request(.lookup(.init(account: windowsAccount,
             path: .windows(root + "\\target\\source"))))
         XCTAssertEqual(missing, .lookup(.missing))

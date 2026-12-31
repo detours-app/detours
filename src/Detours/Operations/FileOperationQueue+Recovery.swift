@@ -25,7 +25,7 @@ extension FileOperationQueue {
         }
         let fixtureHost = try UITestEnvironment.persistedRemoteHost()
         guard let host = RemoteHostStore.shared.host(id: hostID) ?? (fixtureHost?.id == hostID ? fixtureHost : nil) else {
-            throw FileProviderError.unsupportedOperation("The saved host is unavailable. Its operation results remain recorded.")
+            throw FileProviderError.unsupportedOperation("This server is unavailable. Reconnect to check your last changes.")
         }
         let resources = try await RemoteConnectionRegistry.shared.resources(for: host)
         return resources.operationEndpoint
@@ -35,7 +35,7 @@ extension FileOperationQueue {
         guard !didRestoreRemoteResults else { return }
         didRestoreRemoteResults = true
         checkingRemoteResults = true
-        remoteRecoveryMessage = "Checking unfinished remote operations..."
+        remoteRecoveryMessage = "Checking recent server changes…"
         defer { checkingRemoteResults = false }
         do {
             let coordinator = try operationCoordinator()
@@ -71,13 +71,14 @@ extension FileOperationQueue {
             }
             let unresolved = remoteOperationResults.values.contains { remotePresentation($0).needsCheck }
             remoteRecoveryMessage = unresolved || !completed
-                ? "Some remote results remain unconfirmed. Open Remote Operations to inspect or check them."
+                ? "Some changes may be unfinished. Select a change and click Check Result."
                 : nil
             if let id = currentRemoteResultID, let snapshot = remoteOperationResults[id] {
                 onRemoteResultUpdate?(remotePresentation(snapshot))
             }
         } catch {
-            remoteRecoveryMessage = "Saved remote operation records could not be read. No file changes were repeated."
+            FileProblem.log(String(reflecting: error))
+            remoteRecoveryMessage = "Detours couldn’t read your recent server changes. Check the files before trying again."
         }
     }
 }

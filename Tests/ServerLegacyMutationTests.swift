@@ -4,6 +4,18 @@ import XCTest
 @testable import detours_server
 
 final class ServerLegacyMutationTests: XCTestCase {
+    func testHelperReportsFileErrorsWithoutNSErrorDetails() throws {
+        for error in [CocoaError(.fileReadNoPermission) as Error, CocoaError(.fileWriteNoPermission),
+                      POSIXError(.EACCES), POSIXError(.EPERM)] {
+            var reader = ServerRPCBinaryReader(data: RPCHandler.encodeError(error))
+            XCTAssertEqual(try reader.readString(), "permissionDenied")
+            try reader.requireComplete()
+        }
+        XCTAssertEqual(RPCHandler.errorMessage(POSIXError(.ENOSPC)), "There is no space left on the server.")
+        let other = NSError(domain: NSCocoaErrorDomain, code: NSFileReadUnknownError, userInfo: [NSFilePathErrorKey: "private"])
+        XCTAssertEqual(RPCHandler.errorMessage(other), "The server couldn’t complete the file operation.")
+    }
+
     func testLegacyRPCMutationsRefuseBeforeChangingFiles() async throws {
         let fixture = try await Fixture()
         defer { fixture.cleanup() }

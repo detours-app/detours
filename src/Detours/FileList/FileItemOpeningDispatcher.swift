@@ -14,18 +14,27 @@ struct FileItemOpenFailure {
 }
 
 enum FileItemOpeningError: LocalizedError {
+    case missingTarget(String, String)
+    case diskImage(String, String)
+    case noDestination
     case failedToOpen(String)
     case permissionDenied(String)
     case remoteProviderUnavailable
 
     var errorDescription: String? {
         switch self {
+        case .missingTarget(let name, let target):
+            return "The link “\(name)” points to “\(target)”, which could not be found."
+        case .diskImage(let name, let reason):
+            return "Couldn’t open “\(name)”. \(reason)"
+        case .noDestination:
+            return "Open a destination folder in the other pane first."
         case .failedToOpen(let name):
-            return "The system could not open \"\(name)\"."
+            return "Couldn’t open “\(name)”. Try Open With to choose another app."
         case .permissionDenied(let name):
-            return "Permission denied: \"\(name)\"."
+            return "You don’t have permission to read “\(name)”. Ask the owner for access."
         case .remoteProviderUnavailable:
-            return "The remote connection is unavailable."
+            return "Reconnect to the server to open this file."
         }
     }
 }

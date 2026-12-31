@@ -21,11 +21,12 @@ extension PowerShellChannel {
         let progress = RemoteMeasuredProgress()
         let status = try PowerShellScript(source: WindowsOperationScripts.protocolScript,
             arguments: WindowsOperationArguments(.status(identity)))
+        let monitorID = UUID()
         let monitor = Task {
             do {
                 while !Task.isCancelled {
-                    try await Task.sleep(for: .seconds(5))
-                    let response = try await self.runIndependent(status, operation: "OperationProgress")
+                    try await Task.sleep(for: .seconds(1))
+                    let response = try await self.progressReading(status, operation: "OperationProgress", monitor: monitorID)
                     guard case .status(let snapshot) = try OperationReply.decode(response),
                           snapshot.id == identity.id, snapshot.account == identity.account,
                           snapshot.epoch == identity.epoch, snapshot.intentDigest == identity.intentDigest else {
@@ -37,8 +38,16 @@ extension PowerShellChannel {
                 if !Task.isCancelled { progress.fail(error) }
             }
         }
-        defer { monitor.cancel() }
-        do { return try await run(script, operation: operation, progress: progress) } catch {
+        do {
+            let data = try await run(script, operation: operation, progress: progress)
+            monitor.cancel()
+            await monitor.value
+            await stopProgress(monitorID)
+            return data
+        } catch {
+            monitor.cancel()
+            await monitor.value
+            await stopProgress(monitorID)
             try Task.checkCancellation()
             try progress.check()
             throw error

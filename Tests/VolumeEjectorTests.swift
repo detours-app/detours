@@ -3,6 +3,18 @@ import XCTest
 @testable import Detours
 
 final class VolumeEjectorTests: XCTestCase {
+    func testUnmountMatchesWholeVolumeNamesOnly() {
+        let volume = "/Volumes/Team"
+        XCTAssertTrue(volume.isPath(atOrBelow: volume))
+        XCTAssertTrue(volume.isPath(atOrBelow: volume + "/"))
+        XCTAssertTrue("/Volumes/Team/Folder".isPath(atOrBelow: volume))
+        XCTAssertFalse("/Volumes/Team-1".isPath(atOrBelow: volume))
+        XCTAssertFalse("/Volumes/Team-1/Folder".isPath(atOrBelow: volume))
+        XCTAssertFalse("/Volumes/Teams".isPath(atOrBelow: volume))
+        XCTAssertTrue(volume.isPath(atOrBelow: "/"))
+        XCTAssertFalse(volume.isPath(atOrBelow: ""))
+    }
+
     func testDiskImageDeviceIsTheWholeDiskOfTheMatchingImage() throws {
         let info = try Self.hdiutilInfo([
             [["dev-entry": "/dev/disk4", "content-hint": "GUID_partition_scheme"],

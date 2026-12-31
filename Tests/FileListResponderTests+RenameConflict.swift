@@ -3,6 +3,81 @@ import XCTest
 @testable import Detours
 
 extension FileListResponderTests {
+    func testRejectedRenameKeepsEditorAfterRealSheet() async throws {
+        let temp = try createTempDirectory()
+        defer { cleanupTempDirectory(temp) }
+        let source = try createTestFile(in: temp, name: "original.txt")
+        _ = try createTestFile(in: temp, name: "taken.txt")
+        let main = MainWindowController()
+        let window = try XCTUnwrap(main.window)
+        defer { window.close() }
+        let pane = main.splitViewController.activePane
+        pane.navigate(to: temp)
+        let controller = try XCTUnwrap(pane.selectedTab?.fileListViewController)
+        await controller.dataSource.currentLoadTask?.value
+        let activation = Notification(name: NSWindow.didBecomeKeyNotification, object: window)
+        main.windowDidBecomeKey(activation)
+        XCTAssertTrue(controller.selectItem(at: source))
+        controller.renameSelection()
+        let field = try XCTUnwrap(inlineRenameField(in: controller.tableView))
+        for name in ["a/b", "", "taken.txt"] {
+            let editor = try XCTUnwrap(field.currentEditor() as? NSTextView)
+            editor.string = name
+            editor.didChangeText()
+            XCTAssertTrue(controller.renameController.control(field, textView: editor,
+                                                               doCommandBy: #selector(NSResponder.insertNewline(_:))))
+            let sheet = try XCTUnwrap(window.attachedSheet)
+            window.endSheet(sheet, returnCode: .alertFirstButtonReturn)
+            main.windowDidBecomeKey(activation)
+            try await Task.sleep(for: .milliseconds(100))
+            XCTAssertTrue(inlineRenameField(in: controller.tableView) === field)
+            let restored = try XCTUnwrap(field.currentEditor() as? NSTextView)
+            XCTAssertTrue(window.firstResponder === restored)
+            XCTAssertEqual(restored.string, name)
+            restored.insertText("corrected", replacementRange: restored.selectedRange())
+            XCTAssertEqual(restored.string, name.hasSuffix(".txt") ? "corrected.txt" : "corrected")
+        }
+        controller.renameController.cancelRename()
+    }
+
+    func testWindowReactivationPreservesRenameAndFilterFocus() async throws {
+        let temp = try createTempDirectory()
+        defer { cleanupTempDirectory(temp) }
+        let source = try createTestFile(in: temp, name: "original.txt")
+        let main = MainWindowController()
+        let window = try XCTUnwrap(main.window)
+        defer { window.close() }
+        let pane = main.splitViewController.activePane
+        pane.navigate(to: temp)
+        let list = try XCTUnwrap(pane.selectedTab?.fileListViewController)
+        await list.dataSource.currentLoadTask?.value
+        func reactivate() {
+            window.resignKey()
+            window.becomeKey()
+        }
+        reactivate()
+        XCTAssertTrue(list.selectItem(at: source))
+        list.renameSelection()
+        let field = try XCTUnwrap(inlineRenameField(in: list.tableView))
+        let editor = try XCTUnwrap(field.currentEditor())
+        editor.string = "draft"
+        reactivate()
+        XCTAssertTrue(field.currentEditor() === editor)
+        XCTAssertTrue(window.firstResponder === editor)
+        XCTAssertEqual(editor.string, "draft")
+        list.renameController.cancelRename()
+        list.showFilterBar()
+        let search = try XCTUnwrap(list.filterBar.searchField.currentEditor())
+        search.string = "orig"
+        reactivate()
+        XCTAssertTrue(window.firstResponder === search)
+        XCTAssertEqual(search.string, "orig")
+        list.hideFilterBar()
+        window.makeFirstResponder(nil)
+        reactivate()
+        XCTAssertTrue(window.firstResponder === list.tableView)
+    }
+
     func testNewFolderRenameToTakenNameAlertsAndKeepsEditing() async throws {
         let temp = try createTempDirectory()
         defer { cleanupTempDirectory(temp) }
@@ -13,7 +88,7 @@ extension FileListResponderTests {
 
         var presentedNames: [String] = []
         var completions: [@MainActor () -> Void] = []
-        viewController.renameController.nameConflictPresenter = { name, _, completion in
+        viewController.renameController.nameConflictPresenter = { name, _, _, completion in
             presentedNames.append(name)
             completions.append(completion)
         }

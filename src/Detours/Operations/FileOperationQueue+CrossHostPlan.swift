@@ -29,6 +29,7 @@ extension FileOperationQueue {
                     destination: Location.remoteFileURL(displayed.path), cachedChoice: plan.cachedChoice)
                 if choice.applyToAll { plan.cachedChoice = choice.choice }
                 switch choice.choice {
+                case .stop: throw FileOperationError.cancelled
                 case .skip: conflict = .skip
                 case .replace:
                     let checked = try await coordinator.lookup(targetPath, hostID: plan.hostID, proveContent: true)
@@ -56,7 +57,9 @@ extension FileOperationQueue {
         var omissions: [(URL, Error)] = []
         if failure == nil, conflict != .skip, let proof {
             if proof.kind == .file {
-                try await sourceProvider.download(source, to: staged)
+                let transfer = ServerTransferProgress(operation: plan.operation, name: source.lastPathComponent,
+                                                      total: proof.byteCount, verb: "Copying")
+                try await transfer.tracking { try await sourceProvider.download(source, to: staged) }
                 let parent = try OperationDirectory(path: Data(stagingDirectory.path.utf8))
                 let downloaded = try parent.proveFile(Data(staged.lastPathComponent.utf8), progress: { _ in try Task.checkCancellation() })
                 guard downloaded.byteCount == proof.byteCount, downloaded.sha256 == proof.sha256,
@@ -66,6 +69,14 @@ extension FileOperationQueue {
                 guard case .found(let manifest) = try await coordinator.sourceManifest(sourcePath, hostID: sourceHost).result,
                       manifest.entries.first?.observation.identity == proof.identity, manifest.proof.sha256 == proof.sha256 else {
                     throw OperationFilesystemError.identityChanged
+                }
+                if destinationProvider is WindowsRemoteProvider {
+                    for entry in manifest.entries {
+                        for part in entry.relativePath.split(separator: 47) {
+                            guard let name = String(bytes: part, encoding: .utf8) else { throw FileOperationError.invalidName }
+                            try WindowsPath.validateName(name, fromMac: sourceHost == Self.localTransferHostID)
+                        }
+                    }
                 }
                 original = manifest
                 if sourceProvider.supportsSymbolicLinks && destinationProvider.supportsSymbolicLinks {

@@ -4,6 +4,27 @@ import XCTest
 
 @MainActor
 final class RemoteUISurfaceTests: XCTestCase {
+    func testAddHostExplainsSSHFailuresWithoutRawDetails() throws {
+        let model = AddRemoteHostModel(suggestions: [])
+        model.sshTarget = "missing"
+        let lookup = "getaddrinfo missing: nodename nor servname provided, or not known"
+        for (raw, explanation) in [
+            (lookup + "\n" + lookup, "No server called missing was found. Check the name."),
+            ("ssh: connect to host missing port 22: Connection timed out", "did not respond in time"),
+            ("ssh: connect to host missing port 22: Connection refused", "refused the connection"),
+            ("Permission denied (publickey).", "Couldn’t sign in"),
+            ("Host key verification failed.", "could not verify"),
+            ("REMOTE HOST IDENTIFICATION HAS CHANGED!\nHost key verification failed.", "identity has changed")
+        ] {
+            model.showConnectionError(SSHHostTrustError.keyScanFailed(raw), target: model.sshTarget)
+            XCTAssertTrue(try XCTUnwrap(model.errorMessage).contains(explanation))
+            XCTAssertFalse(try XCTUnwrap(model.errorMessage).contains(raw))
+        }
+        model.sshTarget = "replacement"
+        XCTAssertNil(model.errorMessage)
+        XCTAssertFalse(SSHReconnectPolicy.isRetryable(.hostKeyUnverified))
+    }
+
     func testAddRemoteHostModelUsesSSHTargetOnly() {
         let model = AddRemoteHostModel(suggestions: ["devtest", "prod-vm"])
 
@@ -126,7 +147,7 @@ final class RemoteUISurfaceTests: XCTestCase {
     func testDeploySheetModelContainsRequiredSteps() {
         XCTAssertEqual(
             RemoteDeployStep.allCases.map(\.rawValue),
-            ["Connecting", "Checking host architecture", "Installing helper", "Starting helper", "Done"]
+            ["Connecting", "Checking compatibility", "Installing Detours on the server", "Starting the connection", "Done"]
         )
 
         let model = DeploySheetModel(hostName: "Dev VM")

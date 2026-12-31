@@ -16,6 +16,31 @@ final class AcceptedUndoTests: XCTestCase {
         try await super.tearDown()
     }
 
+    func testUndoDuringRemoteTrashWaitsForItsOwnReceiptThenRedoWaitsForUndo() async throws {
+        let fixture = try await CoordinatorFixture()
+        defer { fixture.cleanup() }
+        let queue = configure(fixture)
+        let manager = OperationUndoManager()
+        let source = Location.remote(hostID: fixture.hostID, path: fixture.source.path)
+        let renamed = try await queue.rename(item: source, to: "renamed", undoManager: manager)
+        let deletion = Task { try await queue.delete(items: [renamed], undoManager: manager) }
+        let deadline = ContinuousClock.now.advanced(by: .seconds(2))
+        while manager.undoMenuItemTitle != "Undo" && ContinuousClock.now < deadline { await Task.yield() }
+        manager.undo()
+        try await deletion.value
+        let undo = try XCTUnwrap(manager.lastExecution)
+        manager.redo()
+        try await undo.value
+        let redo = try XCTUnwrap(manager.lastExecution)
+        XCTAssertNotEqual(undo.id, redo.id)
+        try await redo.value
+        XCTAssertFalse(FileManager.default.fileExists(atPath: renamed.path))
+        manager.undo()
+        try await XCTUnwrap(manager.lastExecution).value
+        XCTAssertTrue(FileManager.default.fileExists(atPath: renamed.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: source.path))
+    }
+
     func testUndoManagerRemovesOnlyTheRecordedCopy() async throws { try await run(.copy) }
     func testUndoRefusesChangedCopiedContents() async throws { try await run(.changedCopy) }
     func testUndoRestoresNativeMoveToItsExactOriginalName() async throws { try await run(.move) }
@@ -57,6 +82,7 @@ final class AcceptedUndoTests: XCTestCase {
         } catch { if scenario != .changedCopy && scenario != .occupiedSource { throw error } }
         let reverse = try XCTUnwrap(queue.remoteOperationResults.values.first(where: { $0.record.operation != original.record.operation }))
         XCTAssertTrue(reverse.items.allSatisfy { $0.result.intent.reverses != nil })
+        if scenario == .changedCopy || scenario == .occupiedSource { XCTAssertFalse(undo.canRedo) }
         if scenario == .changedCopy {
             XCTAssertEqual(try Data(contentsOf: target), Data("later contents".utf8))
             XCTAssertEqual(reverse.items.map(\.preflightFailure), [.recoveryChanged])
@@ -67,6 +93,18 @@ final class AcceptedUndoTests: XCTestCase {
             XCTAssertFalse(FileManager.default.fileExists(atPath: target.path))
             XCTAssertEqual(try Data(contentsOf: fixture.source), fixture.bytes)
             XCTAssertTrue(reverse.items.allSatisfy { $0.outcome == .committed })
+            for _ in 0..<2 {
+                XCTAssertTrue(undo.canRedo)
+                undo.redo()
+                XCTAssertTrue(undo.canUndo, "Undo may wait for Redo to finish")
+                try await XCTUnwrap(undo.lastExecution).value
+                XCTAssertEqual(try Data(contentsOf: target), fixture.bytes)
+                XCTAssertTrue(undo.canUndo)
+                undo.undo()
+                try await XCTUnwrap(undo.lastExecution).value
+                XCTAssertFalse(FileManager.default.fileExists(atPath: target.path))
+                XCTAssertEqual(try Data(contentsOf: fixture.source), fixture.bytes)
+            }
         }
     }
 
@@ -148,6 +186,13 @@ final class AcceptedUndoTests: XCTestCase {
             try await XCTUnwrap(undo.lastExecution).value
             XCTAssertFalse(FileManager.default.fileExists(atPath: created.path), kind)
             XCTAssertEqual(try Data(contentsOf: fixture.source), fixture.bytes, kind)
+            XCTAssertTrue(undo.canRedo, kind)
+            undo.redo()
+            try await XCTUnwrap(undo.lastExecution).value
+            XCTAssertTrue(FileManager.default.fileExists(atPath: created.path), kind)
+            undo.undo()
+            try await XCTUnwrap(undo.lastExecution).value
+            XCTAssertFalse(FileManager.default.fileExists(atPath: created.path), kind)
             XCTAssertTrue(queue.remoteOperationResults.values.contains { snapshot in
                 snapshot.items.contains { $0.result.intent.reverses != nil && $0.outcome == .committed }
             }, kind)

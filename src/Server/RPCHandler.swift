@@ -65,6 +65,11 @@ struct RPCHandler: @unchecked Sendable {
         defer { workQueue.sync(flags: .barrier) {} }
         defer { operationQueue.sync(flags: .barrier) {} }
 
+        // A one-shot search can start before the PDF tools finish uploading. Its client
+        // closes stdin when the reader is ready. Signal before joining the worker queues.
+        let inputClosed = DispatchGroup()
+        inputClosed.enter()
+        defer { inputClosed.leave() }
         while true {
             guard let frame = try Self.readFrame(from: .standardInput) else { return }
             let request = try ServerRPCEnvelope(encodedPayload: frame)
@@ -79,7 +84,7 @@ struct RPCHandler: @unchecked Sendable {
             }
 
             let work: @Sendable () -> Void = {
-                self.serve(message: message, request: request, outputLock: outputLock)
+                self.serve(message: message, request: request, outputLock: outputLock, inputClosed: inputClosed)
             }
             if case .operation = message {
                 operationQueue.async(execute: work)
@@ -97,7 +102,7 @@ struct RPCHandler: @unchecked Sendable {
         switch message {
         case .operation:
             return false
-        case .protocolVersion, .list, .stat, .readSymlink, .folderSize, .gitStatus, .fileVersion, .download, .find:
+        case .protocolVersion, .list, .stat, .readSymlink, .folderSize, .gitStatus, .fileVersion, .download, .find, .searchContents:
             return false
         case .copy, .move, .rename, .delete, .trash, .restoreFromTrash, .mkDir, .symlink,
              .archiveCreate, .archiveExtract, .upload, .watch, .unwatch:
@@ -105,8 +110,14 @@ struct RPCHandler: @unchecked Sendable {
         }
     }
 
-    private func serve(message: ServerRPCMessage, request: ServerRPCEnvelope, outputLock: NSLock) {
+    private func serve(message: ServerRPCMessage, request: ServerRPCEnvelope, outputLock: NSLock, inputClosed: DispatchGroup) {
         do {
+            if case .searchContents(let search) = message {
+                try Self.streamContents(search, request: request, outputLock: outputLock) {
+                    request.messageType != "SearchContentsPreparingPDF" || inputClosed.wait(timeout: .now()) == .success
+                }
+                return
+            }
             if case .find(let query, let cap) = message {
                 // Find streams results as they are discovered so the client can render
                 // progressively; each batch is its own response envelope.
@@ -185,6 +196,8 @@ struct RPCHandler: @unchecked Sendable {
             return [try fileOperations.folderSize(path: path)]
         case .gitStatus(let directory):
             return [try fileOperations.gitStatus(directory: directory)]
+        case .searchContents:
+            throw ServerRPCProtocolError.unsupportedMessage
         case .find(let query, let cap):
             // Non-streaming fallback (the run loop normally streams find via streamFind).
             let finder = FindOperations(resultCap: Int(cap))
@@ -232,17 +245,34 @@ struct RPCHandler: @unchecked Sendable {
         try Self.write(envelope: final, outputLock: outputLock)
     }
 
+    static func errorMessage(_ error: Error) -> String {
+        if FileOperations.isMissingFileError(error) { return "notFound" }
+        let failure = error as NSError
+        switch (failure.domain, failure.code) {
+        case (NSCocoaErrorDomain, NSFileReadNoPermissionError), (NSCocoaErrorDomain, NSFileWriteNoPermissionError),
+             (NSPOSIXErrorDomain, Int(EACCES)), (NSPOSIXErrorDomain, Int(EPERM)):
+            return "permissionDenied"
+        case (NSCocoaErrorDomain, NSFileWriteOutOfSpaceError), (NSPOSIXErrorDomain, Int(ENOSPC)):
+            return "There is no space left on the server."
+        case (NSCocoaErrorDomain, _), (NSPOSIXErrorDomain, _):
+            return "The server couldn’t complete the file operation."
+        default:
+            let message = String(describing: error)
+            return message.contains("Error Domain=") ? "The server couldn’t complete the file operation." : message
+        }
+    }
+
     static func encodeError(_ error: Error) -> Data {
         var writer = ServerRPCBinaryWriter()
-        writer.writeString(FileOperations.isMissingFileError(error) ? "notFound" : String(describing: error))
+        writer.writeString(errorMessage(error))
         return writer.data
     }
 
-    private static func write(envelope: ServerRPCEnvelope, outputLock: NSLock) throws {
+    static func write(envelope: ServerRPCEnvelope, outputLock: NSLock) throws {
         let frame = try ServerRPCStreamHandler.encodeFrame(envelope.encodedPayload())
         outputLock.lock()
         defer { outputLock.unlock() }
-        FileHandle.standardOutput.write(frame)
+        try FileHandle.standardOutput.write(contentsOf: frame)
     }
 
     private static func readFrame(from input: FileHandle) throws -> Data? {

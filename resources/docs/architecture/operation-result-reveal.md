@@ -16,7 +16,9 @@ A filter that would hide the results is cleared for that tab. Panes other than t
 
 ## Choosing the destination
 
-Cross-pane copy, move and paste use `FileListViewController.effectivePasteDestinationLocation`. One selected file supplies its containing folder regardless of whether it was selected by the user, restored or selected as an operation result. One selected directory supplies itself only for a user selection. Otherwise the destination is the directory shown by the tab. Cross-pane commands capture that destination before starting the operation, so later selection changes cannot retarget it.
+F5 and F6 read the selection in the other pane. Paste, New File and New Folder read the selection in the active pane. All five use `FileListViewController.effectivePasteDestinationLocation`.
+
+One selected folder is the destination, even after creation, a refresh or session restoration. One selected file points to its containing folder. With no selection or several items selected, Detours uses the folder open in the tab. F5 and F6 capture the destination before the transfer starts, so changing the selection later cannot redirect it.
 
 Local folder drop targets resolve symbolic links before validation, volume comparison and dispatch. An Applications link on a disk image therefore targets Applications on its own volume, and a normal drag copies rather than attempting to remove the read-only source.
 

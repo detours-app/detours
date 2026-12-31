@@ -71,7 +71,7 @@ struct SSHRemoteHostKindProbeClient: RemoteHostKindProbeClient {
         // password/passphrase prompt cannot stall the probe indefinitely.
         [
             "-o", "ConnectTimeout=5",
-        ] + hostTrust.sshArguments + [
+        ] + hostTrust.independentArguments + [
             sshTarget,
             command,
         ]

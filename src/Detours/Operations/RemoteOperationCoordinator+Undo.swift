@@ -1,6 +1,17 @@
 import Foundation
 import RemoteOperationSupport
 
+extension OperationLocation {
+    func isCaseChange(to destination: OperationLocation, observed: OperationLookup<OperationObservation>,
+                      target: OperationLookup<OperationObservation>) -> Bool {
+        guard account == destination.account, case .windows(let before) = path, case .windows(let after) = destination.path,
+              before != after, before.caseInsensitiveCompare(after) == .orderedSame,
+              before.split(separator: "\\").dropLast() == after.split(separator: "\\").dropLast(),
+              case .found(let original) = observed, case .found(let existing) = target else { return false }
+        return existing.identity == original.identity
+    }
+}
+
 extension RemoteOperationCoordinator {
     static func canRestoreOriginal(_ item: RemoteOperationStore.Item) -> Bool {
         guard let receipt = item.result.receipt, [.committed, .partial].contains(item.outcome) else { return false }
@@ -66,7 +77,10 @@ extension RemoteOperationCoordinator {
         if !removingCreated && (intent.action == .move || intent.action == .rename) {
             guard let source = intent.sources.first, source.account == destination.account else { throw OperationContractError.invalidReceipt }
             let original = try await lookup(source.path, hostID: item.hostID)
-            guard original.location == source, case .missing = original.result else { throw OperationFilesystemError.unexpectedContents }
+            guard original.location == source else { throw OperationFilesystemError.unexpectedContents }
+            if !destination.isCaseChange(to: source, observed: .found(current.0), target: original.result) {
+                guard case .missing = original.result else { throw OperationFilesystemError.unexpectedContents }
+            }
             action = .rename
             target = source
         } else {
@@ -83,12 +97,20 @@ extension RemoteOperationCoordinator {
         return result
     }
 
+    // Moving a Unix file into and back out of Trash changes ctime. The content
+    // version covers size, mtime, mode and ownership independently of that move.
+    private func canIgnoreChangeTime(_ effect: OperationEffect) -> Bool {
+        guard case .unix = effect.location.path else { return false }
+        return effect.observation.contentVersion != nil && effect.observation.sha256 != nil
+    }
+
     private func verifiedUndoObject(_ effect: OperationEffect, hostID: UUID, emptyFolder: Bool = false) async throws
         -> (OperationObservation, OperationManifest) {
         let checked = try await lookup(effect.location.path, hostID: hostID, proveContent: true)
         guard checked.location == effect.location, case .found(let current) = checked.result,
               current.identity == effect.observation.identity, current.kind == effect.observation.kind,
-              current.version == effect.observation.version, current.contentVersion == effect.observation.contentVersion,
+              current.contentVersion == effect.observation.contentVersion,
+              current.version == effect.observation.version || canIgnoreChangeTime(effect),
               current.linkTarget == effect.observation.linkTarget,
               emptyFolder || current.sha256 == effect.observation.sha256 else { throw OperationFilesystemError.identityChanged }
         let tree = try await sourceManifest(effect.location.path, hostID: hostID)

@@ -26,6 +26,17 @@ extension FileListViewController {
         let filterWasVisible: Bool
     }
 
+    /// A selection whose files left the listing. Saving a file can move the old
+    /// version aside before the new one arrives, so a refresh in between must
+    /// not lose the user's place.
+    struct VanishedSelection {
+        static let returnWindow: TimeInterval = 5
+        let locations: [Location]
+        let origin: FileListSelectionOrigin
+        let neighbor: Location
+        let date = Date()
+    }
+
     func makeUITestPaneStateResponse(
         id: String,
         pane: String,
@@ -220,9 +231,10 @@ extension FileListViewController {
     }
 
     /// The one selection rule for every refresh restore: preferred result
-    /// locations win, then every previous selection that still exists, then
-    /// the first surviving forward neighbor, then the preceding survivor,
-    /// otherwise no selection.
+    /// locations win, then a selection that vanished moments ago and is back,
+    /// then every previous selection that still exists, then the first
+    /// surviving forward neighbor, then the preceding survivor, otherwise no
+    /// selection.
     /// - Returns: true when preferred results were selected.
     @discardableResult
     func restoreSelectionApplyingRule(
@@ -244,8 +256,21 @@ extension FileListViewController {
             }
         }
 
+        var selectedLocations = capture.selectedLocations
+        var origin = capture.selectionOrigin
+        if let vanished = vanishedSelection {
+            let neighborStillStandsIn = origin == .operationResult && selectedLocations == [vanished.neighbor]
+            if !neighborStillStandsIn || Date().timeIntervalSince(vanished.date) > VanishedSelection.returnWindow {
+                vanishedSelection = nil
+            } else if vanished.locations.allSatisfy({ rowByLocation[$0] != nil }) {
+                selectedLocations = vanished.locations
+                origin = vanished.origin
+                vanishedSelection = nil
+            }
+        }
+
         var survivingRows = IndexSet()
-        for location in capture.selectedLocations {
+        for location in selectedLocations {
             if let row = rowByLocation[location] {
                 survivingRows.insert(row)
             }
@@ -254,22 +279,23 @@ extension FileListViewController {
             // Re-selecting exactly what was selected before is not a new
             // selection, so an explicit user pick stays the pane's operation
             // destination across background refreshes.
-            let selectionSurvivedIntact = survivingRows.count == capture.selectedLocations.count
+            let selectionSurvivedIntact = survivingRows.count == selectedLocations.count
             tableView.selectRowIndexes(
                 survivingRows,
                 byExtendingSelection: false,
-                origin: selectionSurvivedIntact ? capture.selectionOrigin : .restored
+                origin: selectionSurvivedIntact ? origin : .restored
             )
             return false
         }
 
-        guard !capture.selectedLocations.isEmpty else {
+        guard !selectedLocations.isEmpty else {
             // Nothing was selected before; nothing to restore.
             return false
         }
 
         for neighbor in capture.forwardNeighborLocations + capture.previousNeighborLocations {
             if let row = rowByLocation[neighbor] {
+                vanishedSelection = VanishedSelection(locations: selectedLocations, origin: origin, neighbor: neighbor)
                 tableView.selectRowIndexes(
                     IndexSet(integer: row),
                     byExtendingSelection: false,
@@ -304,7 +330,7 @@ extension FileListViewController {
         for location in sortedExpandedLocations {
             if let item = dataSource.findItem(withLocation: location, in: dataSource.items),
                item.isNavigableFolder {
-                tableView.expandItem(item)
+                dataSource.restoreExpansion(of: item, in: tableView)
             }
         }
         dataSource.expandedFolders = Set(capture.expandedLocations.map {
@@ -358,21 +384,6 @@ extension FileListViewController {
         return result
     }
 
-    /// Returns the effective destination for file operations based on current selection.
-    /// If a folder is selected, returns that folder. If a file is selected, returns its parent.
-    /// If nothing is selected, returns the current directory.
-    var effectivePasteDestination: URL? {
-        guard let currentDirectory else { return nil }
-        if let selectedItem = selectedItems.first {
-            if selectedItem.isDirectory {
-                return selectedItem.url
-            } else {
-                return selectedItem.url.deletingLastPathComponent()
-            }
-        }
-        return currentDirectory
-    }
-
     var effectivePasteDestinationLocation: Location? {
         let displayedLocation = currentRemoteLocation ?? currentDirectory.map(Location.local)
         guard selectedItems.count == 1,
@@ -380,7 +391,7 @@ extension FileListViewController {
             return displayedLocation
         }
         if selectedItem.isDirectory {
-            return selectionOrigin == .user ? selectedItem.location : displayedLocation
+            return selectedItem.location
         }
         return selectedItem.location.deletingLastPathComponent()
     }
@@ -403,7 +414,7 @@ extension FileListViewController {
             if let item = urlToItem[normalized], item.isNavigableFolder {
                 // Only load children if not already loaded
                 loadChildrenIfNeededForExpansion(item)
-                tableView.expandItem(item)
+                dataSource.restoreExpansion(of: item, in: tableView)
 
                 // Add children to the map for nested expansion
                 if let children = item.children {
@@ -430,10 +441,11 @@ extension FileListViewController {
             guard let item = urlToItem[normalized], item.isNavigableFolder else { continue }
             if item.isRemote {
                 await dataSource.loadRemoteChildrenForExpansionRestore(item)
+                guard item.children != nil else { continue }
             } else {
                 loadChildrenIfNeededForExpansion(item)
             }
-            tableView.expandItem(item)
+            dataSource.restoreExpansion(of: item, in: tableView)
 
             if let children = item.children {
                 for child in children {
@@ -490,7 +502,7 @@ extension FileListViewController {
         alert.informativeText = "Each file will open in its default application."
         alert.addButton(withTitle: "Open")
         alert.addButton(withTitle: "Cancel")
-        return alert.runModal() == .alertFirstButtonReturn
+        return alert.runDismissibleModal() == .alertFirstButtonReturn
     }
 
     private func performOpenAction(
@@ -517,7 +529,7 @@ extension FileListViewController {
             }
             Task { @MainActor [weak self] in
                 guard let mountPoint = await FileOpenHelper.openAndMount(item.url) else { return }
-                self?.navigationDelegate?.fileListDidRequestNavigation(to: mountPoint)
+                self?.navigationDelegate?.fileListDidMountImage(item.url, at: mountPoint)
             }
         }
         return .success(())
@@ -535,6 +547,7 @@ extension FileListViewController {
             return .success(())
         }
 
+        if item.isSymbolicLink, let error = FileOpenHelper.localReadError(item.url) { return .failure(error) }
         return FileOpenHelper.open(item.url)
             ? .success(())
             : .failure(FileItemOpeningError.failedToOpen(item.name))
@@ -557,11 +570,11 @@ extension FileListViewController {
             ? "1 file could not be opened"
             : "\(failures.count) files could not be opened"
         let details = failures.map { failure in
-            "\(failure.item.name): \(failure.error.localizedDescription)"
+            FileProblem.message(failure.error, action: "open", name: failure.item.name)
         }.joined(separator: "\n")
 
         let userInfo: [NSAccessibility.NotificationUserInfoKey: Any] = [
-            .announcement: message,
+            .announcement: details,
             .priority: NSAccessibilityPriorityLevel.high.rawValue,
         ]
         NSAccessibility.post(
@@ -572,10 +585,10 @@ extension FileListViewController {
 
         let alert = NSAlert()
         alert.alertStyle = .warning
-        alert.messageText = message
-        alert.informativeText = details
+        alert.messageText = failures.count == 1 ? details : message
+        if failures.count > 1 { alert.informativeText = details }
         alert.addButton(withTitle: "OK")
-        alert.runModal()
+        alert.runErrorModal()
     }
 
     func openSelectedItemInNewTab() {

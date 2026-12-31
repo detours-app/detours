@@ -47,6 +47,11 @@ actor RemoteConnectionRegistry {
     }
 
     let controlDirectory: URL
+    private var controlSockets = Set<SSHControlSocket>()
+
+    func trackControlSocket(_ socket: SSHControlSocket) {
+        controlSockets.insert(socket)
+    }
 
     init(controlDirectory: URL = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent(".detours/ssh", isDirectory: true)) {
@@ -163,6 +168,17 @@ actor RemoteConnectionRegistry {
         await connection.setActivePaneCount(activePaneCounts[hostID] ?? 0)
     }
 
+    func failOpening(hostID: UUID, owner: UUID, error: Error) async {
+        guard owners[hostID] == owner else { return }
+        let failed = connections.removeValue(forKey: hostID)
+        for (id, observed) in paneObservers where observed == hostID {
+            paneLifetimes.removeValue(forKey: id)?.release()
+        }
+        await RemoteConnectionStateStore.shared.failOpening(hostID: hostID, owner: owner, reason: RemoteHostSession.reason(for: error))
+        await failed?.connection.disconnect()
+        await failed?.onDisconnect?()
+    }
+
     func unregister(hostID: UUID) async {
         loading.removeValue(forKey: hostID)?.cancel()
         resources.removeValue(forKey: hostID)
@@ -202,7 +218,7 @@ actor RemoteConnectionRegistry {
     }
 
     func reconnect(hostID: UUID) async throws {
-        guard let registered = connections[hostID] else { return }
+        guard let registered = connections[hostID] else { throw RemoteHostSessionError.retired }
         await registered.rpcClient?.prepareForReconnect()
         try await registered.connection.forceReconnect()
     }
@@ -224,9 +240,11 @@ actor RemoteConnectionRegistry {
     /// Disconnects every live connection. Called on app termination so SSH control masters and
     /// the remote watcher/helper processes multiplexed over them die with the app instead of
     /// lingering (Windows masters persist for minutes via ControlPersist otherwise).
-    func disconnectAll() async {
+    func disconnectAll(closeSocket: @escaping @Sendable (SSHControlSocket) async -> Void = { await $0.close() }) async {
         let registered = Array(connections.values)
         let retiredOwners = owners
+        let sockets = controlSockets
+        controlSockets.removeAll()
         for task in loading.values { task.cancel() }
         loading.removeAll()
         resources.removeAll()
@@ -239,6 +257,9 @@ actor RemoteConnectionRegistry {
             await unregisterOperationResources(hostID: hostID, owner: owner)
         }
         await withTaskGroup(of: Void.self) { group in
+            for socket in sockets {
+                group.addTask { await closeSocket(socket) }
+            }
             for entry in registered {
                 group.addTask {
                     await entry.connection.disconnect()

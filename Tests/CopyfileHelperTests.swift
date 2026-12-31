@@ -192,6 +192,50 @@ final class CopyfileHelperTests: XCTestCase {
         }
     }
 
+    /// A stopped folder copy used to go on through every remaining file.
+    func testCancellingDirectoryStopsAtOnceAndLeavesNothing() throws {
+        let sourceDir = tempDir.appendingPathComponent("cancel_dir")
+        for folder in 0..<4 {
+            let directory = sourceDir.appendingPathComponent("\(folder)")
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            for file in 0..<50 { try Data(count: 100).write(to: directory.appendingPathComponent("\(file).bin")) }
+        }
+        let targetDir = tempDir.appendingPathComponent("cancel_target")
+        try FileManager.default.createDirectory(at: targetDir, withIntermediateDirectories: true)
+        let collector = ByteCollector()
+
+        XCTAssertThrowsError(try CopyfileHelper.copy(from: sourceDir, to: targetDir.appendingPathComponent("copy")) { bytesCopied in
+            collector.append(bytesCopied)
+            return collector.values.count < 3
+        }) { error in
+            guard case FileOperationError.cancelled = error else { return XCTFail("Expected a cancellation, got \(error)") }
+        }
+
+        XCTAssertEqual(collector.values.count, 3, "No further file may be started after the stop")
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: targetDir.path), [])
+    }
+
+    /// Files of the same size, or each larger than the last, used to be counted as one.
+    func testCopyDirectoryProgressCountsEveryFile() throws {
+        let sourceDir = tempDir.appendingPathComponent("small_files/inner")
+        try FileManager.default.createDirectory(at: sourceDir, withIntermediateDirectories: true)
+        let sizes = [500, 500, 500, 800, 1200, 300, 0, 300]
+        for (index, size) in sizes.enumerated() {
+            try Data(count: size).write(to: sourceDir.appendingPathComponent("\(index).bin"))
+        }
+        let collector = ByteCollector()
+
+        try CopyfileHelper.copy(
+            from: tempDir.appendingPathComponent("small_files"), to: tempDir.appendingPathComponent("small_dest")
+        ) { bytesCopied in
+            collector.append(bytesCopied)
+            return true
+        }
+
+        XCTAssertEqual(collector.values.max(), Int64(sizes.reduce(0, +)))
+        XCTAssertEqual(collector.values, collector.values.sorted(), "Progress never goes back")
+    }
+
     func testCopyDirectoryWithMixedSizesProgressNeverResets() throws {
         // Simulates AVCHD structure: small metadata files interspersed with large video files
         let sourceDir = tempDir.appendingPathComponent("avchd_like")

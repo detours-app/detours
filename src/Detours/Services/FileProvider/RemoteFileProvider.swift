@@ -1,18 +1,33 @@
+import DetoursProcess
 import Foundation
 
 enum RemoteFileProviderError: Error, Equatable, LocalizedError {
     case expectedRemote(Location)
     case invalidResponse(String)
+    case explanation(String)
     case notFound
+    case permissionDenied
+
+    static func denied(_ location: Location) -> Self {
+        .explanation("You don’t have permission to open “\(location.lastPathComponent)”.")
+    }
 
     var errorDescription: String? {
         switch self {
         case .expectedRemote:
-            return "Expected a remote location."
-        case .invalidResponse(let message):
+            return "Choose a file or folder on the server."
+        case .explanation(let message):
             return message
+        case .invalidResponse(let message):
+            FileProblem.log(message)
+            if message == "Unsupported server kind." {
+                return "Detours can’t connect to this type of server. Ask whether a network share is available."
+            }
+            return "Couldn’t check the result on the server. Reconnect and check the files before trying again."
         case .notFound:
-            return "The remote folder no longer exists."
+            return "The file or folder no longer exists on the server. Refresh the folder and try again."
+        case .permissionDenied:
+            return "You don’t have permission to open this item."
         }
     }
 }
@@ -222,6 +237,11 @@ actor SSHRemoteRPCClient: RemoteRPCClient {
             if message == "notFound" {
                 return .notFound
             }
+            if message == "permissionDenied" { return .permissionDenied }
+            if message.contains("Error Domain=") {
+                FileProblem.log(message)
+                return .invalidResponse("The server couldn’t complete the file operation.")
+            }
             return .invalidResponse(message)
         }
         return .invalidResponse("The remote server reported an error.")
@@ -368,6 +388,34 @@ actor RemoteFileProvider: FileProvider {
         self.searchChannel = searchChannel
     }
 
+    nonisolated func searchContents(_ request: FolderSearchRequest) -> FolderSearchStream {
+        FolderSearchStream { continuation in
+            let task = Task {
+                do {
+                    guard let searchChannel else { throw FileProviderError.unsupportedOperation("Find in Files") }
+                    let path = try await remotePath(from: request.root)
+                    let wire = ContentSearchRequest(root: path.bytes, query: request.query, includeHidden: request.includeHidden)
+                    for try await batch in searchChannel.contents(wire) {
+                        try Task.checkCancellation()
+                        let events = batch.map(request.event)
+                        await rememberPaths(events)
+                        continuation.yield(events)
+                    }
+                    continuation.finish()
+                } catch { continuation.finish(throwing: error) }
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+
+    private func rememberPaths(_ events: [FolderSearchEvent]) {
+        for event in events {
+            if let location = event.location, let path = event.event.match?.path {
+                rawPaths[location] = RemotePath(bytes: path)
+            }
+        }
+    }
+
     nonisolated func find(query: String, cap: Int) -> AsyncThrowingStream<[FoundItem], Error> {
         let hostID = self.hostID
         let rpcClient = self.rpcClient
@@ -447,6 +495,8 @@ actor RemoteFileProvider: FileProvider {
                     }
                     RemoteTimingLog.mark("list decoded", since: started)
                     continuation.finish()
+                } catch RemoteFileProviderError.permissionDenied {
+                    continuation.finish(throwing: RemoteFileProviderError.denied(location))
                 } catch {
                     continuation.finish(throwing: error)
                 }
@@ -455,7 +505,12 @@ actor RemoteFileProvider: FileProvider {
     }
 
     func stat(_ location: Location) async throws -> LoadedFileEntry {
-        let chunks = try await rpcClient.send(.stat(path: remotePath(from: location)))
+        let chunks: [Data]
+        do {
+            chunks = try await rpcClient.send(.stat(path: remotePath(from: location)))
+        } catch RemoteFileProviderError.permissionDenied {
+            throw RemoteFileProviderError.denied(location)
+        }
         guard chunks.count == 1, let entry = try Self.decodeFileEntries(chunks[0]).first else {
             throw RemoteFileProviderError.invalidResponse("stat")
         }
@@ -576,13 +631,10 @@ actor RemoteFileProvider: FileProvider {
         _ = try? await rpcClient.send(.unwatch(token: remoteToken))
     }
 
-    func gitStatus(for directory: Location) async -> [Location: GitStatus] {
-        guard let chunks = try? await rpcClient.send(.gitStatus(directory: remotePath(from: directory))),
-              let payload = chunks.first,
-              let statuses = try? Self.decodeGitStatuses(payload, hostID: hostID) else {
-            return [:]
-        }
-        return statuses
+    func gitStatus(for directory: Location) async throws -> [Location: GitStatus] {
+        let chunks = try await rpcClient.send(.gitStatus(directory: remotePath(from: directory)))
+        guard let payload = chunks.first else { throw RemoteFileProviderError.invalidResponse("Git status is unavailable.") }
+        return try Self.decodeGitStatuses(payload, hostID: hostID)
     }
 
     func folderSize(for location: Location) async throws -> Int64 {
@@ -620,22 +672,24 @@ actor RemoteFileProvider: FileProvider {
         }
         let destination = try RemoteFileCache.makeSessionFile(hostID: hostID, remotePath: remotePath(from: location).lossyDisplayString)
         try await download(location, to: destination, knownByteCount: size)
+        try FileManager.default.setAttributes([.modificationDate: entry.contentModificationDate], ofItemAtPath: destination.path)
         return destination
     }
 
     func download(_ location: Location, to localURL: URL) async throws {
-        try await download(location, to: localURL, knownByteCount: nil)
+        let entry = try await stat(location)
+        do {
+            try await download(location, to: localURL, knownByteCount: entry.fileSize ?? 0)
+        } catch RemoteFileProviderError.permissionDenied {
+            throw RemoteFileProviderError.denied(location)
+        } catch RemoteTransferError.processFailed(let detail) where detail.contains("detours-server: permissionDenied") {
+            throw RemoteFileProviderError.denied(location)
+        }
+        try FileManager.default.setAttributes([.modificationDate: entry.contentModificationDate], ofItemAtPath: localURL.path)
     }
 
-    private func download(_ location: Location, to localURL: URL, knownByteCount: Int64?) async throws {
+    private func download(_ location: Location, to localURL: URL, knownByteCount byteCount: Int64) async throws {
         let path = try remotePath(from: location)
-        let byteCount: Int64
-        if let knownByteCount {
-            byteCount = knownByteCount
-        } else {
-            let entry = try await stat(location)
-            byteCount = entry.fileSize ?? 0
-        }
         if transferRoute(forByteCount: byteCount) == .transferChannel {
             try await transferChannel.download(source: path, expectedByteCount: byteCount, to: localURL)
             return
@@ -725,6 +779,7 @@ extension RPCMessage {
         case .watch: return "Watch"
         case .unwatch: return "Unwatch"
         case .watchEvent: return "WatchEvent"
+        case .searchContents: return "SearchContents"
         case .find: return "Find"
         }
     }

@@ -77,7 +77,7 @@ final class BuildCacheTests: XCTestCase {
         let source = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
         let fixture = try createTempDirectory()
         defer { cleanupTempDirectory(fixture) }
-        for relative in ["src", "Tests", "resources/fixtures/rar"] {
+        for relative in ["src", "Tests", "resources/fixtures/rar", "resources/fixtures/content-search"] {
             let destination = fixture.appendingPathComponent(relative)
             try FileManager.default.createDirectory(at: destination.deletingLastPathComponent(),
                                                     withIntermediateDirectories: true)

@@ -14,6 +14,7 @@ struct QuickNavView: View {
     @State var remoteSearchTask: Task<Void, Never>?
     @State var remoteLiveResults: [QuickNavResult] = []
     @State var remoteSearchInFlight = false
+    @State var remoteSearchNotice: String?
     @State var scopedSearchInFlight = false
     @State var spotlightInFlight = false
     @State var lastUITestQuickNavCommandID: String?
@@ -61,7 +62,8 @@ struct QuickNavView: View {
                     fileList
                 }
             }
-            .frame(height: Self.listHeight)
+            .frame(height: Self.listHeight - (session.showsContent ? 58 : 0))
+            if session.showsContent { contentRow }
             Divider()
             statusLine
             Divider()
@@ -78,6 +80,9 @@ struct QuickNavView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .NSMetadataQueryDidFinishGathering)) { _ in
             spotlightInFlight = false
+        }
+        .onChange(of: isSearching) { _, running in
+            if !running { session.searchFinished() }
         }
         .onDisappear {
             session.recordDismissal()
@@ -194,7 +199,7 @@ struct QuickNavView: View {
 
     private var emptyMessage: some View {
         centeredMessage(query.isEmpty ? "Type a file or folder name, or enter a path."
-            : isSearching ? "Searching..." : "No matches")
+            : isSearching ? "Searching..." : remoteSearchNotice ?? "No matches")
     }
 
     private func centeredMessage(_ text: String) -> some View {
@@ -222,8 +227,10 @@ struct QuickNavView: View {
 
     private var statusText: String {
         if let message = session.statusMessage { return message }
-        if session.mode == .history { return "\(session.historyRows.count) previous searches" }
-        if query.isEmpty { return "\(results.count) frequently visited folders" }
+        if session.mode == .history { return session.historyRows.count == 1 ? "1 previous search" : "\(session.historyRows.count) previous searches" }
+        if query.isEmpty { return results.count == 1 ? "1 frequently visited folder" : "\(results.count) frequently visited folders" }
+        if let remoteSearchNotice { return results.isEmpty ? "" : remoteSearchNotice }
+        if results.count == 1 { return isSearching ? "1 match so far · Searching…" : "1 match" }
         if isSearching { return "\(results.count) matches so far · Searching…" }
         return "\(results.count) matches"
     }
@@ -238,7 +245,7 @@ struct QuickNavView: View {
             } else {
                 Text("⌘C copy path")
                 Text("⌃R search history")
-                Text("⌘↵ reveal")
+                Text("⌘↵ Show in folder")
                 Text("Esc close")
                 Spacer(minLength: 0)
                 Text("↵ \(returnAction)").foregroundStyle(Color(theme.textPrimary))
@@ -251,9 +258,33 @@ struct QuickNavView: View {
         .accessibilityIdentifier("quickNavFooter")
     }
 
+    private var contentRow: some View {
+        let selected = session.contentSelected
+        return Button { session.chooseContent() } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "doc.text.magnifyingglass").font(.system(size: 21))
+                    .foregroundStyle(Color(selected ? theme.selectionText : theme.accent))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Search inside files for \"\(query)\"")
+                        .font(Font(theme.uiFont(size: 15, weight: .medium))).truncationMode(.middle)
+                    Text("In " + (session.contentFolder ?? ""))
+                        .font(Font(theme.uiFont(size: 12)))
+                        .foregroundStyle(Color(selected ? theme.selectionText : theme.textSecondary))
+                }
+                Spacer()
+                Text(ShortcutManager.shared.keyCombo(for: .findInFiles)?.displayString ?? "")
+            }
+            .lineLimit(1).foregroundStyle(Color(selected ? theme.selectionText : theme.textPrimary))
+            .padding(.horizontal, 12).frame(height: 58)
+            .background(selected ? Color(theme.selectionFill) : .clear, in: RoundedRectangle(cornerRadius: 7))
+            .contentShape(Rectangle())
+        }.buttonStyle(.plain).padding(.horizontal, 8).accessibilityIdentifier("quickNavContentSearch")
+    }
+
     private var returnAction: String {
+        if session.contentSelected { return "Search inside files" }
         guard let result = session.selectedResult else { return "No selection" }
-        if result.isDirectory { return "Enter folder" }
+        if result.isDirectory { return "Open folder" }
         return result.isRemote ? "Show in pane" : "Open file"
     }
 
@@ -287,11 +318,22 @@ struct QuickNavView: View {
 
     private func reconnect() {
         guard let host = remoteHost else { return }
-        Task { try? await RemoteConnectionRegistry.shared.reconnect(hostID: host.id) }
+        if remoteProvider == nil, let main = NSApp.keyWindow?.parent?.windowController as? MainWindowController {
+            main.splitViewController.retryRemoteConnection(for: host)
+        } else {
+            Task {
+                do {
+                    try await RemoteConnectionRegistry.shared.reconnect(hostID: host.id)
+                } catch {
+                    FileOperationQueue.shared.presentError(error)
+                }
+            }
+        }
         onDismiss()
     }
 
     func selectCurrent() {
+        if session.contentSelected { session.chooseContent(); return }
         if session.mode == .history {
             session.useSelectedHistoryQuery()
             return
@@ -302,6 +344,7 @@ struct QuickNavView: View {
     }
 
     func revealCurrent() {
+        if session.contentSelected { session.chooseContent(); return }
         if session.mode == .history {
             session.useSelectedHistoryQuery()
             return

@@ -44,7 +44,7 @@ struct QuickNavResult: Equatable, Identifiable {
             location: location,
             title: location.lastPathComponent,
             subtitle: location.path,
-            hostLabel: host?.displayName ?? "Unknown Host",
+            hostLabel: host?.displayName ?? "Unknown Server",
             isConnected: isConnected,
             score: score,
             isDirectory: isDirectory
@@ -54,7 +54,7 @@ struct QuickNavResult: Equatable, Identifiable {
     private static func displayPath(for url: URL) -> String {
         let path = url.path
         let home = FileManager.default.homeDirectoryForCurrentUser.path
-        if path.hasPrefix(home) {
+        if path.isPath(atOrBelow: home) {
             return "~" + path.dropFirst(home.count)
         }
         return path

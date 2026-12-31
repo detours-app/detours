@@ -3,6 +3,48 @@ import XCTest
 
 @MainActor
 final class QuickNavSearchStateTests: XCTestCase {
+    func testPanelPositionInShortAndTallWindows() {
+        let panel = NSSize(width: 600, height: 579)
+        let screen = NSRect(x: 0, y: 0, width: 1920, height: 1056)
+        func origin(_ height: CGFloat, y: CGFloat = 100) -> NSPoint {
+            let window = NSRect(x: 320, y: y, width: 1280, height: height)
+            return FloatingSearchPanel.origin(for: panel, in: window, visibleFrame: screen)
+        }
+        XCTAssertEqual(origin(680), NSPoint(x: 660, y: 189))
+        XCTAssertEqual(origin(900), NSPoint(x: 660, y: 350.5))
+        XCTAssertEqual(origin(680, y: 420).y + panel.height, screen.maxY)
+    }
+
+    func testContentSearchRowSelection() {
+        let session = QuickNavSessionState(context: .local, history: QuickNavHistoryStore(storageURL: nil))
+        session.editQuery("needle")
+        XCTAssertFalse(session.showsContent)
+        session.contentFolder = "Projects"
+        XCTAssertTrue(session.showsContent)
+        let row = QuickNavResult.local(url: URL(fileURLWithPath: "/sample"), score: 1, isDirectory: true)
+        session.updateRows([row], generation: session.generation)
+        session.moveSelection(by: 1)
+        XCTAssertTrue(session.contentSelected)
+        XCTAssertNil(session.selectedResult)
+        session.enterHistory(fieldSelection: NSRange(location: 0, length: 0))
+        XCTAssertFalse(session.showsContent)
+        session.cancelHistory()
+        XCTAssertTrue(session.contentSelected)
+        session.moveSelection(by: -1)
+        XCTAssertEqual(session.selectedResult, row)
+        session.editQuery("  ")
+        XCTAssertFalse(session.showsContent)
+        session.editQuery("phrase")
+        XCTAssertFalse(session.contentSelected)
+        session.searchFinished()
+        XCTAssertTrue(session.contentSelected)
+        session.updateRows([row], generation: session.generation)
+        XCTAssertTrue(session.contentSelected)
+        XCTAssertNil(session.selectedLocation)
+        session.moveSelection(by: -1)
+        XCTAssertEqual(session.selectedResult, row)
+    }
+
     func testStreamedBatchesPreserveOrderAndSelectedLocation() {
         func row(_ name: String, score: Double = 0) -> QuickNavResult {
             .local(url: URL(fileURLWithPath: "/sample/\(name)", isDirectory: true), score: score, isDirectory: true)

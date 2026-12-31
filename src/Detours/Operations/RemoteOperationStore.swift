@@ -40,6 +40,13 @@ final class RemoteOperationStore: @unchecked Sendable {
         var selections: [OperationIntent]?
         var hostNames: [UUID: String]?
 
+        var cancelledUnchanged: Bool {
+            record.cancellationRequested && items.allSatisfy {
+                [.notStarted, .failedUnchanged].contains($0.outcome) && ($0.result.receipt?.recovery.isEmpty ?? true)
+                    && ($0.result.receipt?.effects.isEmpty ?? true)
+            }
+        }
+
         init(operation: UUID) {
             schemaVersion = 1
             revision = 0

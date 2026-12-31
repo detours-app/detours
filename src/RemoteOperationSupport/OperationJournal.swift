@@ -212,6 +212,27 @@ public final class OperationJournal: Sendable {
         try write(tombstone, name: name(id) + ".json")
     }
 
+    /// A cancelled upload may have stopped between requests, with no worker left to clean up.
+    public func finishCancelledPreparation(_ snapshot: Snapshot) throws -> Snapshot {
+        guard let intent = snapshot.intent, [.copy, .archiveCreate, .archiveExtract, .editorUpload].contains(intent.action),
+              [.accepted, .preparing, .payloadReceived, .readyToCommit].contains(snapshot.receipt?.phase ?? .accepted),
+              try cancellationRequested(snapshot.id), let ownership = try tryAcquireItem(snapshot.id) else { return snapshot }
+        let current = try read(snapshot.id)
+        guard current == snapshot else { return current }
+        if let workspace = snapshot.workspace {
+            guard workspace.id == intent.id, case .unix(let path) = intent.destination?.path,
+                  let slash = path.lastIndex(of: 47) else { throw OperationFilesystemError.invalidPath }
+            let parent = try OperationDirectory(path: slash == 0 ? Data([47]) : Data(path[..<slash]))
+            try OperationWorkspace(parent: parent, record: workspace).removeScratch()
+        } else if snapshot.receipt?.plannedPaths?.isEmpty == false {
+            return snapshot
+        }
+        let stopped = OperationReceipt(id: intent.id, account: account, epoch: epoch, intentDigest: snapshot.intentDigest,
+            revision: (snapshot.receipt?.revision ?? 0) + 1, phase: .terminal, outcome: .failedUnchanged, failure: "cancelled")
+        try record(stopped, ownership: ownership)
+        return try read(snapshot.id)
+    }
+
     public func requestCancellation(_ id: OperationItemID) throws {
         try write(id, name: name(id) + ".cancel")
     }

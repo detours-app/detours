@@ -5,6 +5,31 @@ import XCTest
 
 @MainActor
 final class RemoteRefreshRecoveryTests: XCTestCase {
+    func testRestoringSeveralFailedFoldersIsSilentAndKeepsDisconnectedBranches() async {
+        let id = UUID()
+        let controller = FileListViewController()
+        controller.loadViewIfNeeded()
+        defer { controller.shutdown() }
+        let data = controller.dataSource
+        let rpc = MissingBranchRPCClient(failuresRemaining: 5)
+        data.currentRemoteProvider = RemoteFileProvider(hostID: id, rpcClient: rpc,
+            transferChannel: RemoteTransferChannel(sshTarget: "unused"))
+        let folders = ["a", "b", "c", "d", "e", "missing"].map { name in
+            FileItem(name: name, location: .remote(hostID: id, path: "/root/" + name),
+                     isDirectory: true, size: nil, dateModified: Date(), icon: NSImage())
+        }
+        data.applier.setRootItems(folders)
+        data.expandedFolders = Set(folders.map(\.expansionURL))
+        data.presentExpansionError = { XCTFail("Restoring a folder opened an alert \($0)") }
+        for item in folders {
+            await data.loadRemoteChildrenForExpansionRestore(item)
+            XCTAssertNil(item.children)
+        }
+        XCTAssertEqual(data.expandedFolders, Set(folders.dropLast().map(\.expansionURL)))
+        let paths = await rpc.listedPaths
+        XCTAssertEqual(paths.count, 6)
+    }
+
     func testMissingErrorSurvivesRemoteEncoding() {
         let payload = RPCHandler.encodeError(NSError(domain: NSCocoaErrorDomain, code: NSFileReadNoSuchFileError))
         XCTAssertEqual(SSHRemoteRPCClient.decodeError(payload), .notFound)

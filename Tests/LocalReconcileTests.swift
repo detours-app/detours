@@ -196,6 +196,8 @@ private final class LoadCountingDelegate: FileListNavigationDelegate {
     func fileListDidRequestNavigation(to url: URL) {}
     func fileListDidRequestICloudSharedNavigation(cloudDocsURL: URL) {}
     func fileListDidRequestParentNavigation() {}
+    func selectPreviousTab() {}
+    func selectNextTab() {}
     func fileListDidRequestBack() {}
     func fileListDidRequestForward() {}
     func fileListDidRequestSwitchPane() {}
@@ -205,7 +207,7 @@ private final class LoadCountingDelegate: FileListNavigationDelegate {
     func fileListDidRequestCopyToOtherPane(items: [Location]) {}
     func fileListDidRequestRefreshSourceDirectories(_ directories: Set<URL>) {}
     func fileListDidRequestRefreshSourceLocations(_ locations: Set<Location>) {}
-    func fileListDidChangeSelection() {}
+    func fileListDidChangeSelection(userInitiated: Bool) {}
     func fileListDidLoadDirectory(_ controller: FileListViewController) { onLoad() }
 }
 

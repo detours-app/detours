@@ -1,3 +1,4 @@
+import DetoursProcess
 import Foundation
 
 struct LocalDisplacedItem: Sendable {
@@ -22,15 +23,8 @@ extension FileOperationQueue {
         operationError: any Error,
         rollbackError: any Error
     ) -> any Error {
-        NSError(
-            domain: "Detours.ReplaceRollback",
-            code: 1,
-            userInfo: [
-                NSLocalizedDescriptionKey:
-                    "\(operationError.localizedDescription) The original item could not be restored: " +
-                    rollbackError.localizedDescription
-            ]
-        )
+        FileProblem.log("Replacement failed \(operationError), restore failed \(rollbackError)")
+        return FileProblem("Detours couldn’t restore the original after the replacement failed. Check both folders before trying again.")
     }
 
     func displaceLocalItem(_ url: URL) async throws -> LocalDisplacedItem {
@@ -136,14 +130,30 @@ extension FileOperationQueue {
         }
     }
 
-    nonisolated func undoLocalReplacementSync(
+    func undoLocalReplacementSync(
         createdItems: [URL],
-        displacedItems: [LocalDisplacedItem]
+        displacedItems: [LocalDisplacedItem],
+        change: String = "copy"
     ) throws {
-        try Self.replaceCreatedItemsWithDisplacementsSync(
-            createdItems: createdItems,
-            displacedItems: displacedItems
-        )
+        var removed = [(original: URL, trash: URL)]()
+        do {
+            for item in createdItems where PathProbe.existsWithoutFollowing(item.path) {
+                try refuseIfReserved(item)
+                removed.append((item, try trashForUndo(item, change: change)))
+            }
+            for item in displacedItems.reversed() {
+                try FileManager.default.moveItem(at: item.trash, to: item.original)
+            }
+        } catch {
+            for item in removed.reversed() where !PathProbe.existsWithoutFollowing(item.original.path) {
+                do {
+                    try FileManager.default.moveItem(at: item.trash, to: item.original)
+                } catch let restoreError {
+                    throw replacementRollbackError(operationError: error, rollbackError: restoreError)
+                }
+            }
+            throw error
+        }
     }
 
     nonisolated static func replaceCreatedItemsWithDisplacementsSync(
@@ -196,11 +206,13 @@ extension FileOperationQueue {
         guard let undoManager, !ledger.createdItems.isEmpty else { return }
         let createdItems = ledger.createdItems
         let displacedItems = ledger.displacedItems
+        (undoManager as? OperationUndoManager)?.willRegisterChange()
         undoManager.registerUndo(withTarget: self) { target in
             do {
                 try target.undoLocalReplacementSync(
                     createdItems: createdItems,
-                    displacedItems: displacedItems
+                    displacedItems: displacedItems,
+                    change: "extraction"
                 )
                 target.announceRestored(displacedItems.map(\.original))
             } catch {

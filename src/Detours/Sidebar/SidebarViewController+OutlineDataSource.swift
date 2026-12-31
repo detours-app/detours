@@ -23,10 +23,11 @@ extension SidebarViewController: NSOutlineViewDataSource {
         // FILE SERVERS section header + servers (discovered + synthetic)
         items.append(SidebarSection.network)
         let networkHierarchy = buildNetworkHierarchy()
-        if networkHierarchy.isEmpty && networkVolumes().isEmpty {
+        items.append(contentsOf: networkHierarchy)
+        if let problem = networkProblem() {
+            items.append(problem)
+        } else if networkHierarchy.isEmpty && networkVolumes().isEmpty {
             items.append(NetworkPlaceholder.noServersFound)
-        } else {
-            items.append(contentsOf: networkHierarchy)
         }
 
         return items
@@ -99,6 +100,11 @@ extension SidebarViewController: NSOutlineViewDataSource {
         favoritesStartIndex() + favoritesItems().count
     }
 
+    func favoriteDropRow(item: Any?, index: Int) -> Int? {
+        if item as? SidebarSection == .favorites { return favoritesStartIndex() }
+        return item == nil ? index : nil
+    }
+
     func outlineView(_ outlineView: NSOutlineView, validateDrop info: NSDraggingInfo, proposedItem item: Any?, proposedChildIndex index: Int) -> NSDragOperation {
         // Reject drops on network servers (not mounted yet) and synthetic servers
         if item is NetworkServer { return [] }
@@ -116,7 +122,7 @@ extension SidebarViewController: NSOutlineViewDataSource {
             if let urls = info.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL], !urls.isEmpty {
                 // Don't allow dropping a folder onto itself
                 for url in urls {
-                    if targetURL.path.hasPrefix(url.path) || url == targetURL {
+                    if targetURL.standardizedFileURL.path.isPath(atOrBelow: url.standardizedFileURL.path) {
                         return []
                     }
                 }
@@ -129,8 +135,7 @@ extension SidebarViewController: NSOutlineViewDataSource {
             return []
         }
 
-        // Only accept drops at root level (flat list) for add/reorder
-        guard item == nil else { return [] }
+        guard let index = favoriteDropRow(item: item, index: index) else { return [] }
 
         // Check for file URLs (folders being added to favorites)
         if let urls = info.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] {
@@ -165,6 +170,8 @@ extension SidebarViewController: NSOutlineViewDataSource {
             return true
         }
 
+        guard let index = favoriteDropRow(item: item, index: index) else { return false }
+
         // Handle favorites reordering
         if let sourcePath = pasteboard.string(forType: Self.favoriteDropType) {
             let sourceURL = URL(fileURLWithPath: sourcePath)
@@ -187,11 +194,12 @@ extension SidebarViewController: NSOutlineViewDataSource {
         // Handle new folder being added
         if let urls = pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] {
             let favStart = favoritesStartIndex()
-            let targetIndex = index >= 0 ? min(max(0, index - favStart), favoritesItems().count) : nil
+            var targetIndex = index >= 0 ? min(max(0, index - favStart), favoritesItems().count) : nil
             for url in urls {
                 var isDirectory: ObjCBool = false
                 if FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory), isDirectory.boolValue {
                     delegate?.sidebarDidAddFavorite(url, at: targetIndex)
+                    targetIndex = targetIndex.map { $0 + 1 }
                 }
             }
             return true

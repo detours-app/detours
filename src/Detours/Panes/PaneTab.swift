@@ -9,7 +9,9 @@ final class PaneTab {
     private struct RemoteHistoryDestination {
         let host: RemoteHost
         let path: String
-        let provider: (any FileProvider)?
+        var provider: (any FileProvider)?
+        var sourceLink: Location?
+        var location: Location { .remote(hostID: host.id, path: path) }
     }
 
     private struct HistoryEntry {
@@ -17,7 +19,7 @@ final class PaneTab {
         let iCloudListingMode: ICloudListingMode
         let sharedNavigationRootURL: URL?
         let selectionToRestore: URL?  // Item to select when returning to this directory
-        let remoteDestination: RemoteHistoryDestination?
+        var remoteDestination: RemoteHistoryDestination?
     }
 
     let id: UUID
@@ -35,8 +37,7 @@ final class PaneTab {
     var remoteHost: RemoteHost? { remoteDestination?.host }
     var remoteProvider: (any FileProvider)? { remoteDestination?.provider }
     var location: Location {
-        guard let remote = remoteDestination else { return .local(currentDirectory) }
-        return .remote(hostID: remote.host.id, path: remote.path)
+        remoteDestination?.location ?? .local(currentDirectory)
     }
     var remoteSessionTarget: RemoteTabSessionTarget? {
         remoteDestination.map { .init(hostID: $0.host.id, path: $0.path) }
@@ -107,7 +108,7 @@ final class PaneTab {
     var fullPath: String {
         let path = currentDirectory.path
         let home = FileManager.default.homeDirectoryForCurrentUser.path
-        if path.hasPrefix(home) {
+        if path.isPath(atOrBelow: home) {
             return "~" + path.dropFirst(home.count)
         }
         return path
@@ -133,7 +134,7 @@ final class PaneTab {
     // MARK: - Navigation
 
     /// Navigate to a directory, optionally adding current to history
-    func navigate(to url: URL, iCloudListingMode listingMode: ICloudListingMode = .normal, addToHistory: Bool = true, skipContainerResolution: Bool = false, selectingItem itemToSelect: URL? = nil) {
+    func navigate(to url: URL, iCloudListingMode listingMode: ICloudListingMode = .normal, addToHistory: Bool = true, skipContainerResolution: Bool = false, selectingItem itemToSelect: URL? = nil, returningTo image: URL? = nil) {
         let previousDirectory = currentDirectory
         let previousMode = iCloudListingMode
         let previousSharedRoot = sharedNavigationRootURL
@@ -143,7 +144,7 @@ final class PaneTab {
         guard FileManager.default.fileExists(atPath: normalized.path, isDirectory: &isDirectory),
               isDirectory.boolValue else {
             // It's a file, open it with default app
-            NSWorkspace.shared.open(normalized)
+            FileOpenHelper.openOrReport(normalized)
             return
         }
 
@@ -165,7 +166,7 @@ final class PaneTab {
         if addToHistory && (isRemote || currentDirectory != normalized || iCloudListingMode != resolvedMode) {
             // Store current directory with the folder we're navigating into as the selection to restore
             backStack.append(
-                makeHistoryEntry(selectionToRestore: isRemote ? nil : normalized)
+                makeHistoryEntry(selectionToRestore: isRemote ? nil : (image ?? normalized))
             )
             forwardStack.removeAll()
         }
@@ -212,7 +213,7 @@ final class PaneTab {
                     : nil
             )
         )
-        applyHistoryEntry(previous)
+        applyHistoryEntry(previous, returningFrom: remoteDestination?.sourceLink ?? location)
         return true
     }
 
@@ -223,7 +224,7 @@ final class PaneTab {
         // When going forward, store current directory with the target as selection to restore on back
         backStack.append(
             makeHistoryEntry(
-                selectionToRestore: next.remoteDestination == nil ? next.directory : nil
+                selectionToRestore: next.remoteDestination == nil ? (next.selectionToRestore ?? next.directory) : nil
             )
         )
         applyHistoryEntry(next)
@@ -293,23 +294,46 @@ final class PaneTab {
         _ destination: RemoteHistoryDestination,
         addToHistory: Bool
     ) {
-        let isSameRemoteDestination = remoteDestination?.host.id == destination.host.id
-            && remoteDestination?.path == destination.path
-        if addToHistory && !isSameRemoteDestination {
+        rememberRemoteDestination(destination, addToHistory: addToHistory)
+        if let controller = fileListViewControllerIfLoaded, let remoteDestination {
+            loadRemoteDestination(remoteDestination, in: controller)
+        }
+    }
+
+    private func rememberRemoteDestination(_ destination: RemoteHistoryDestination, addToHistory: Bool) {
+        var visit = destination
+        if location == destination.location {
+            visit.sourceLink = remoteDestination?.sourceLink
+        } else if addToHistory {
             backStack.append(makeHistoryEntry(selectionToRestore: nil))
             forwardStack.removeAll()
             pendingExpansions = nil
             pendingSelections = nil
         }
-        applyRemoteDestination(destination)
+        if let provider = visit.provider, remoteProvider as AnyObject? !== provider as AnyObject {
+            for index in backStack.indices where backStack[index].remoteDestination?.host.id == visit.host.id {
+                backStack[index].remoteDestination?.provider = provider
+            }
+            for index in forwardStack.indices where forwardStack[index].remoteDestination?.host.id == visit.host.id {
+                forwardStack[index].remoteDestination?.provider = provider
+            }
+        }
+        remoteDestination = visit
     }
 
-    private func applyHistoryEntry(_ entry: HistoryEntry) {
+    private func applyHistoryEntry(_ entry: HistoryEntry, returningFrom child: Location? = nil) {
         currentDirectory = entry.directory
         iCloudListingMode = entry.iCloudListingMode
         sharedNavigationRootURL = entry.sharedNavigationRootURL
         if let remoteDestination = entry.remoteDestination {
-            applyRemoteDestination(remoteDestination)
+            if let child, child.parent == remoteDestination.location,
+               let controller = fileListViewControllerIfLoaded, let provider = remoteDestination.provider {
+                self.remoteDestination = remoteDestination
+                controller.loadRemoteDirectory(host: remoteDestination.host, path: remoteDestination.path,
+                                               provider: provider, selectingItemPath: child.path)
+            } else {
+                applyRemoteDestination(remoteDestination)
+            }
             return
         }
         remoteDestination = nil
@@ -332,14 +356,20 @@ final class PaneTab {
         }
     }
 
-    func synchronizeDestination(from controller: FileListViewController) {
+    func synchronizeDestination(from controller: FileListViewController, via link: Location?) {
         guard controller === fileListViewControllerIfLoaded else { return }
-        guard let host = controller.currentRemoteHost,
-              case .remote(_, let path)? = controller.currentRemoteLocation else {
+        if let host = controller.currentRemoteHost,
+           case .remote(host.id, let path)? = controller.currentRemoteLocation {
+            let visit = RemoteHistoryDestination(host: host, path: path, provider: controller.currentRemoteProvider, sourceLink: link)
+            rememberRemoteDestination(visit, addToHistory: true)
+        } else if remoteDestination != nil, let directory = controller.currentDirectory {
+            backStack.append(makeHistoryEntry(selectionToRestore: nil))
+            forwardStack.removeAll()
             remoteDestination = nil
-            return
+            currentDirectory = directory
+            iCloudListingMode = controller.currentICloudListingMode
+            sharedNavigationRootURL = nil
         }
-        remoteDestination = RemoteHistoryDestination(host: host, path: path, provider: controller.currentRemoteProvider)
     }
 
     private func loadRemoteDestination(_ destination: RemoteHistoryDestination, in controller: FileListViewController) {
@@ -399,7 +429,7 @@ final class PaneTab {
     private static func isWithin(_ child: URL, root: URL) -> Bool {
         let childPath = child.standardizedFileURL.path
         let rootPath = root.standardizedFileURL.path
-        return childPath == rootPath || childPath.hasPrefix(rootPath + "/")
+        return childPath.isPath(atOrBelow: rootPath)
     }
 
     private static func resolveSharedNavigationRoot(
@@ -477,7 +507,7 @@ final class PaneTab {
             .appendingPathComponent("Library/Mobile Documents").path
 
         // Check if we're inside Mobile Documents but not in com~apple~CloudDocs (user files)
-        guard path.hasPrefix(mobileDocsPath),
+        guard path != mobileDocsPath, path.isPath(atOrBelow: mobileDocsPath),
               !path.contains("com~apple~CloudDocs") else {
             return url
         }
@@ -505,7 +535,7 @@ final class PaneTab {
         let mobileDocsPath = FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Library/Mobile Documents").path
 
-        guard path.hasPrefix(mobileDocsPath),
+        guard path != mobileDocsPath, path.isPath(atOrBelow: mobileDocsPath),
               !path.contains("com~apple~CloudDocs") else {
             return false
         }

@@ -111,6 +111,7 @@ extension PaneViewController {
             return
         }
 
+        clearOperationResults()
         // Hide current tab's view
         if selectedTabIndex < tabs.count {
             tabs[selectedTabIndex].fileListViewController.view.isHidden = true
@@ -184,7 +185,7 @@ extension PaneViewController {
         let selectedCount = selectedIndexes.count
         let isRemoteTab = tab.fileListViewController.currentRemoteLocation != nil
         let contextLabel = isRemoteTab
-            ? tab.remoteHost.map { "Remote: \($0.displayName)" }
+            ? tab.remoteHost.map { "SSH server: \($0.displayName)" }
             : nil
 
         let directory = tab.currentDirectory.standardizedFileURL
@@ -221,7 +222,7 @@ extension PaneViewController {
             hiddenCount: hiddenCount,
             selectionSize: selectionSize,
             availableSpace: availableSpace,
-            contextLabel: contextLabel
+            contextLabel: contextLabel.map { dataSource.unavailableGitDirectories.isEmpty ? $0 : $0 + "  ·  Couldn’t check Git changes" }
         )
     }
 

@@ -246,7 +246,7 @@ actor DirectoryLoader {
 
         let mobileDocsPath = FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Library/Mobile Documents").path
-        if url.path.hasPrefix(mobileDocsPath) {
+        if url.path.isPath(atOrBelow: mobileDocsPath) {
             return baseResourceKeys + localResourceKeys + iCloudResourceKeys
         }
         return baseResourceKeys + localResourceKeys
@@ -364,7 +364,7 @@ actor DirectoryLoader {
                     logger.info("Spotlight shared items found \(entries.count) entries")
                     continuation.resume(returning: entries)
                 } catch {
-                    continuation.resume(throwing: DirectoryLoadError.other(error.localizedDescription))
+                    continuation.resume(throwing: DirectoryLoadError.other(FileProblem.message(error, action: "show shared files")))
                 }
             }
         }
@@ -422,7 +422,7 @@ actor DirectoryLoader {
                         case NSFileReadNoSuchFileError, NSFileNoSuchFileError:
                             continuation.resume(throwing: isNetwork ? DirectoryLoadError.disconnected : DirectoryLoadError.notFound)
                         default:
-                            continuation.resume(throwing: DirectoryLoadError.other(error.localizedDescription))
+                            continuation.resume(throwing: DirectoryLoadError.other(FileProblem.message(error, action: "open", name: url.lastPathComponent)))
                         }
                     } else if error.domain == NSPOSIXErrorDomain {
                         switch error.code {
@@ -433,10 +433,10 @@ actor DirectoryLoader {
                         case 2: // ENOENT
                             continuation.resume(throwing: isNetwork ? DirectoryLoadError.disconnected : DirectoryLoadError.notFound)
                         default:
-                            continuation.resume(throwing: DirectoryLoadError.other(error.localizedDescription))
+                            continuation.resume(throwing: DirectoryLoadError.other(FileProblem.message(error, action: "open", name: url.lastPathComponent)))
                         }
                     } else {
-                        continuation.resume(throwing: DirectoryLoadError.other(error.localizedDescription))
+                        continuation.resume(throwing: DirectoryLoadError.other(FileProblem.message(error, action: "open", name: url.lastPathComponent)))
                     }
                 }
             }

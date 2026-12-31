@@ -6,6 +6,26 @@ import RemoteOperationSupport
 
 @MainActor
 final class FileListResponderTests: XCTestCase {
+    func testShareMenuDistinguishesServerFolderFromEmptySelection() async throws {
+        let host = RemoteHost(displayName: "Test", sshTarget: "test")
+        let provider = FileListRemoteProvider(hostID: host.id, listings: [
+            "/home": [.remoteDirectory(hostID: host.id, path: "/home/folder", name: "folder")]
+        ])
+        let list = FileListViewController()
+        list.loadViewIfNeeded()
+        list.loadRemoteDirectory(host: host, path: "/home", provider: provider)
+        await list.dataSource.currentLoadTask?.value
+        let menu = NSMenu()
+        let delegate = ShareMenuDelegate(fileListViewController: list)
+        list.tableView.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
+        delegate.menuNeedsUpdate(menu)
+        XCTAssertEqual(menu.items.map(\.title), ["Copy server files and folders to your Mac before sharing them."])
+        XCTAssertFalse(try XCTUnwrap(menu.items.first).isEnabled)
+        list.tableView.deselectAll(nil)
+        delegate.menuNeedsUpdate(menu)
+        XCTAssertEqual(menu.items.map(\.title), ["No files selected"])
+    }
+
     func testRemoteSelectionEnablesSupportedContextMenuItems() async throws {
         let hostID = UUID()
         let location = Location.remote(hostID: hostID, path: "/home/marco/file.txt")
@@ -141,21 +161,29 @@ final class FileListResponderTests: XCTestCase {
     }
 
     func testRemoteF8DeleteRoutesToTrashProvider() async throws {
-        try await assertRemoteDeleteShortcutRoutesToTrash(
+        try await checkRemoteDelete(
             makeFunctionKeyEvent(keyCode: 100, functionKey: NSF8FunctionKey)
         )
     }
 
     func testRemoteCmdBackspaceRoutesToTrashProvider() async throws {
-        try await assertRemoteDeleteShortcutRoutesToTrash(
+        try await checkRemoteDelete(
             makeKeyEvent(characters: "\u{7F}", keyCode: 51, modifiers: [.command])
         )
     }
 
-    func testRemotePlainDeleteRoutesToTrashProvider() async throws {
-        try await assertRemoteDeleteShortcutRoutesToTrash(
-            makeKeyEvent(characters: "\u{7F}", keyCode: 51)
-        )
+    func testBareDeleteKeysLeaveSelectionAlone() async throws {
+        let (controller, url, cleanup) = try await makeViewControllerWithSelectionAsync()
+        defer { cleanup() }
+        for event in [
+            makeKeyEvent(characters: "\u{7F}", keyCode: 51),
+            makeKeyEvent(characters: "\u{F728}", keyCode: 117, modifiers: .function),
+        ] {
+            XCTAssertTrue(controller.handleKeyDown(event))
+            XCTAssertEqual(controller.selectedURLs.map { $0.resolvingSymlinksInPath() }, [url.resolvingSymlinksInPath()])
+            XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
+            try await checkRemoteDelete(event, movesToTrash: false)
+        }
     }
 
     func makeViewControllerWithSelection(
@@ -350,8 +378,9 @@ final class FileListResponderTests: XCTestCase {
         return tableView.numberOfRows >= minimumRowCount
     }
 
-    private func assertRemoteDeleteShortcutRoutesToTrash(
+    private func checkRemoteDelete(
         _ event: NSEvent,
+        movesToTrash: Bool = true,
         file: StaticString = #filePath,
         line: UInt = #line
     ) async throws {
@@ -385,6 +414,13 @@ final class FileListResponderTests: XCTestCase {
         viewController.tableView.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
 
         XCTAssertTrue(viewController.handleKeyDown(event), file: file, line: line)
+        if !movesToTrash {
+            await Task.yield()
+            XCTAssertEqual(viewController.selectedLocations, [location], file: file, line: line)
+            XCTAssertTrue(queue.remoteOperationResults.isEmpty, file: file, line: line)
+            XCTAssertTrue(FileManager.default.fileExists(atPath: fileURL.path), file: file, line: line)
+            return
+        }
         let removed = await waitForCondition {
             !FileManager.default.fileExists(atPath: fileURL.path)
         }
@@ -454,6 +490,10 @@ actor FileListRemoteProvider: FileProvider {
         self.hostID = hostID
         self.listings = listings
         self.symlinks = symlinks
+    }
+
+    func download(_ location: Location, to localURL: URL) async throws {
+        try Data(location.lastPathComponent.utf8).write(to: localURL)
     }
 
     func recordedTrashCalls() -> [[Location]] {
@@ -580,6 +620,8 @@ final class NavigationDelegateSpy: FileListNavigationDelegate {
     func fileListDidRequestParentNavigation() {
         parentNavigationRequested = true
     }
+    func selectPreviousTab() {}
+    func selectNextTab() {}
     func fileListDidRequestBack() {
         backRequested = true
     }
@@ -606,7 +648,7 @@ final class NavigationDelegateSpy: FileListNavigationDelegate {
         refreshSourceLocations = locations
     }
 
-    func fileListDidChangeSelection() {}
+    func fileListDidChangeSelection(userInitiated: Bool) {}
 
     func fileListDidLoadDirectory(_ controller: FileListViewController) {
         directoryLoadCount += 1

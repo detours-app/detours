@@ -6,6 +6,7 @@ actor WindowsRemoteProvider: FileProvider {
 
     private let channel: PowerShellChannel
     private let transferChannel: WindowsTransferChannel
+    private let contentChannel: WindowsContentSearchChannel?
     private let watchChannel: WindowsWatchChannel?
     private var rawPaths: [Location: String] = [:]
     private var watchLifetimes: [FileProviderWatch: RemoteSessionLifetime] = [:]
@@ -28,12 +29,14 @@ actor WindowsRemoteProvider: FileProvider {
         hostID: UUID,
         channel: PowerShellChannel,
         transferChannel: WindowsTransferChannel,
-        watchChannel: WindowsWatchChannel? = nil
+        watchChannel: WindowsWatchChannel? = nil,
+        contentChannel: WindowsContentSearchChannel? = nil
     ) {
         self.hostID = hostID
         self.channel = channel
         self.transferChannel = transferChannel
         self.watchChannel = watchChannel
+        self.contentChannel = contentChannel
     }
 
     init(hostID: UUID, sshTarget: String, channel: PowerShellChannel) {
@@ -41,6 +44,16 @@ actor WindowsRemoteProvider: FileProvider {
         self.channel = channel
         self.transferChannel = WindowsTransferChannel(sshTarget: sshTarget, powerShellChannel: channel)
         self.watchChannel = WindowsWatchChannel(hostID: hostID, sshTarget: sshTarget)
+        self.contentChannel = WindowsContentSearchChannel(target: sshTarget,
+            control: FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".detours/ssh"),
+            channel: channel, transfer: transferChannel, tools: URL(fileURLWithPath: "resources/Servers"))
+    }
+
+    nonisolated func searchContents(_ request: FolderSearchRequest) -> FolderSearchStream {
+        guard let contentChannel else {
+            return FolderSearchStream { $0.finish(throwing: FileProviderError.unsupportedOperation("Find in Files")) }
+        }
+        return contentChannel.search(request, hostID: hostID)
     }
 
     func homeDirectory() async throws -> String {
@@ -61,7 +74,18 @@ actor WindowsRemoteProvider: FileProvider {
         }
         let arguments = PathArguments(path: nativePath, showHidden: showHidden)
         let script = try PowerShellScript(source: Self.listScript, arguments: arguments)
-        let data = try await channel.run(script, operation: "List")
+        let data: Data
+        do {
+            data = try await channel.run(script, operation: "List")
+        } catch PowerShellChannelError.remoteError(let code) {
+            let name = location.lastPathComponent
+            switch code {
+            case "folderDenied": throw RemoteFileProviderError.explanation("You don’t have permission to open “\(name)”.")
+            case "targetMissing": throw RemoteFileProviderError.explanation("The target of “\(name)” is missing.")
+            case "folderMissing": throw RemoteFileProviderError.notFound
+            default: throw RemoteFileProviderError.explanation("Windows couldn’t open “\(name)”. Refresh the folder and try again.")
+            }
+        }
         let entries = try WindowsReplyDecoder.decodeArrayOrSingle(WindowsDirectoryEntry.self, from: data)
         return try entries.map(loadedEntry)
     }
@@ -155,8 +179,7 @@ actor WindowsRemoteProvider: FileProvider {
         await watchChannel?.unwatch(watch)
     }
 
-    /// Tears down every watch on this host, killing each remote watcher process. Used on app
-    /// quit so watchers do not orphan on the host when the connection is abandoned.
+    /// Close all watch pipes before releasing their session lifetimes on quit.
     func stopWatching() async {
         let lifetimes = Array(watchLifetimes.values)
         watchLifetimes.removeAll()
@@ -172,26 +195,16 @@ actor WindowsRemoteProvider: FileProvider {
         try await watchChannel?.reregisterAfterReconnect()
     }
 
-    func gitStatus(for directory: Location) async -> [Location: GitStatus] {
-        guard let windowsPath = try? windowsPath(from: directory),
-              let nativePath = windowsPath.nativePath else {
-            return [:]
-        }
-        let script: PowerShellScript
-        do {
-            script = try PowerShellScript(source: WindowsFindScripts.gitStatus, arguments: PathArguments(path: nativePath))
-        } catch {
-            return [:]
-        }
-        guard let data = try? await channel.run(script, operation: "GitStatus"),
-              let replies = try? WindowsReplyDecoder.decodeArrayOrSingle(WindowsGitStatusReply.self, from: data) else {
-            return [:]
-        }
+    func gitStatus(for directory: Location) async throws -> [Location: GitStatus] {
+        guard let nativePath = try windowsPath(from: directory).nativePath else { return [:] }
+        let script = try PowerShellScript(source: WindowsFindScripts.gitStatus, arguments: PathArguments(path: nativePath))
+        let data = try await channel.run(script, operation: "GitStatus")
+        let replies = try WindowsReplyDecoder.decodeArrayOrSingle(WindowsGitStatusReply.self, from: data)
         var statuses: [Location: GitStatus] = [:]
         for reply in replies {
             guard let status = GitStatus(rawValue: reply.status),
                   let location = try? WindowsPath.location(fromNative: reply.nativePath, hostID: hostID) else {
-                continue
+                throw RemoteFileProviderError.invalidResponse("Git status is unavailable.")
             }
             statuses[location] = status
         }
@@ -219,7 +232,7 @@ actor WindowsRemoteProvider: FileProvider {
         let script = try PowerShellScript(source: Self.readSymlinkScript, arguments: PathArguments(path: nativePath))
         let data = try await channel.run(script, operation: "ReadSymlink")
         let target = try JSONDecoder.detoursWindows.decode(String.self, from: data)
-        return try WindowsPath.location(fromNative: target, hostID: hostID)
+        return .remote(hostID: hostID, path: try windowsPath.resolvingLink(target).remotePath)
     }
 
     func openForQuickLook(_ location: Location) async throws -> URL {
@@ -237,6 +250,7 @@ actor WindowsRemoteProvider: FileProvider {
             expectedByteCount: size,
             to: destination
         )
+        try FileManager.default.setAttributes([.modificationDate: entry.contentModificationDate], ofItemAtPath: destination.path)
         return destination
     }
 
@@ -249,6 +263,7 @@ actor WindowsRemoteProvider: FileProvider {
             expectedByteCount: size,
             to: localURL
         )
+        try FileManager.default.setAttributes([.modificationDate: entry.contentModificationDate], ofItemAtPath: localURL.path)
     }
 
     func upload(_ localURL: URL, to location: Location) async throws {
@@ -320,16 +335,21 @@ actor WindowsRemoteProvider: FileProvider {
                     let script = try PowerShellScript(source: WindowsFindScripts.find, arguments: arguments)
                     let data = try await channel.run(script, operation: "Find")
                     let replies = try WindowsReplyDecoder.decodeArrayOrSingle(WindowsFindReply.self, from: data)
-                    let items = replies.compactMap { reply -> FoundItem? in
-                        guard let location = try? WindowsPath.location(fromNative: reply.nativePath, hostID: hostID) else {
-                            return nil
+                    let items = try replies.filter { $0.warning == nil }.map { reply in
+                        guard let path = reply.nativePath, let folder = reply.isDirectory else {
+                            throw PowerShellChannelError.invalidResponse("Find")
                         }
-                        return FoundItem(location: location, isDirectory: reply.isDirectory)
+                        return FoundItem(location: try WindowsPath.location(fromNative: path, hostID: hostID), isDirectory: folder)
                     }
                     let chunkSize = 100
                     for start in stride(from: 0, to: items.count, by: chunkSize) {
                         try Task.checkCancellation()
                         continuation.yield(Array(items[start..<min(start + chunkSize, items.count)]))
+                    }
+                    if let warning = replies.last?.warning {
+                        throw RemoteFileProviderError.explanation(warning == "timeout"
+                            ? "Search stopped after 20 seconds. Try a more specific search."
+                            : "Some folders couldn’t be searched. Try searching a smaller folder.")
                     }
                     continuation.finish()
                 } catch {
@@ -454,12 +474,14 @@ private struct WindowsSmallFileWriteArguments: Encodable {
 }
 
 private struct WindowsFindReply: Decodable {
-    let nativePath: String
-    let isDirectory: Bool
+    let nativePath: String?
+    let isDirectory: Bool?
+    let warning: String?
 
     private enum CodingKeys: String, CodingKey {
         case nativePath = "FullName"
         case isDirectory = "PSIsContainer"
+        case warning = "Warning"
     }
 }
 

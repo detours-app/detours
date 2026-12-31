@@ -1,7 +1,27 @@
+import Network
 import XCTest
 @testable import Detours
 
 final class NetworkTests: XCTestCase {
+
+    func testDiscoveryDenialAndRecoveryAcrossProtocols() {
+        var status = NetworkDiscoveryStatus()
+        XCTAssertNil(status.problem)
+        status.update(.waiting(.dns(-65570)), for: .smb)
+        status.update(.ready, for: .nfs)
+        XCTAssertEqual(status.problem, .accessDenied)
+        XCTAssertTrue(status.problem?.help.contains("Local Network") == true)
+        status.update(.failed(.posix(.ENETDOWN)), for: .nfs)
+        XCTAssertEqual(status.problem, .accessDenied)
+        status.update(.ready, for: .smb)
+        XCTAssertEqual(status.problem?.help, "Detours couldn’t find network shares. Check your connection and try again.")
+        status.update(.ready, for: .nfs)
+        XCTAssertNil(status.problem)
+        status.update(.failed(.dns(-65570)), for: .nfs)
+        XCTAssertEqual(status.problem, .accessDenied)
+        status.update(.cancelled, for: .nfs)
+        XCTAssertNil(status.problem)
+    }
 
     // MARK: - NetworkProtocol Tests
 
@@ -96,22 +116,37 @@ final class NetworkTests: XCTestCase {
         XCTAssertEqual(server.displayName, "nas.local")
     }
 
-    // MARK: - NetFS UI option
-
-    func testBareServerURLWithCredentialsAllowsSharePicker() {
-        let bare = URL(string: "smb://vancouver.local")!
-        XCTAssertEqual(NetworkMounter.uiOption(for: bare, username: "marco"), "AllowUI")
-        XCTAssertEqual(NetworkMounter.uiOption(for: URL(string: "smb://vancouver.local/")!, username: "marco"), "AllowUI")
-    }
-
-    func testShareURLOrMissingCredentialsKeepNetFSUIOff() {
-        let share = URL(string: "smb://vancouver.local/serverbackup")!
-        XCTAssertEqual(NetworkMounter.uiOption(for: share, username: "marco"), "NoUI")
-        XCTAssertEqual(NetworkMounter.uiOption(for: URL(string: "smb://vancouver.local")!, username: nil), "NoUI")
-        XCTAssertEqual(NetworkMounter.uiOption(for: share, username: nil), "NoUI")
-    }
-
     // MARK: - NetworkMountError Tests
+
+    func testChangedPasswordAdviceStartsAtSecondTypedSMBFailure() throws {
+        for address in ["smb://server", "smb://server/share"] {
+            let url = try XCTUnwrap(URL(string: address))
+            XCTAssertEqual(NetworkMountError.loginPrompt(for: url, typedAttempts: 0, hasCredentials: false), "")
+            let saved = NetworkMountError.loginPrompt(for: url, typedAttempts: 0, hasCredentials: true)
+            XCTAssertTrue(saved.contains("Keychain"))
+            XCTAssertFalse(saved.contains("log out"))
+            let first = NetworkMountError.loginPrompt(for: url, typedAttempts: 1, hasCredentials: true)
+            XCTAssertEqual(first, "The username or password is incorrect. Try again.")
+            for attempt in [2, 3] {
+                let retry = NetworkMountError.loginPrompt(for: url, typedAttempts: attempt, hasCredentials: true)
+                XCTAssertTrue(retry.contains("If you changed your password, log out of your Mac, log back in and try again."))
+            }
+        }
+        let nfs = try XCTUnwrap(URL(string: "nfs://server/export"))
+        XCTAssertFalse(NetworkMountError.loginPrompt(for: nfs, typedAttempts: 2, hasCredentials: true).contains("log out"))
+    }
+
+    func testNetFSFailuresDescribeTheCause() throws {
+        for code: Int32 in [61, ETIMEDOUT, ENOENT, -5045, -5046, -5999, -5998, -5997, -5996, -6600, -6602, -6003, -6004, -6005, -99999] {
+            let message = try XCTUnwrap(NetworkMounter.mapNetFSError(code).errorDescription)
+            XCTAssertFalse(message.contains(String(code)), message)
+        }
+        XCTAssertTrue(NetworkMounter.mapNetFSError(61).localizedDescription.contains("refused"))
+        XCTAssertEqual(NetworkMounter.mapNetFSError(ENOSPC).localizedDescription, "There isn’t enough space to open the network share. Free up space and try again.")
+        for code: Int32 in [ECANCELED, -128] {
+            guard case .cancelled = NetworkMounter.mapNetFSError(code) else { return XCTFail("Cancel must not show an error") }
+        }
+    }
 
     func testNetworkMountErrorDescriptions() {
         // Verify all error cases have user-friendly descriptions
@@ -131,51 +166,57 @@ final class NetworkTests: XCTestCase {
         }
 
         // Verify specific messages
-        XCTAssertTrue(NetworkMountError.authenticationFailed.errorDescription!.contains("Authentication"))
+        XCTAssertTrue(NetworkMountError.authenticationFailed.errorDescription!.contains("password"))
         XCTAssertTrue(NetworkMountError.serverUnreachable.errorDescription!.contains("server"))
-        XCTAssertTrue(NetworkMountError.permissionDenied.errorDescription!.contains("Permission"))
+        XCTAssertTrue(NetworkMountError.permissionDenied.errorDescription!.contains("permission"))
         XCTAssertTrue(NetworkMountError.cancelled.errorDescription!.contains("cancelled"))
-        XCTAssertTrue(NetworkMountError.invalidURL.errorDescription!.contains("Invalid"))
-        XCTAssertTrue(NetworkMountError.mountFailed(99).errorDescription!.contains("99"))
-        XCTAssertTrue(NetworkMountError.unknown("Custom").errorDescription!.contains("Custom"))
+        XCTAssertTrue(NetworkMountError.invalidURL.errorDescription!.contains("address"))
+        XCTAssertEqual(NetworkMountError.mountFailed(99).errorDescription, "Your Mac couldn’t open this network share. Check the address and connect again.")
+        XCTAssertFalse(NetworkMountError.unknown("Custom").errorDescription!.contains("Custom"))
     }
 
-    // MARK: - ConnectToServerModel Tests
+    // MARK: - Share addresses
 
-    func testConnectToServerURLValidation() {
-        let model = ConnectToServerModel(recentServers: [])
+    @MainActor
+    func testShareAddressValidation() {
+        let model = ShareConnectionModel()
 
         // Invalid: empty
-        model.urlString = ""
-        XCTAssertFalse(model.isValidURL)
+        model.address = ""
+        XCTAssertFalse(model.canContinue)
 
-        // Invalid: no scheme
-        model.urlString = "nas.local/share"
-        XCTAssertFalse(model.isValidURL)
+        for address in ["nas.local/share", "127.0.0.1", "nas/Team", "nas:445/Team"] {
+            model.address = "  " + address + " "
+            XCTAssertEqual(ShareConnectionModel.url(from: model.address)?.absoluteString, "smb://" + address)
+        }
+        for address in ["/Team", "   ", "ftp://host/team", "smb://", "smb://user:pass@nas/share"] {
+            model.address = address
+            XCTAssertNil(ShareConnectionModel.url(from: model.address))
+        }
 
         // Invalid: http scheme
-        model.urlString = "http://nas.local"
-        XCTAssertFalse(model.isValidURL)
+        model.address = "http://nas.local"
+        XCTAssertFalse(model.canContinue)
 
         // Invalid: no host
-        model.urlString = "smb:///share"
-        XCTAssertFalse(model.isValidURL)
+        model.address = "smb:///share"
+        XCTAssertFalse(model.canContinue)
 
         // Valid: smb with host
-        model.urlString = "smb://nas.local"
-        XCTAssertTrue(model.isValidURL)
+        model.address = "smb://nas.local"
+        XCTAssertTrue(model.canContinue)
 
         // Valid: smb with host and share
-        model.urlString = "smb://nas.local/share"
-        XCTAssertTrue(model.isValidURL)
+        model.address = "smb://nas.local/share"
+        XCTAssertTrue(model.canContinue)
 
         // Valid: nfs with host
-        model.urlString = "nfs://nfs.local"
-        XCTAssertTrue(model.isValidURL)
+        model.address = "nfs://nfs.local"
+        XCTAssertTrue(model.canContinue)
 
         // Valid: nfs with export path
-        model.urlString = "nfs://nfs.local/export/path"
-        XCTAssertTrue(model.isValidURL)
+        model.address = "nfs://nfs.local/export/path"
+        XCTAssertTrue(model.canContinue)
     }
 
     // MARK: - Settings Tests
@@ -244,6 +285,10 @@ final class NetworkTests: XCTestCase {
         SettingsManager.shared.addRecentServer(URL(string: "smb://user:secret@example.local/share")!)
 
         XCTAssertEqual(SettingsManager.shared.recentServers, ["smb://example.local/share"])
+        if let address = URL(string: "smb://walker@example.local:8445/team") {
+            SettingsManager.shared.addRecentServer(address)
+            XCTAssertEqual(SettingsManager.shared.recentServers.first, address.absoluteString)
+        }
         SettingsManager.shared.recentServers = originalServers
     }
 }

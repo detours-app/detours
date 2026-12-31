@@ -93,8 +93,8 @@ final class QualificationConnectionUITests: BaseUITest {
                 $0.displayedLocation == self.uiTestRootURL.path && self.isQuiescent($0)
             }
             app.menuBars.firstMatch.menuBarItems["Window"].click()
-            app.menuItems["Remote Operations..."].click()
-            let record = app.windows["Remote Operations"].buttons["Folder"]
+            app.menuItems["Server Activity..."].click()
+            let record = app.windows["Server Activity"].buttons["Folder"]
             XCTAssertTrue(record.waitForExistence(timeout: 5))
             record.click()
         } else {
@@ -104,10 +104,10 @@ final class QualificationConnectionUITests: BaseUITest {
         }
         let summary = app.staticTexts["remoteOperationSummary"]
         XCTAssertTrue(summary.waitForExistence(timeout: 3))
-        XCTAssertEqual(summary.value as? String ?? summary.label, "1 item completed.")
+        XCTAssertEqual(summary.value as? String ?? summary.label, "“Folder” was created.")
         let host = app.staticTexts["remoteOperationHost"]
         XCTAssertEqual(host.value as? String ?? host.label, qualificationRemoteTarget)
-        XCTAssertTrue(app.staticTexts["Destination: " + home + "/" + scenario + "/Folder"].exists)
+        XCTAssertTrue(app.staticTexts["To: " + home + "/" + scenario + "/Folder"].exists)
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         screenshot.name = restoringAfterRestart
             ? "Saved result after restart and local navigation" : "Recorded remote folder result and available undo"
@@ -118,7 +118,7 @@ final class QualificationConnectionUITests: BaseUITest {
         undo.click()
         if restoringAfterRestart {
             XCTAssertTrue(undo.waitForNonExistence(timeout: 10))
-            app.windows["Remote Operations"].buttons["closeRemoteOperations"].click()
+            app.windows["Server Activity"].buttons["closeRemoteOperations"].click()
             app.buttons.matching(identifier: "paneForwardButton").element(boundBy: 0).click()
             _ = try waitForPaneState(pane: "left", description: "remote history after saved undo") {
                 $0.displayedLocation == home && self.isQuiescent($0)

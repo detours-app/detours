@@ -68,6 +68,23 @@ final class ServerOperationPreparationTests: XCTestCase {
         XCTAssertEqual(duplicate, result)
     }
 
+    func testStatusAfterCancelReplaysTheSameReceiptForPrepareAndCommit() async throws {
+        let fixture = try await Fixture(route: .upload)
+        defer { fixture.cleanup() }
+        _ = try await fixture.service.accept(fixture.identity, intent: fixture.intent)
+        _ = try await fixture.prepare()
+        try fixture.service.cancel(fixture.identity)
+        let result = try XCTUnwrap(fixture.service.reportedStatus(fixture.identity).receipt)
+        XCTAssertEqual(result.outcome, .failedUnchanged)
+        XCTAssertEqual(result.phase, .terminal)
+        XCTAssertEqual(try fixture.service.reportedStatus(fixture.identity).receipt, result)
+        let duplicate = try await fixture.prepare()
+        let commit = try await fixture.service.commit(fixture.identity)
+        XCTAssertEqual(duplicate, result)
+        XCTAssertEqual(commit, result)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: fixture.root.path), ["journal"])
+    }
+
     private enum Route { case upload, file, tree }
 
     private struct Fixture {

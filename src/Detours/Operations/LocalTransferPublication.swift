@@ -72,7 +72,8 @@ enum LocalTransferPublication {
                 guard let mode = attributes[.posixPermissions] as? NSNumber,
                       let modified = attributes[.modificationDate] as? Date else { throw OperationFilesystemError.unsupported }
                 let member = Data("payload".utf8) + (entry.relativePath.isEmpty ? Data() : Data([47]) + entry.relativePath)
-                try workspace.applyMetadata(named: member, mode: mode.uint32Value, modified: modified)
+                let original = entry.relativePath.isEmpty ? intent.copiedFileDate : nil
+                try workspace.applyMetadata(named: member, mode: mode.uint32Value, modified: original ?? modified)
             }
             let payload = try workspace.directory.manifest(Data("payload".utf8)) { _ in try checkCancellation(identity.id, journal: journal) }
             guard payload.proof == manifest.proof,

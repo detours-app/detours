@@ -2,9 +2,6 @@
 import Foundation
 import Security
 import LocalAuthentication
-import os.log
-
-private let logger = Logger(subsystem: "com.detours", category: "keychain")
 
 // MARK: - Keychain Error
 
@@ -20,19 +17,22 @@ enum KeychainError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .saveFailed(let status):
-            return "Failed to save credentials: \(SecCopyErrorMessageString(status, nil) as String? ?? "Unknown error")"
+            FileProblem.log("Keychain error \(status)")
+            return "Your Mac couldn’t save the password. Enter it again next time."
         case .retrieveFailed(let status):
-            return "Failed to retrieve credentials: \(SecCopyErrorMessageString(status, nil) as String? ?? "Unknown error")"
+            FileProblem.log("Keychain error \(status)")
+            return "Your Mac couldn’t read the saved password. Enter it to connect."
         case .deleteFailed(let status):
-            return "Failed to delete credentials: \(SecCopyErrorMessageString(status, nil) as String? ?? "Unknown error")"
+            FileProblem.log("Keychain error \(status)")
+            return "Your Mac couldn’t remove the password. Check it in Keychain Access."
         case .userCancelled:
             return "Authentication was cancelled."
         case .accessDenied:
-            return "Access to credentials was denied."
+            return "Your Mac denied access to the saved password. Check it in Keychain Access."
         case .itemNotFound:
-            return "No credentials found for this server."
+            return "No password is saved for this server. Enter it to connect."
         case .unexpectedData:
-            return "Unexpected data format in keychain."
+            return "Your Mac couldn’t read the saved password. Enter it again."
         }
     }
 }
@@ -41,92 +41,123 @@ enum KeychainError: LocalizedError {
 
 @MainActor
 final class KeychainCredentialStore {
-    static let shared = KeychainCredentialStore()
-
-    private let service: String
-    private let accessControlFlags: SecAccessControlCreateFlags
-
-    init(
-        service: String = "com.detours.network",
-        accessControlFlags: SecAccessControlCreateFlags = .userPresence
-    ) {
-        self.service = service
-        self.accessControlFlags = accessControlFlags
+    static let shared = KeychainCredentialStore(service: "com.detours.network") { server in
+        do {
+            let approved = try await LAContext().evaluatePolicy(
+                .deviceOwnerAuthentication, localizedReason: "Use the saved password for \(server)"
+            )
+            guard approved else { throw KeychainError.accessDenied }
+        } catch let error as LAError where [.userCancel, .appCancel, .systemCancel].contains(error.code) {
+            throw KeychainError.userCancelled
+        } catch {
+            throw KeychainError.accessDenied
+        }
     }
 
-    // MARK: - Save
+    private let items: any PasswordItems
+    private let authenticate: @MainActor (String) async throws -> Void
 
-    /// Save credentials for a server with user presence required for retrieval
-    /// - Parameters:
-    ///   - server: The server hostname
-    ///   - username: The username
-    ///   - password: The password
+    private init(service: String, authenticate: @escaping @MainActor (String) async throws -> Void) {
+        self.items = LoginKeychain(service: service)
+        self.authenticate = authenticate
+    }
+
+    convenience init(isolatedWith authenticate: @escaping @MainActor (String) async throws -> Void) {
+        self.init(service: "com.detours.uitests.\(UUID().uuidString)", authenticate: authenticate)
+    }
+
+    init(items: any PasswordItems, authenticate: @escaping @MainActor (String) async throws -> Void) {
+        self.items = items
+        self.authenticate = authenticate
+    }
+
+    nonisolated static func account(for url: URL) -> String? {
+        guard let host = url.host?.lowercased(), !host.isEmpty else { return nil }
+        let isNFS = url.scheme?.lowercased() == "nfs"
+        let base = isNFS ? "nfs://" + host : host
+        guard let port = url.port, port != (isNFS ? 2049 : 445) else { return base }
+        return "\(base):\(port)"
+    }
+
     func save(server: String, username: String, password: String) throws {
-        // Delete any existing credential first
-        try? delete(server: server)
-
-        // Encode credentials as JSON
-        let credentials = ["username": username, "password": password]
-        guard let data = try? JSONEncoder().encode(credentials) else {
-            throw KeychainError.saveFailed(errSecParam)
-        }
-
-        var query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: server,
-            kSecValueData as String: data,
-        ]
-        if accessControlFlags.isEmpty {
-            query[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
-        } else {
-            var accessError: Unmanaged<CFError>?
-            guard let accessControl = SecAccessControlCreateWithFlags(
-                kCFAllocatorDefault,
-                kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
-                accessControlFlags,
-                &accessError
-            ) else {
-                if let error = accessError?.takeRetainedValue() {
-                    logger.error("Failed to create access control: \(error.localizedDescription)")
-                }
-                throw KeychainError.saveFailed(errSecParam)
-            }
-            query[kSecAttrAccessControl as String] = accessControl
-        }
-
-        let status = SecItemAdd(query as CFDictionary, nil)
-        if status != errSecSuccess {
-            logger.error("Failed to save credentials for \(server): \(status)")
-            throw KeychainError.saveFailed(status)
-        }
-
-        logger.info("Saved credentials for \(server)")
+        let data = try JSONEncoder().encode(["username": username, "password": password])
+        try items.write(data, for: server)
     }
 
-    // MARK: - Retrieve
+    func hasCredential(server: String) throws -> Bool { try items.contains(server) }
+    func delete(server: String) throws { try items.delete(server) }
 
-    /// Retrieve credentials for a server (will prompt for Touch ID / password)
-    /// - Parameter server: The server hostname
-    /// - Returns: Username and password if found, nil if no credentials stored
     func retrieve(server: String) async throws -> (username: String, password: String)? {
-        // Check if credential exists first (without prompting)
-        guard hasCredential(server: server) else {
-            return nil
+        guard try hasCredential(server: server) else { return nil }
+        try await authenticate(server)
+        try Task.checkCancellation()
+        guard let data = try await items.read(server) else { return nil }
+        guard let values = try? JSONDecoder().decode([String: String].self, from: data),
+              let username = values["username"], let password = values["password"] else {
+            throw KeychainError.unexpectedData
         }
+        return (username, password)
+    }
 
-        // Create LAContext for authentication prompt
-        let context = LAContext()
-        context.localizedReason = "Access credentials for \(server)"
+    enum Login {
+        case automatic
+        case saved(username: String, password: String)
+        case prompt(String)
+    }
 
-        let query: [String: Any] = [
+    func login(server: String, username: String?) async throws -> Login {
+        do {
+            guard let saved = try await retrieve(server: server) else { return .automatic }
+            if let username, !username.isEmpty, username != saved.username {
+                return .prompt("The saved password belongs to a different user. Enter your password.")
+            }
+            return .saved(username: saved.username, password: saved.password)
+        } catch KeychainError.userCancelled {
+            throw NetworkMountError.cancelled
+        } catch is CancellationError {
+            throw NetworkMountError.cancelled
+        } catch KeychainError.accessDenied {
+            return .prompt("Your Mac could not verify your identity. Enter the server password instead.")
+        } catch {
+            return .prompt("Detours could not read the saved password from Keychain. Enter it here.")
+        }
+    }
+}
+
+@MainActor
+protocol PasswordItems {
+    func contains(_ server: String) throws -> Bool
+    func write(_ data: Data, for server: String) throws
+    func read(_ server: String) async throws -> Data?
+    func delete(_ server: String) throws
+}
+
+private struct LoginKeychain: PasswordItems {
+    let service: String
+
+    private func item(_ server: String) -> [String: Any] {
+        [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
             kSecAttrAccount as String: server,
-            kSecReturnData as String: true,
-            kSecUseAuthenticationContext as String: context,
         ]
+    }
 
+    func write(_ data: Data, for server: String) throws {
+        var query = item(server)
+        query[kSecValueData as String] = data
+        query[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        var status = SecItemAdd(query as CFDictionary, nil)
+        if status == errSecDuplicateItem {
+            let change = [kSecValueData as String: data]
+            status = SecItemUpdate(item(server) as CFDictionary, change as CFDictionary)
+        }
+        guard status == errSecSuccess else { throw KeychainError.saveFailed(status) }
+    }
+
+    func read(_ server: String) async throws -> Data? {
+        var query = item(server)
+        query[kSecReturnData as String] = true
         let cfQuery = query as CFDictionary
 
         return try await withCheckedThrowingContinuation { continuation in
@@ -136,15 +167,11 @@ final class KeychainCredentialStore {
 
                 Task { @MainActor in
                     if status == errSecSuccess {
-                        guard let data = result as? Data,
-                              let credentials = try? JSONDecoder().decode([String: String].self, from: data),
-                              let username = credentials["username"],
-                              let password = credentials["password"] else {
+                        guard let data = result as? Data else {
                             continuation.resume(throwing: KeychainError.unexpectedData)
                             return
                         }
-                        logger.info("Retrieved credentials for \(server)")
-                        continuation.resume(returning: (username, password))
+                        continuation.resume(returning: data)
                     } else if status == errSecUserCanceled {
                         continuation.resume(throwing: KeychainError.userCancelled)
                     } else if status == errSecAuthFailed {
@@ -162,37 +189,22 @@ final class KeychainCredentialStore {
     // MARK: - Delete
 
     /// Delete stored credentials for a server
-    func delete(server: String) throws {
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: server,
-        ]
-
-        let status = SecItemDelete(query as CFDictionary)
-        if status != errSecSuccess && status != errSecItemNotFound {
-            logger.error("Failed to delete credentials for \(server): \(status)")
+    func delete(_ server: String) throws {
+        let status = SecItemDelete(item(server) as CFDictionary)
+        guard status == errSecSuccess || status == errSecItemNotFound else {
             throw KeychainError.deleteFailed(status)
         }
-
-        logger.info("Deleted credentials for \(server)")
     }
 
-    // MARK: - Check Existence
-
-    /// Check if credentials exist for a server (without requiring authentication)
-    func hasCredential(server: String) -> Bool {
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: server,
-            kSecUseAuthenticationUI as String: kSecUseAuthenticationUISkip,
-        ]
-
-        var result: AnyObject?
-        let status = SecItemCopyMatching(query as CFDictionary, &result)
-
-        // errSecInteractionNotAllowed means item exists but requires auth
-        return status == errSecSuccess || status == errSecInteractionNotAllowed
+    func contains(_ server: String) throws -> Bool {
+        var query = item(server)
+        query[kSecReturnAttributes as String] = true
+        var attributes: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &attributes)
+        switch status {
+        case errSecSuccess: return true
+        case errSecItemNotFound: return false
+        default: throw KeychainError.retrieveFailed(status)
+        }
     }
 }

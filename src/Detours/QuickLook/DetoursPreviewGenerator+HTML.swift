@@ -117,7 +117,7 @@ extension DetoursPreviewGenerator {
                 runtimeAssets: .markdown
             ),
             toolbar: """
-            <label class="view-toggle" id="markdown-rendered-toggle" for="markdown-view-rendered">Rendered</label>
+            <label class="view-toggle" id="markdown-rendered-toggle" for="markdown-view-rendered">Formatted</label>
             <label class="view-toggle" id="markdown-source-toggle" for="markdown-view-source">Source</label>
             <span class="preview-hint">\(request.wrapLines ? "Wrapped" : "Not wrapped") &middot; \u{2325}W</span>
             """,
@@ -158,7 +158,7 @@ extension DetoursPreviewGenerator {
                 allowsFrames: true
             ),
             toolbar: """
-            <label class="view-toggle" id="html-rendered-toggle" for="html-view-rendered">Rendered</label>
+            <label class="view-toggle" id="html-rendered-toggle" for="html-view-rendered">Formatted</label>
             <label class="view-toggle" id="html-source-toggle" for="html-view-source">Source</label>
             <span class="preview-hint">Scripts, links, and external resources disabled</span>
             """,
@@ -167,7 +167,7 @@ extension DetoursPreviewGenerator {
             <template id="html-source-payload">\(Self.escapeHTML(source))</template>
             <div id="rendered-html" class="html-rendered">
             <iframe id="rendered-html-frame" class="html-render-frame" sandbox referrerpolicy="no-referrer" title="Rendered preview of \(Self.escapeHTML(request.displayName))"></iframe>
-            <div id="html-render-failure" class="warning" hidden>Detours could not create a safe rendered preview. The source view remains available.</div>
+            <div id="html-render-failure" class="warning" hidden>Detours couldn’t safely display this web page. Choose Source to see the text.</div>
             </div>
             <div id="html-source-preview" class="source-lines">
             \(sourceRows)
@@ -273,6 +273,6 @@ extension DetoursPreviewGenerator {
 
     func lossyWarning(_ lossyDecode: Bool) -> String {
         guard lossyDecode else { return "" }
-        return "<div class=\"warning\">This file was decoded lossily. Some invalid text bytes were replaced.</div>"
+        return "<div class=\"warning\">Detours couldn’t display some characters. Check the file in a text editor.</div>"
     }
 }

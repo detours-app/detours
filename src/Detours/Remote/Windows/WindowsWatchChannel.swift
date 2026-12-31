@@ -10,16 +10,15 @@ enum WindowsWatchChannelError: Error, Equatable, LocalizedError {
         switch self {
         case .missingChannel:
             return "Windows watch channel is not available."
-        case .invalidFrame(let message), .remoteError(let message):
-            return message
+        case .invalidFrame:
+            return "The server sent an unexpected folder update."
+        case .remoteError:
+            return "Windows couldn’t watch this folder for changes. Refresh it to see the latest files."
         }
     }
 }
 
-/// Multiplexes one watcher process per watch. Windows OpenSSH does not reliably deliver a
-/// second stdin frame to a long-lived process, so rather than registering many watches on a
-/// single dispatcher we run an independent process per watch (each keyed by its watch id) and
-/// fan their event streams back through this actor.
+/// Each watch has its own event stream and acknowledges heartbeats over the same SSH pipe.
 actor WindowsWatchChannel {
     private struct Request: Encodable {
         let id: UInt64
@@ -54,10 +53,6 @@ actor WindowsWatchChannel {
 
     private let hostID: UUID
     private let transportFactory: @Sendable () -> any PowerShellChannelTransport
-    /// Kills a watcher PowerShell on the host by PID. A watcher whose ssh is torn down does not
-    /// notice it (Windows sshd keeps its stdin/stdout alive, so neither EOF nor a failed write
-    /// ever fires), so the only reliable teardown is an explicit kill over a fresh command.
-    private let watcherKiller: (@Sendable (Int) async -> Void)?
     private var watchers: [UUID: WatchEntry] = [:]
     private var registrations: [UUID: Registration] = [:]
     private var workerEpoch = UUID()
@@ -82,17 +77,11 @@ actor WindowsWatchChannel {
                 responseTimeout: nil
             )
         }
-        self.watcherKiller = { pid in
-            await Self.killRemoteProcess(
-                pid: pid, sshTarget: sshTarget, controlDirectory: controlDirectory, hostTrust: hostTrust
-            )
-        }
     }
 
     init(hostID: UUID, transportFactory: @escaping @Sendable () -> any PowerShellChannelTransport) {
         self.hostID = hostID
         self.transportFactory = transportFactory
-        self.watcherKiller = nil
     }
 
     func watch(
@@ -151,7 +140,6 @@ actor WindowsWatchChannel {
         forgetEvents(for: watch.id)
         entry.readTask.cancel()
         await entry.transport.stop()
-        if let pid = entry.watcherPID { await watcherKiller?(pid) }
     }
 
     func stop() async {
@@ -167,6 +155,10 @@ actor WindowsWatchChannel {
         }
     }
 
+    #if DEBUG
+    func workerPIDsForTesting() -> [Int] { watchers.values.compactMap(\.watcherPID) }
+    #endif
+
     func invalidateWorkers() async {
         workerEpoch = UUID()
         let pending = Array(pendingWorkers.values)
@@ -174,11 +166,10 @@ actor WindowsWatchChannel {
         let current = watchers
         watchers.removeAll()
         recentEventTimestamps.removeAll()
-        for entry in pending { await entry.transport.stop() }
-        for (_, entry) in current {
-            entry.readTask.cancel()
-            await entry.transport.stop()
-            if let pid = entry.watcherPID { await watcherKiller?(pid) }
+        for entry in current.values { entry.readTask.cancel() }
+        await withTaskGroup(of: Void.self) { group in
+            for entry in pending { group.addTask { await entry.transport.stop() } }
+            for entry in current.values { group.addTask { await entry.transport.stop() } }
         }
     }
 
@@ -192,9 +183,7 @@ actor WindowsWatchChannel {
                 case "event":
                     deliverEvent(watchID: watchID, nativePath: response.path)
                 case "heartbeat":
-                    // Keepalive only: it keeps a quiet directory's stream from tripping the
-                    // read timeout, but is not a user-visible change.
-                    continue
+                    try await transport.sendFrame(Data(repeating: 0, count: 4))
                 case "error":
                     handleWatchDropped(watchID)
                     return
@@ -225,51 +214,10 @@ actor WindowsWatchChannel {
     private func handleWatchDropped(_ watchID: UUID) {
         guard let entry = watchers.removeValue(forKey: watchID) else { return }
         forgetEvents(for: watchID)
-        let killer = watcherKiller
-        Task {
-            await entry.transport.stop()
-            if let pid = entry.watcherPID { await killer?(pid) }
-        }
+        Task { await entry.transport.stop() }
         // Surface the drop as a change so the file list reloads and re-arms its watch rather
         // than leaving a stale record that blocks re-watching the directory.
         entry.onChange(entry.location)
-    }
-
-    /// Kills a remote watcher by PID over a fresh ssh command (the command path works even when
-    /// the watcher's own connection is wedged). Bounded and off-actor so it can never stall.
-    private static func killRemoteProcess(
-        pid: Int,
-        sshTarget: String,
-        controlDirectory: URL,
-        hostTrust: SSHHostTrust
-    ) async {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/ssh")
-        process.arguments = [
-            "-o", "ControlMaster=auto",
-            "-o", "ControlPath=\(controlDirectory.path)/%C",
-            "-o", "ControlPersist=300",
-        ] + hostTrust.sshArguments + [
-            sshTarget, "powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
-            "Stop-Process -Id \(pid) -Force -ErrorAction SilentlyContinue",
-        ]
-        let worker = RemoteProcessWorker(process: process)
-        do {
-            try await worker.perform { worker in
-                try hostTrust.prepareKnownHostsFile()
-                try worker.start()
-                worker.closeInput()
-                let deadline = ContinuousClock.now.advanced(by: .seconds(10))
-                while !(try worker.read(maximumBytes: 4096, timeout: ContinuousClock.now.duration(to: deadline))).isEmpty {}
-                guard try worker.waitForExit(timeout: ContinuousClock.now.duration(to: deadline)) == 0 else {
-                    worker.finishDiagnostics()
-                    throw RemoteTransferError.processFailed(worker.diagnostics)
-                }
-            }
-        } catch {
-            Logger(subsystem: "com.detours", category: "remote-watch")
-                .error("Remote watcher retirement failed: \(error.localizedDescription, privacy: .public)")
-        }
     }
 
     private func forgetEvents(for watchID: UUID) {
@@ -278,13 +226,7 @@ actor WindowsWatchChannel {
 
     static let dispatcherBase64 = dispatcherScript.utf16LittleEndianData.base64EncodedString()
 
-    private static let dispatcherScript = #"""
-    $ErrorActionPreference = 'Stop'
-    [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
-    $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
-    $stdinStream = [Console]::OpenStandardInput()
-    $stdoutStream = [Console]::OpenStandardOutput()
-
+    private static let dispatcherScript = PowerShellChannel.standardStreams + "\n" + #"""
     function Read-Exact([int]$Count) {
         $buffer = [byte[]]::new($Count)
         $offset = 0
@@ -308,8 +250,6 @@ actor WindowsWatchChannel {
         $stdoutStream.Flush()
     }
 
-    # One watch per process: read the single registration frame, then stream events. Later
-    # stdin frames are never expected, sidestepping the unreliable second-frame delivery.
     $lengthBytes = Read-Exact 4
     if ($null -eq $lengthBytes) { return }
     if ([System.BitConverter]::IsLittleEndian) { [array]::Reverse($lengthBytes) }
@@ -332,12 +272,17 @@ actor WindowsWatchChannel {
         return
     }
 
-    # Watch stdin asynchronously: when the SSH session drops, the read completes at EOF and the
-    # process exits at once, instead of lingering on the host until a heartbeat write fails.
-    $stdinProbe = [byte[]]::new(1)
-    $stdinRead = $stdinStream.ReadAsync($stdinProbe, 0, 1)
+    # Native reads see EOF even while PowerShell is waiting for file events.
+    # A timeout also covers an orphaned SSH client whose pipe remains open.
+    $ack = [DetoursStandardStreams]::Next($stdinStream, $true)
+    $lastAck = [DateTime]::UtcNow
     $lastHeartbeat = [DateTime]::UtcNow
-    while (-not $stdinRead.IsCompleted) {
+    while (([DateTime]::UtcNow - $lastAck).TotalSeconds -lt 30) {
+        if ($ack.IsCompleted) {
+            if ($ack.IsFaulted -or $ack.IsCanceled) { break }
+            $lastAck = [DateTime]::UtcNow
+            $ack = [DetoursStandardStreams]::Next($stdinStream, $true)
+        }
         $eventRecord = Wait-Event -Timeout 1
         if ($null -ne $eventRecord) {
             $eventPath = $eventRecord.SourceEventArgs.FullPath

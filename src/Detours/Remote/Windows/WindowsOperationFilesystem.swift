@@ -76,6 +76,8 @@ extension WindowsOperationScripts {
                 // CreationTime: https://learn.microsoft.com/dotnet/api/system.io.filesysteminfo.creationtime
                 if (changed) bytes.Write(basic, 0, 8);
                 bytes.Write(basic, 16, changed ? 16 : 8);
+                // The archive flag tracks backup state and may change on move.
+                if (!changed) basic[32] &= 0xDF;
                 bytes.Write(basic, 32, 4);
                 bytes.Write(standard, 8, 8);
                 return Convert.ToBase64String(bytes.ToArray());
@@ -108,6 +110,16 @@ extension WindowsOperationScripts {
                 version = Version(basic, standard, true), contentVersion = Version(basic, standard, false),
                 linkTarget = link ? LinkTarget(handle) : null
             };
+        }
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern uint GetShortPathName(string path, StringBuilder result, uint capacity);
+        public static void CheckTransferPath(string path) {
+            if (path.Length < 260) return;
+            var result = new StringBuilder(32768);
+            if (GetShortPathName(path, result, (uint)result.Capacity) == 0)
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+            if (result.ToString().StartsWith(@"\\?\") ? result.Length >= 264 : result.Length >= 260)
+                throw new Win32Exception(206);
         }
         public static Observation Observe(string path) {
             using (SafeFileHandle handle = Open(path, 0x80, 7)) { return Observe(handle); }
@@ -355,7 +367,15 @@ extension WindowsOperationScripts {
                 throw new IOException("Operation object changed.");
         }
         public static Observation MoveExclusive(string source, string target, string volume, string id, string version) {
-            return LinkOrMove(source, target, volume, id, version, 10);
+            Observation moved = LinkOrMove(source, target, volume, id, version, 10);
+            // NTFS may set FILE_ATTRIBUTE_ARCHIVE only when the rename handle closes.
+            // Accept that single added bit, never a change to read-only or any other field.
+            byte[] expected = Convert.FromBase64String(moved.version);
+            if (moved.kind != "file" || (expected[24] & 0x20) != 0) return moved;
+            Observation closed = Observe(target);
+            if (closed.version != moved.version) expected[24] |= 0x20;
+            Require(closed, volume, id, Convert.ToBase64String(expected));
+            return closed;
         }
         public static Observation CreateArchiveHardLink(string source, string target, string volume, string id, string version) {
             return LinkOrMove(source, target, volume, id, version, 11);

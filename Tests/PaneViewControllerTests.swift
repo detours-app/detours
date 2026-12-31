@@ -255,6 +255,28 @@ final class PaneViewControllerTests: XCTestCase {
         XCTAssertEqual(pane.selectedTab?.iCloudListingMode, .sharedTopLevel)
     }
 
+    func testNarrowPathKeepsTheCurrentFolderAndItsURL() throws {
+        let pane = PaneViewController()
+        pane.loadViewIfNeeded()
+        let tab = try XCTUnwrap(pane.selectedTab)
+        let leaf = String(repeating: "long", count: 40) + "-end"
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let folder = root.appendingPathComponent(leaf)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let path = folder.path
+        let host = RemoteHost(displayName: "Server", sshTarget: "devtest")
+        for location in [Location.local(URL(fileURLWithPath: path)), .remote(hostID: host.id, path: path)] {
+            if case .remote = location { tab.showPendingRemoteHost(host, path: path) } else { tab.navigate(to: folder) }
+            for width in [90, 300] {
+                pane.pathControl.frame.size.width = CGFloat(width)
+                pane.updatePathControl()
+                XCTAssertEqual(pane.pathControl.pathItems.last?.title, leaf)
+                XCTAssertEqual(pane.pathItemURLs.last.flatMap { $0 }?.lastPathComponent, leaf)
+            }
+        }
+    }
+
     func testRemoteHostAppearsAsFirstBreadcrumbSegment() {
         let pane = PaneViewController()
         pane.loadViewIfNeeded()

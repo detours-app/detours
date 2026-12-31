@@ -37,11 +37,11 @@ enum ArchiveFormat: String, CaseIterable, Codable {
 
     var description: String {
         switch self {
-        case .zip: return "Universal format. Compatible with all systems."
-        case .sevenZ: return "Best compression ratio."
-        case .tarGz: return "Standard Unix archive. Good compression speed. No encryption."
-        case .tarBz2: return "Better compression ratio than gzip. Slower. No encryption."
-        case .tarXz: return "Best compression for tar archives. Slowest. No encryption."
+        case .zip: return "Works with most archive apps."
+        case .sevenZ: return "Often makes smaller archives."
+        case .tarGz: return "Fast. No password protection."
+        case .tarBz2: return "Can make smaller archives than TAR.GZ but takes longer. No password protection."
+        case .tarXz: return "Often makes the smallest TAR archives but takes the longest. No password protection."
         case .rar: return "Extraction only."
         }
     }
@@ -59,7 +59,7 @@ enum ArchiveFormat: String, CaseIterable, Codable {
         case .sevenZ: return [.sevenZip]
         case .tarGz: return [.tar]
         case .tarBz2: return [.tar]
-        case .tarXz: return [.tar, .xz]
+        case .tarXz: return [.tar]
         case .rar: return []
         }
     }
@@ -88,16 +88,14 @@ enum ArchiveFormat: String, CaseIterable, Codable {
 }
 
 enum ArchivePasswordValidation {
-    static let zipByteLimit = 80
-    static let zipByteLimitMessage = "ZIP passwords are limited to 80 UTF-8 bytes"
+    static let zipByteLimitMessage = ZipProtection.legacyLimit
 
-    static func errorMessage(for password: String, format: ArchiveFormat) -> String? {
-        guard format == .zip, password.utf8.count > zipByteLimit else { return nil }
-        return zipByteLimitMessage
+    static func errorMessage(for password: String, format: ArchiveFormat, protection: ZipProtection = .strong) -> String? {
+        format == .zip ? protection.validationMessage(for: password) : nil
     }
 
-    static func validate(_ password: String, format: ArchiveFormat) throws {
-        if let message = errorMessage(for: password, format: format) {
+    static func validate(_ password: String, format: ArchiveFormat, protection: ZipProtection = .strong) throws {
+        if let message = errorMessage(for: password, format: format, protection: protection) {
             throw FileOperationError.archivePasswordInvalid(message)
         }
     }
@@ -110,7 +108,6 @@ enum CompressionTool: String {
     case tar
     case gzip
     case bzip2
-    case xz
     case ditto
 
     var path: String {
@@ -118,13 +115,17 @@ enum CompressionTool: String {
         case .zip: return "/usr/bin/zip"
         case .unzip: return "/usr/bin/unzip"
         case .sevenZip:
-            return ["/opt/homebrew/bin/7z", "/opt/homebrew/bin/7zz"]
-                .first(where: { FileManager.default.isExecutableFile(atPath: $0) })
-                ?? "/opt/homebrew/bin/7z"
+            #if DEBUG
+            if Bundle.main.bundleURL.pathExtension != "app" {
+                return URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+                    .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+                    .appendingPathComponent(".build/app/Detours.app/Contents/MacOS/7zz").path
+            }
+            #endif
+            return Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/7zz").path
         case .tar: return "/usr/bin/tar"
         case .gzip: return "/usr/bin/gzip"
         case .bzip2: return "/usr/bin/bzip2"
-        case .xz: return "/opt/homebrew/bin/xz"
         case .ditto: return "/usr/bin/ditto"
         }
     }
@@ -137,7 +138,6 @@ enum CompressionTool: String {
         case .tar: return "tar"
         case .gzip: return "gzip"
         case .bzip2: return "bzip2"
-        case .xz: return "xz"
         case .ditto: return "ditto"
         }
     }

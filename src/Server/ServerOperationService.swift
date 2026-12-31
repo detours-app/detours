@@ -31,6 +31,12 @@ struct ServerOperationService: Sendable {
         try reconcile(readSnapshot(identity))
     }
 
+    // Only a client status query may finish abandoned work. A mutation checks
+    // cancellation under its own lock and replays an existing receipt unchanged.
+    func reportedStatus(_ identity: OperationRequestIdentity) throws -> OperationJournal.Snapshot {
+        try reconcile(journal.finishCancelledPreparation(readSnapshot(identity)))
+    }
+
     private func readSnapshot(_ identity: OperationRequestIdentity) throws -> OperationJournal.Snapshot {
         try validate(identity)
         let snapshot = try journal.read(identity.id)
@@ -212,11 +218,16 @@ struct ServerOperationService: Sendable {
                 try output.write(contentsOf: chunk)
                 try report(received)
             }
-            guard received == expected.byteCount else { throw OperationContractError.invalidReceipt }
+            guard received == expected.byteCount else { throw OperationContractError.incompleteTransfer }
             try input.copyMetadata(to: output)
             try output.synchronize()
             try output.close()
             outputOpen = false
+            if case .sourceFile = input {
+                // Native copies already preserved the original mode and timestamps.
+            } else if let modified = intent.copiedFileDate {
+                try workspace.applyMetadata(named: payloadName, mode: 0o600, modified: modified)
+            }
             let observation = try workspace.directory.proveFile(payloadName) { hashed in
                 guard try !journal.cancellationRequested(intent.id) else { throw OperationContractError.cancelled }
                 try report(received + hashed)

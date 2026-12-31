@@ -25,6 +25,7 @@ extension QuickNavView {
         spotlightSearch.cancel()
         scopedSearchTask?.cancel()
         remoteSearchTask?.cancel()
+        remoteSearchNotice = nil
         scopedSearchInFlight = false
         spotlightInFlight = false
         guard session.mode == .files else {
@@ -174,6 +175,7 @@ extension QuickNavView {
     /// search. Local Spotlight / scoped walk are never used here.
     func performRemoteSearch(_ newQuery: String) {
         remoteSearchTask?.cancel()
+        remoteSearchNotice = nil
         let generation = session.generation
 
         guard !isDisconnectedRemote, let host = remoteHost, let provider = remoteProvider else {
@@ -238,8 +240,14 @@ extension QuickNavView {
             } catch {
                 guard session.generation == generation, session.mode == .files else { return }
                 remoteSearchInFlight = false
+                FileProblem.log(String(reflecting: error))
+                let folder = remoteSearchRoot?.lastPathComponent ?? "this folder"
+                if case RemoteFileProviderError.explanation(let reason) = error {
+                    remoteSearchNotice = reason
+                } else {
+                    remoteSearchNotice = "Couldn’t search “\(folder)”. Reconnect and try again."
+                }
                 updateRemoteMergedResults()
-                FileOperationQueue.shared.presentError(error)
             }
         }
     }

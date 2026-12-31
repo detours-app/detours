@@ -66,7 +66,7 @@ extension WindowsOperationScripts {
                 if ($entry.observation.kind -ne 'directory') { continue }
                 $relative = [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($entry.relativePath))
                 $origin = $entry.sourcePath
-                $target = Join-Path $Context.record.windowsWorkspacePath 'payload'
+                $target = [IO.Path]::Combine($Context.record.windowsWorkspacePath, 'payload')
                 if ($relative.Length -gt 0) { $target = Join-Path $target $relative }
                 $name = if ($relative.Length -eq 0) { 'payload' } else { 'payload/' + $relative }
                 $encoded = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($name))
@@ -74,7 +74,7 @@ extension WindowsOperationScripts {
                 if ($owned.Count -ne 1) { throw 'Directory metadata ownership is missing.' }
                 [DetoursOperationFiles]::CopyDirectoryMetadata($origin, $target, $owned[0].identity.volume, $owned[0].identity.object)
             }
-            $payload = Join-Path $Context.record.windowsWorkspacePath 'payload'
+            $payload = [IO.Path]::Combine($Context.record.windowsWorkspacePath, 'payload')
             $prepared = Get-WindowsTreeProof $payload
             $after = Get-WindowsTreeProof $Source
             Assert-WindowsTreeMovement $manifest $after
@@ -124,6 +124,7 @@ extension WindowsOperationScripts {
                 while (($count = $sourceStream.Read($buffer, 0, $buffer.Length)) -gt 0) {
                     Assert-WindowsOperationActive $Context
                     $output.Write($buffer, 0, $count)
+                    Add-WindowsCopyProgress $Context $count
                 }
                 $output.Flush($true)
             } finally { $output.Dispose() }

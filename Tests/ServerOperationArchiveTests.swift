@@ -226,10 +226,10 @@ final class ServerOperationArchiveTests: XCTestCase {
         defer { fixture.cleanup() }
         _ = try await fixture.service.accept(fixture.identity, intent: fixture.intent)
         do {
-            _ = try await fixture.service.prepareArchive(fixture.identity, password: String(repeating: "a", count: 81))
+            _ = try await fixture.service.prepareArchive(fixture.identity, password: String(repeating: "a", count: 100))
             XCTFail("ZIP password limit was bypassed")
         } catch {
-            XCTAssertEqual(error as? ArchiveOperationsError, .invalidPassword("ZIP passwords are limited to 80 UTF-8 bytes"))
+            XCTAssertEqual(error as? ArchiveOperationsError, .invalidPassword(ZipProtection.strongLimit))
         }
         XCTAssertNil(try fixture.service.status(fixture.identity).workspace)
         XCTAssertFalse(FileManager.default.fileExists(atPath: fixture.destination.path))

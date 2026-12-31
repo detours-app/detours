@@ -58,8 +58,7 @@ class BaseUITest: XCTestCase {
 
         // Launch the installed app targeted by the UI test runner.
         app = DetoursUITestApp.make()
-        app.launchEnvironment["DETOURS_UI_TEST_ROOT"] = uiTestRootURL.path
-        app.launchEnvironment["DETOURS_UI_TEST_CONTROL_ROOT"] = uiTestControlRootURL.path
+        configureTestFolders(for: app, root: uiTestRootURL, control: uiTestControlRootURL)
         configureLaunchEnvironment(&app.launchEnvironment)
         app.launch()
         let window = app.windows.firstMatch

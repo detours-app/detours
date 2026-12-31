@@ -8,7 +8,8 @@ extension FileListViewController {
         guard !locations.isEmpty else { return }
         guard let window = view.window else { return }
 
-        let controller = ArchiveWindowController(sourceURLs: displayURLs) { [weak self] model in
+        let local = locations.allSatisfy { if case .local = $0 { return true }; return false }
+        let controller = ArchiveWindowController(sourceURLs: displayURLs, local: local) { [weak self] model in
             guard let self else { return }
             let password = model.includePassword && model.format.supportsPassword && !model.password.isEmpty ? model.password : nil
 
@@ -22,6 +23,7 @@ extension FileListViewController {
                             format: model.format,
                             archiveName: model.archiveName,
                             password: password,
+                            protection: model.selectedProtection,
                             undoManager: self.undoManager
                         )
                     }
@@ -108,7 +110,7 @@ extension FileListViewController {
 }
 
 @MainActor
-private final class ArchivePasswordSheet: NSObject {
+final class ArchivePasswordSheet: NSObject {
     private let archive: Location
     private let completion: (String) -> Void
     private let alert = NSAlert()
@@ -141,6 +143,7 @@ private final class ArchivePasswordSheet: NSObject {
         accessory.addSubview(passwordField)
         accessory.addSubview(validationLabel)
         alert.accessoryView = accessory
+        alert.window.initialFirstResponder = passwordField
     }
 
     func present(from window: NSWindow) {
@@ -156,7 +159,6 @@ private final class ArchivePasswordSheet: NSObject {
         extractButton.setAccessibilityIdentifier("archiveExtractionConfirmButton")
         extractButton.target = self
         extractButton.action = #selector(submit)
-        alert.window.initialFirstResponder = passwordField
     }
 
     @objc private func submit() {
@@ -165,12 +167,6 @@ private final class ArchivePasswordSheet: NSObject {
             validationLabel.stringValue = "Enter a password"
             return
         }
-        if ArchiveFormat.detect(from: URL(fileURLWithPath: archive.path)) == .zip,
-           let message = ArchivePasswordValidation.errorMessage(for: password, format: .zip) {
-            validationLabel.stringValue = message
-            return
-        }
-
         submittedPassword = password
         guard let parent = alert.window.sheetParent else { return }
         parent.endSheet(alert.window, returnCode: .alertFirstButtonReturn)

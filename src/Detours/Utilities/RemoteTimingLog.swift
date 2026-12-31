@@ -13,11 +13,11 @@ enum RemoteTimingLog {
     private static let logger = Logger(subsystem: "com.detours", category: "remote-timing")
 
     static func mark(_ stage: String, _ detail: String = "") {
-        logger.debug("\(stage, privacy: .public) \(detail, privacy: .public)")
+        logger.debug("\(stage, privacy: .private) \(detail, privacy: .private)")
     }
 
     static func mark(_ stage: String, since start: Timestamp, _ detail: String = "") {
-        logger.debug("\(stage, privacy: .public) ms=\(start.elapsedMilliseconds, privacy: .public) \(detail, privacy: .public)")
+        logger.debug("\(stage, privacy: .private) ms=\(start.elapsedMilliseconds, privacy: .private) \(detail, privacy: .private)")
     }
 
     /// One line per user-initiated refresh, kept at notice level so the total is
@@ -25,7 +25,7 @@ enum RemoteTimingLog {
     /// stages costs enough to distort the very timings being measured, so the
     /// headline number has to survive on its own.
     static func total(_ stage: String, since start: Timestamp, _ detail: String = "") {
-        logger.notice("\(stage, privacy: .public) ms=\(start.elapsedMilliseconds, privacy: .public) \(detail, privacy: .public)")
+        logger.notice("\(stage, privacy: .private) ms=\(start.elapsedMilliseconds, privacy: .private) \(detail, privacy: .private)")
     }
 
     static func start() -> Timestamp {

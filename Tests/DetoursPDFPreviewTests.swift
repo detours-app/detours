@@ -1,5 +1,6 @@
 import AppKit
 import PDFKit
+@preconcurrency import WebKit
 import XCTest
 @testable import Detours
 
@@ -251,6 +252,67 @@ final class DetoursPDFPreviewTests: XCTestCase {
         XCTAssertNil(preview.pdfView.document)
     }
 
+    func testFailedPreviewClearsOldContentAndKeepsArrowNavigation() async throws {
+        let directory = try createTempDirectory()
+        defer { cleanupTempDirectory(directory) }
+        let valid = try makeDocument(in: directory)
+        let preview = DetoursPreviewWindowController(theme: .dark, frameAutosaveName: UUID().uuidString)
+        defer { preview.close(notifyingDelegate: false) }
+        let delegate = RecordingPreviewDelegate()
+        preview.previewDelegate = delegate
+        let failures: [Error] = [
+            FileItemOpeningError.permissionDenied("local.txt"),
+            RemoteFileProviderError.invalidResponse("Permission denied on the server."),
+            PowerShellChannelError.remoteError("WIN|5|locked-file.txt|Access denied")
+        ]
+        for error in failures {
+            preview.update(previewURL: valid, title: valid.lastPathComponent, theme: .dark)
+            XCTAssertNil(preview.failureForTesting)
+            XCTAssertTrue(preview.showsLoadedContent)
+            preview.beginLoading(title: "locked-file.txt")
+            XCTAssertTrue(preview.showsLoadedContent)
+            XCTAssertEqual(preview.window?.title, valid.lastPathComponent)
+            try await Task.sleep(for: .seconds(DetoursPreviewWindowController.spinnerDelay + 0.25))
+            XCTAssertTrue(preview.isShowingSpinner)
+            XCTAssertFalse(preview.showsLoadedContent)
+            XCTAssertEqual(preview.window?.title, "locked-file.txt")
+            preview.showFailure(error.localizedDescription)
+            XCTAssertEqual(preview.failureForTesting, error.localizedDescription)
+            XCTAssertFalse(preview.isShowingSpinner)
+            XCTAssertFalse(preview.showsLoadedContent)
+            XCTAssertTrue(preview.handleKeyDown(try key(.down)))
+        }
+        XCTAssertEqual(delegate.moves, [true, true, true])
+    }
+
+    func testDamagedPDFKeepsPreviewAndArrowNavigation() async throws {
+        let directory = try createTempDirectory()
+        defer { cleanupTempDirectory(directory) }
+        let valid = try makeDocument(in: directory)
+        let damaged = try createTestFile(in: directory, name: "broken.pdf", content: "invalid")
+        let preview = DetoursPreviewWindowController(theme: .dark, frameAutosaveName: UUID().uuidString)
+        defer { preview.close(notifyingDelegate: false) }
+        let delegate = RecordingPreviewDelegate()
+        preview.previewDelegate = delegate
+        preview.present(previewURL: valid, title: valid.lastPathComponent, theme: .dark)
+        let window = try XCTUnwrap(preview.window)
+        preview.update(previewURL: damaged, title: damaged.lastPathComponent, theme: .dark)
+        let page = preview.loadingPreviewWebViewForTesting
+        for _ in 0..<100 where preview.visiblePreviewWebViewForTesting !== page {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        XCTAssertTrue(preview.visiblePreviewWebViewForTesting === page)
+        let text = try await page.evaluateJavaScript("document.body.innerText") as? String
+        XCTAssertTrue(try XCTUnwrap(text).contains("broken.pdf"))
+        XCTAssertTrue(try XCTUnwrap(text).contains("This PDF is damaged or is not a PDF."))
+        XCTAssertTrue(window.isVisible)
+        XCTAssertTrue(preview.handleKeyDown(try key(.down)))
+        XCTAssertEqual(delegate.moves, [true])
+        preview.update(previewURL: valid, title: valid.lastPathComponent, theme: .dark)
+        XCTAssertTrue(window === preview.window)
+        XCTAssertTrue(window.firstResponder is PDFView)
+    }
+
     func testUnreadablePDFThrowsWithoutReplacingCurrentDocument() throws {
         let directory = try createTempDirectory()
         defer { cleanupTempDirectory(directory) }
@@ -372,6 +434,39 @@ final class DetoursPDFPreviewTests: XCTestCase {
         XCTAssertTrue((preview.window?.firstResponder as? PDFView)?.document?.documentURL == other)
         XCTAssertTrue(preview.handleKeyDown(try key(.down)))
         XCTAssertEqual(delegate.moves, [true])
+    }
+
+    func testReturningToCachedPDFRestoresPageNavigationOnlyAfterTab() throws {
+        let directory = try createTempDirectory()
+        defer { cleanupTempDirectory(directory) }
+        let source = try makeDocument(in: directory, pageCount: 3)
+        let other = try makeDocument(in: directory, name: "other.pdf")
+        let preview = DetoursPreviewWindowController(theme: .dark, frameAutosaveName: UUID().uuidString)
+        defer { preview.close(notifyingDelegate: false) }
+        preview.present(previewURL: source, title: source.lastPathComponent, theme: .dark)
+        let original = try XCTUnwrap(preview.window?.firstResponder as? PDFView)
+        let document = try XCTUnwrap(original.document)
+        XCTAssertTrue(preview.handleKeyDown(try key(.tab)))
+        XCTAssertTrue(preview.handleKeyDown(try key(.down)))
+        XCTAssertTrue(original.currentPage === document.page(at: 1))
+        XCTAssertNotNil(preview.pageFocusRingFrameForTesting)
+
+        preview.update(previewURL: other, title: other.lastPathComponent, theme: .dark)
+        XCTAssertTrue(preview.handleKeyDown(try key(.tab)))
+        XCTAssertTrue(preview.isNavigatingPDFPages)
+        preview.update(previewURL: source, title: source.lastPathComponent, theme: .dark)
+        XCTAssertTrue(preview.window?.firstResponder === original)
+        XCTAssertTrue(original.currentPage === document.page(at: 0))
+        XCTAssertFalse(preview.isNavigatingPDFPages)
+        XCTAssertNil(preview.pageFocusRingFrameForTesting)
+
+        XCTAssertTrue(preview.handleKeyDown(try key(.tab, modifiers: .shift)))
+        let list = try XCTUnwrap(preview.window?.firstResponder as? NSCollectionView)
+        XCTAssertTrue(preview.handleKeyDown(try key(.down)))
+        XCTAssertTrue(original.currentPage === document.page(at: 1))
+        let ring = try XCTUnwrap(preview.pageFocusRingFrameForTesting)
+        let second = try XCTUnwrap(list.layoutAttributesForItem(at: IndexPath(item: 1, section: 0)))
+        XCTAssertTrue(ring.intersects(second.frame))
     }
 
     func testTabLeavesSinglePagePDFMovingThroughFiles() throws {

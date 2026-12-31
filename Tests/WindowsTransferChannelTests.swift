@@ -174,8 +174,6 @@ final class WindowsTransferChannelTests: XCTestCase {
         let partial = RemoteTransferChannel.partialURL(for: destination)
         // First SFTP attempt is truncated (2 of 4 bytes), the retry is complete.
         let sftp = PartialScriptedSFTP(byteCounts: [2, 4])
-        // Threshold 0 keeps a failed download from falling through to the PowerShell path,
-        // so the partial-file cleanup is observable directly.
         let transfer = WindowsTransferChannel(
             powerShellChannel: PowerShellChannel(transport: TransferScriptTransport(responses: [:])),
             sftpClient: sftp,
@@ -186,8 +184,8 @@ final class WindowsTransferChannelTests: XCTestCase {
         do {
             try await transfer.download(remotePath: "C:\\f.bin", expectedByteCount: 4, to: destination)
             XCTFail("Expected the truncated download to fail")
-        } catch {
-            // expected
+        } catch let error as WindowsTransferError {
+            XCTAssertEqual(error, .byteCountMismatch(expected: 4, actual: 2))
         }
         XCTAssertFalse(FileManager.default.fileExists(atPath: partial.path), "partial must be cleaned up")
         XCTAssertFalse(FileManager.default.fileExists(atPath: destination.path), "no corrupt file at destination")

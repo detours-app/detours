@@ -24,6 +24,7 @@ func setupMainMenu(target: AppDelegate) {
     mainMenu.addItem(appMenuItem)
 
     appMenu.addItem(withTitle: "About Detours", action: #selector(AppDelegate.showAbout(_:)), keyEquivalent: "")
+    appMenu.addItem(withTitle: "Check for Updates...", action: #selector(AppDelegate.checkForUpdates(_:)), keyEquivalent: "")
     appMenu.addItem(NSMenuItem.separator())
 
     let prefsItem = NSMenuItem(title: "Preferences...", action: #selector(AppDelegate.showPreferences(_:)), keyEquivalent: ",")
@@ -73,7 +74,7 @@ func setupMainMenu(target: AppDelegate) {
     fileMenu.addItem(NSMenuItem.separator())
 
     let addRemoteHostItem = createDynamicMenuItem(
-        title: "Add Remote Host...",
+        title: "Add SSH Server...",
         action: #selector(AppDelegate.addRemoteHost(_:)),
         shortcutAction: .connectToServer,
         target: target
@@ -190,6 +191,11 @@ func setupMainMenu(target: AppDelegate) {
     )
     filterItem.image = NSImage(systemSymbolName: "line.3.horizontal.decrease.circle", accessibilityDescription: nil)
     editMenu.addItem(filterItem)
+    let nextMatch = editMenu.addItem(withTitle: "Find Next", action: #selector(AppDelegate.findNext(_:)), keyEquivalent: "g")
+    nextMatch.target = target
+    let previousMatch = editMenu.addItem(withTitle: "Find Previous", action: #selector(AppDelegate.findPrevious(_:)), keyEquivalent: "G")
+    previousMatch.keyEquivalentModifierMask = [.command, .shift]
+    previousMatch.target = target
     editMenu.addItem(NSMenuItem.separator())
 
     let copyPathItem = NSMenuItem(title: "Copy Path", action: #selector(FileListViewController.copyPath(_:)), keyEquivalent: "c")
@@ -227,7 +233,7 @@ func setupMainMenu(target: AppDelegate) {
     viewMenu.addItem(NSMenuItem.separator())
 
     let toggleHiddenItem = createDynamicMenuItem(
-        title: "Toggle Hidden Files",
+        title: "Show or Hide Hidden Files",
         action: #selector(AppDelegate.toggleHiddenFiles(_:)),
         shortcutAction: .toggleHiddenFiles,
         target: target
@@ -263,7 +269,7 @@ func setupMainMenu(target: AppDelegate) {
     viewMenu.addItem(NSMenuItem.separator())
 
     let toggleSidebarItem = createDynamicMenuItem(
-        title: "Toggle Sidebar",
+        title: "Show or Hide Sidebar",
         action: #selector(AppDelegate.toggleSidebar(_:)),
         shortcutAction: .toggleSidebar,
         target: target
@@ -295,6 +301,14 @@ func setupMainMenu(target: AppDelegate) {
     )
     quickOpenItem.image = NSImage(systemSymbolName: "magnifyingglass", accessibilityDescription: nil)
     goMenu.addItem(quickOpenItem)
+    let findItem = createDynamicMenuItem(
+        title: "Find in Files",
+        action: #selector(AppDelegate.findInFiles(_:)),
+        shortcutAction: .findInFiles,
+        target: target
+    )
+    findItem.image = NSImage(systemSymbolName: "doc.text.magnifyingglass", accessibilityDescription: nil)
+    goMenu.addItem(findItem)
 
     goMenu.addItem(NSMenuItem.separator())
 
@@ -357,7 +371,7 @@ func setupMainMenu(target: AppDelegate) {
     windowMenu.addItem(zoomItem)
 
     windowMenu.addItem(.separator())
-    let operationsItem = NSMenuItem(title: "Remote Operations...", action: #selector(AppDelegate.showRemoteOperations(_:)), keyEquivalent: "")
+    let operationsItem = NSMenuItem(title: "Server Activity...", action: #selector(AppDelegate.showRemoteOperations(_:)), keyEquivalent: "")
     operationsItem.target = target
     windowMenu.addItem(operationsItem)
 
@@ -373,6 +387,7 @@ func setupMainMenu(target: AppDelegate) {
     helpMenuItem.submenu = helpMenu
     mainMenu.addItem(helpMenuItem)
 
+    helpMenu.addItem(makeUserGuideMenuItem(target: target))
     helpMenu.addItem(makeRemoteTrashHelpMenuItem(target: target))
 
     application.helpMenu = helpMenu
@@ -394,8 +409,15 @@ func setupMainMenu(target: AppDelegate) {
 // MARK: - Dynamic Menu Items
 
 @MainActor
+func makeUserGuideMenuItem(target: AppDelegate) -> NSMenuItem {
+    let item = NSMenuItem(title: "Detours User Guide", action: #selector(AppDelegate.showUserGuide(_:)), keyEquivalent: "")
+    item.target = target
+    return item
+}
+
+@MainActor
 func makeRemoteTrashHelpMenuItem(target: AppDelegate) -> NSMenuItem {
-    let item = NSMenuItem(title: "About Remote Trash", action: #selector(AppDelegate.showRemoteTrashInfo(_:)), keyEquivalent: "")
+    let item = NSMenuItem(title: "About Server Trash", action: #selector(AppDelegate.showRemoteTrashInfo(_:)), keyEquivalent: "")
     item.target = target
     item.image = NSImage(systemSymbolName: "trash", accessibilityDescription: nil)
     return item
@@ -541,9 +563,7 @@ final class MainMenuShareDelegate: NSObject, NSMenuDelegate {
         }
         let urls = activeFileList.selectedURLs
         guard !urls.isEmpty else {
-            let noItems = NSMenuItem(title: "No files selected", action: nil, keyEquivalent: "")
-            noItems.isEnabled = false
-            menu.addItem(noItems)
+            ShareMenuDelegate.addSelectionHint(to: menu, for: activeFileList)
             return
         }
 

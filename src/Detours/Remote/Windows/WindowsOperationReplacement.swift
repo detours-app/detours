@@ -122,7 +122,7 @@ extension WindowsOperationScripts {
             $result = Commit-WindowsMutation $Context $Kind $true
             Complete-WindowsBackupHandoff $Context
         } catch {
-            $failure = $_.Exception.Message
+            $failure = Get-DetoursFailure $_ $source
             if ($Context.record.receipt.outcome -eq 'committed') { return $Context.record.receipt }
             if (-not $planned) { throw }
             if (@($Context.record.receipt.effects).Count -gt 0) {

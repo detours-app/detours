@@ -41,7 +41,8 @@ extension FileOperationQueue {
 
     func startOperation(_ operation: FileOperation, totalCount: Int) {
         currentOperation = operation
-        isCancelled = false
+        // A stop for quitting that came while the sizes were counted still applies.
+        isCancelled = isStoppingForQuit
         lastProgressTime = 0
 
         // Fire onOperationStart FIRST so the UI switches to progress mode
@@ -164,21 +165,6 @@ extension FileOperationQueue {
         }
     }
 
-    /// Synchronous version of recycle for use in undo handlers
-    /// Uses FileManager.trashItem which is truly synchronous (unlike NSWorkspace.recycle)
-    nonisolated func recycleSync(items: [URL]) throws {
-        let fileManager = FileManager.default
-        for item in items {
-            // trashItem is synchronous and doesn't require main thread callback
-            try fileManager.trashItem(at: item, resultingItemURL: nil)
-        }
-    }
-
-    /// Synchronous move for use in undo handlers
-    nonisolated func moveSync(from source: URL, to destination: URL) throws {
-        try FileManager.default.moveItem(at: source, to: destination)
-    }
-
     private func restoreFromTrash(items: [(original: URL, trash: URL)]) async throws {
         _ = try restoreFromTrashSync(items: items)
     }
@@ -193,11 +179,7 @@ extension FileOperationQueue {
             do {
                 // Check if trash file still exists
                 guard PathProbe.existsWithoutFollowing(item.trash.path) else {
-                    throw FileOperationError.unknown(NSError(
-                        domain: "Detours",
-                        code: 1,
-                        userInfo: [NSLocalizedDescriptionKey: "Cannot restore \"\(item.original.lastPathComponent)\". The item is no longer in the Trash."]
-                    ))
+                    throw FileProblem("Couldn’t restore “\(item.original.lastPathComponent)”. Check whether it’s still in the Trash.")
                 }
 
                 // Handle conflict if something now exists at original location
@@ -284,9 +266,9 @@ extension FileOperationQueue {
     /// A friendly name for the remote host of a transfer destination, for error messages.
     /// Falls back to a generic phrase when the destination is local or the host is unknown.
     func transferHostName(for destination: Location) async -> String {
-        guard case let .remote(hostID, _) = destination else { return "the host" }
+        guard case let .remote(hostID, _) = destination else { return "the server" }
         let name = await MainActor.run { RemoteHostStore.shared.host(id: hostID)?.displayName }
-        return name ?? "the host"
+        return name ?? "the server"
     }
 
     private struct IncrementableYearName {
@@ -463,6 +445,7 @@ extension FileOperationQueue {
     }
 
     enum ConflictChoice {
+        case stop
         case skip
         case replace
         case keepBoth
@@ -491,6 +474,19 @@ extension FileOperationQueue {
             return ConflictResolution(choice: cachedChoice, applyToAll: true)
         }
 
+        let alert = conflictAlert(destination: destination)
+        let response = alert.runModal()
+        let choice: ConflictChoice
+        switch response {
+        case .alertFirstButtonReturn: choice = .keepBoth
+        case .alertSecondButtonReturn: choice = .replace
+        case .alertThirdButtonReturn: choice = .skip
+        default: choice = .stop
+        }
+        return ConflictResolution(choice: choice, applyToAll: (alert.accessoryView as? NSButton)?.state == .on)
+    }
+
+    func conflictAlert(destination: URL) -> NSAlert {
         let alert = NSAlert()
         alert.messageText = "Item Already Exists"
         alert.informativeText = "\"\(destination.lastPathComponent)\" already exists in \"\(destination.deletingLastPathComponent().lastPathComponent)\"."
@@ -498,21 +494,9 @@ extension FileOperationQueue {
         alert.addButton(withTitle: "Replace")
         alert.addButton(withTitle: "Skip")
 
-        let applyToAllButton = NSButton(checkboxWithTitle: "Apply to All", target: nil, action: nil)
-        alert.accessoryView = applyToAllButton
-
-        let response = alert.runModal()
-        let choice: ConflictChoice
-        switch response {
-        case .alertFirstButtonReturn:
-            choice = .keepBoth
-        case .alertSecondButtonReturn:
-            choice = .replace
-        default:
-            choice = .skip
-        }
-
-        return ConflictResolution(choice: choice, applyToAll: applyToAllButton.state == .on)
+        alert.addButton(withTitle: "Stop").keyEquivalent = "\u{1b}"
+        alert.accessoryView = NSButton(checkboxWithTitle: "Apply to All", target: nil, action: nil)
+        return alert
     }
 
     var isRunningTests: Bool {

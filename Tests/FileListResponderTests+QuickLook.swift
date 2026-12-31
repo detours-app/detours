@@ -260,8 +260,6 @@ extension FileListResponderTests {
     }
 
     func testQuickLookKeepsTheCurrentPreviewWhileTheNextOneIsBuilt() {
-        // Reporting nothing here empties the panel for as long as generation takes, which is seen
-        // as a white flash when moving from file to file.
         XCTAssertEqual(
             FileListViewController.quickLookPreviewItemCount(
                 remoteRequestActive: false,

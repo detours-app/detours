@@ -23,7 +23,7 @@ final class RemoteInfoWindowController: NSWindowController, NSWindowDelegate {
         self.snapshot = snapshot
         self.icon = icon
 
-        let window = NSWindow(
+        let window = DismissibleWindow(
             contentRect: NSRect(x: 0, y: 0, width: 420, height: 360),
             styleMask: [.titled, .closable, .miniaturizable],
             backing: .buffered,
@@ -76,7 +76,7 @@ final class RemoteInfoWindowController: NSWindowController, NSWindowDelegate {
         headerStack.spacing = 12
 
         var rows = [
-            makeRow(label: "Host", value: snapshot.host),
+            makeRow(label: "Server", value: snapshot.host),
             makeRow(label: "Path", value: snapshot.path),
             makeRow(label: "Size", value: snapshot.size),
             makeRow(label: "Modified", value: snapshot.modified),

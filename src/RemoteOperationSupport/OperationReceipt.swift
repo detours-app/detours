@@ -127,5 +127,5 @@ public struct OperationRecord: Codable, Equatable, Sendable {
 
 public enum OperationContractError: Error, Equatable {
     case identityMismatch, intentMismatch, incompatibleSchema, epochMismatch
-    case conflictingRevision, invalidReceipt, cancelled
+    case conflictingRevision, invalidReceipt, cancelled, incompleteTransfer
 }

@@ -10,13 +10,12 @@ extension FileOperationQueue {
         onRarParts: (([Location]) -> Void)? = nil
     ) async throws -> URL {
         guard let format = ArchiveFormat.detect(from: archive) ?? (RarVolumeSet.isCandidate(archive.lastPathComponent) ? .rar : nil) else {
-            throw FileOperationError.archiveExtractionFailed("Unsupported archive format: \(archive.pathExtension)")
+            throw FileOperationError.extractionDiagnostic("Unsupported archive format: \(archive.pathExtension)")
         }
         if let password, !password.isEmpty {
             guard format.supportsPassword else {
                 throw FileOperationError.archivePasswordInvalid("\(format.displayName) does not support passwords")
             }
-            try ArchivePasswordValidation.validate(password, format: format)
         }
 
         let ledger = ExtractionReplacementLedger()
@@ -115,7 +114,7 @@ extension FileOperationQueue {
         try checkCancelled()
         try await validateZipMemberPaths(archive: archive)
 
-        if metadata?.requiresSevenZip == true {
+        if metadata?.requiresSevenZip == true || (password?.utf8.count ?? 0) > 80 {
             try await extractZipWithSevenZip(
                 archive: archive,
                 destination: tempDir,
@@ -132,7 +131,7 @@ extension FileOperationQueue {
             .filter { !$0.hasPrefix(".") }
 
         guard !extractedItems.isEmpty else {
-            throw FileOperationError.archiveExtractionFailed("Archive appears to be empty")
+            throw FileOperationError.extractionDiagnostic("Archive appears to be empty")
         }
 
         let resultURL: URL
@@ -238,7 +237,6 @@ extension FileOperationQueue {
         destination: URL,
         password: String
     ) async throws {
-        try ArchivePasswordValidation.validate(password, format: .zip)
         let invocation = PtyProcessInvocation(
             executable: CompressionTool.unzip.path,
             arguments: ["-o", "-q", archive.path, "-d", destination.path],
@@ -268,7 +266,7 @@ extension FileOperationQueue {
                     throw FileOperationError.archivePasswordRequired
                 }
                 let message = diagnostic.isEmpty ? "Process exited with code \(result.status)" : diagnostic
-                throw FileOperationError.archiveExtractionFailed(message)
+                throw FileOperationError.extractionDiagnostic(message)
             }
         } catch is CancellationError {
             throw FileOperationError.cancelled
@@ -290,7 +288,7 @@ extension FileOperationQueue {
                 password: password,
                 responses: [.password],
                 minimumResponses: 1,
-                passwordEchoPolicy: sevenZipPasswordEchoPolicy
+                passwordEchoPolicy: .disableBeforeResponse
             )
             let result = try await runArchivePty(invocation)
             guard result.status == 0 else {
@@ -387,7 +385,7 @@ extension FileOperationQueue {
             password: password,
             responses: [.password],
             minimumResponses: 1,
-            passwordEchoPolicy: sevenZipPasswordEchoPolicy
+            passwordEchoPolicy: .disableBeforeResponse
         )
         let result = try await runArchivePty(invocation)
         guard result.status == 0 else {
@@ -410,7 +408,7 @@ extension FileOperationQueue {
             password: password,
             responses: [.password],
             minimumResponses: 1,
-            passwordEchoPolicy: sevenZipPasswordEchoPolicy
+            passwordEchoPolicy: .disableBeforeResponse
         )
         let archiveSize = (try? archive.resourceValues(forKeys: [.fileSizeKey]))?.fileSize.map(Int64.init) ?? 0
         let parser = ArchivePercentageParser()
@@ -463,7 +461,7 @@ extension FileOperationQueue {
             includingPropertiesForKeys: nil
         ).filter { !$0.lastPathComponent.hasPrefix(".") }
         guard !items.isEmpty else {
-            throw FileOperationError.archiveExtractionFailed("Archive appears to be empty")
+            throw FileOperationError.extractionDiagnostic("Archive appears to be empty")
         }
 
         let parentDirectory = archive.deletingLastPathComponent()
@@ -519,17 +517,11 @@ extension FileOperationQueue {
             return .archivePasswordRequired
         }
         let message = diagnostic.isEmpty ? "Process exited with code \(result.status)" : diagnostic
-        return .archiveExtractionFailed(message)
+        return .extractionDiagnostic(message)
     }
 
     nonisolated static func isSevenZipPasswordMessage(_ message: String) -> Bool {
         ArchiveToolDiagnostics.isSevenZipPasswordMessage(message)
-    }
-
-    private var sevenZipPasswordEchoPolicy: PtyPasswordEchoPolicy {
-        URL(fileURLWithPath: CompressionTool.sevenZip.path).lastPathComponent == "7zz"
-            ? .disableBeforeResponse
-            : .requireToolDisabled
     }
 
     nonisolated private static func parseSevenZipTopLevelEntries(_ output: String) -> Set<String> {
@@ -822,7 +814,7 @@ extension FileOperationQueue {
             switch forced {
             case .replace: return .replace
             case .keepBoth: return .keepBoth
-            case .skip: return .stop
+            case .skip, .stop: return .stop
             }
         }
         #endif
@@ -849,7 +841,7 @@ extension FileOperationQueue {
 
         alert.addButton(withTitle: "Keep Both")
         alert.addButton(withTitle: "Replace")
-        alert.addButton(withTitle: "Stop")
+        alert.addButton(withTitle: "Stop").keyEquivalent = "\u{1b}"
 
         let response = alert.runModal()
         switch response {
@@ -921,11 +913,11 @@ extension FileOperationQueue {
                 executable: CompressionTool.sevenZip.path,
                 arguments: ["l", "-ba", "-slt", "-y", "-p", archive.path]
             )
-        } catch FileOperationError.archiveExtractionFailed(let message) {
+        } catch FileOperationError.extractionDiagnostic(let message) {
             if Self.isSevenZipPasswordMessage(message) {
                 throw FileOperationError.archivePasswordRequired
             }
-            throw FileOperationError.archiveExtractionFailed(message)
+            throw FileOperationError.extractionDiagnostic(message)
         }
         try Self.validateMemberPaths(Self.sevenZipListingMemberPaths(listing, requireSeparator: false))
     }
@@ -957,13 +949,13 @@ extension FileOperationQueue {
                 .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
                 .filter { !$0.isEmpty }
                 .joined(separator: "\n")
-            throw FileOperationError.archiveExtractionFailed(
+            throw FileOperationError.extractionDiagnostic(
                 combined.isEmpty ? "Could not inspect archive contents" : combined
             )
         }
         guard let listing = String(data: output, encoding: .utf8)
                 ?? String(data: output, encoding: .isoLatin1) else {
-            throw FileOperationError.archiveExtractionFailed("Could not decode archive member paths")
+            throw FileOperationError.extractionDiagnostic("Could not decode archive member paths")
         }
         return listing
     }
@@ -974,7 +966,7 @@ extension FileOperationQueue {
 
     nonisolated static func validateMemberPaths(_ members: [String]) throws {
         if let unsafe = ArchiveToolDiagnostics.firstUnsafeMemberPath(members) {
-            throw FileOperationError.archiveExtractionFailed("Archive contains an unsafe path: \(unsafe)")
+            throw FileOperationError.extractionDiagnostic("Archive contains an unsafe path: \(unsafe)")
         }
     }
 
@@ -1105,7 +1097,7 @@ extension FileOperationQueue {
                 throw FileOperationError.archivePasswordRequired
             }
 
-            throw FileOperationError.archiveExtractionFailed(errorMessage)
+            throw FileOperationError.extractionDiagnostic(errorMessage)
         }
     }
 

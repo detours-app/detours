@@ -64,7 +64,7 @@ enum VolumeEjector {
         alert.informativeText = text.message
         alert.alertStyle = .warning
         alert.addButton(withTitle: "OK")
-        alert.runModal()
+        alert.runErrorModal()
     }
 
     /// The whole-disk device of the attached disk image mounted at `path`, read from `hdiutil info -plist` output.

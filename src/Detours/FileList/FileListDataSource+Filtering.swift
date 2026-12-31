@@ -1,9 +1,12 @@
 import AppKit
 
 extension FileListDataSource {
-    /// Returns total count of root items (unfiltered) for "X of Y" display
+    /// Every loaded item, including folder contents, so "X of Y" compares the items a filter searches
     var totalItemCount: Int {
-        items.count
+        func count(_ list: [FileItem]) -> Int {
+            list.reduce(0) { $0 + 1 + count($1.children ?? []) }
+        }
+        return count(items)
     }
 
     /// Returns total count of all visible items including expanded folder contents

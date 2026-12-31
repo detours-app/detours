@@ -13,8 +13,8 @@ protocol FilterBarDelegate: AnyObject {
 final class FilterBarView: NSView {
     weak var delegate: FilterBarDelegate?
 
-    private let searchField = NSSearchField()
-    private let countLabel = NSTextField(labelWithString: "")
+    let searchField = NSSearchField()
+    let countLabel = NSTextField(labelWithString: "")
 
     var filterText: String {
         get { searchField.stringValue }

@@ -7,7 +7,42 @@ enum WindowsPathError: Error, Equatable {
     case parentTraversal(String)
 }
 
+struct WindowsNameError: LocalizedError {
+    let name: String
+    let problem: String
+    let fromMac: Bool
+
+    var errorDescription: String? {
+        problem.contains("“\(name)”") ? problem : "Windows cannot use the name “\(name)”. \(problem)"
+    }
+    var recoverySuggestion: String? { fromMac ? "Rename the file on your Mac and copy it again." : nil }
+}
+
 struct WindowsPath: Equatable, Sendable {
+    static func nameProblem(_ name: String) -> String? {
+        let forbidden = #"<>:"/\|?*"#
+        if name.isEmpty { return "Enter a name." }
+        if name.utf16.count > 255 { return "The name “\(name)” is too long for Windows." }
+        if name.hasSuffix(" ") || name.hasSuffix(".") {
+            return "Windows names cannot end with a space or a period."
+        }
+        if name.unicodeScalars.contains(where: { $0.value < 32 || forbidden.unicodeScalars.contains($0) }) {
+            return #"Windows does not allow these characters in names: < > : " / \ | ? *"#
+        }
+        let base = name.prefix { $0 != "." }.trimmingCharacters(in: .whitespaces).uppercased()
+        if ["CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"].contains(base) ||
+            (base.count == 4 && (base.hasPrefix("COM") || base.hasPrefix("LPT")) && "123456789¹²³".contains(base.suffix(1))) {
+            return "Windows reserves the name “\(base)”."
+        }
+        return nil
+    }
+
+    static func validateName(_ name: String, fromMac: Bool = false) throws {
+        if let problem = nameProblem(name) {
+            throw WindowsNameError(name: name, problem: problem, fromMac: fromMac)
+        }
+    }
+
     static let syntheticRoot = "/"
 
     let remotePath: String
@@ -71,8 +106,30 @@ struct WindowsPath: Equatable, Sendable {
         return try WindowsPath(remotePath: remotePath + "/" + cleaned)
     }
 
+    func resolvingLink(_ target: String) throws -> WindowsPath {
+        var path = target.replacingOccurrences(of: "\\", with: "/")
+        if path.hasPrefix("//?/") || path.hasPrefix("/??/") { path.removeFirst(4) }
+        guard !path.isEmpty, !path.hasPrefix("//"), let drive = components.first else {
+            throw WindowsPathError.invalidDrivePath(target)
+        }
+        var parts = path.split(separator: "/").map(String.init)
+        var result = path.hasPrefix("/") ? [drive] : parent.components
+        if let first = parts.first, Self.isDriveComponent(first) {
+            result = [parts.removeFirst()]
+        }
+        for part in parts where part != "." {
+            if part == ".." {
+                if result.count > 1 { result.removeLast() }
+            } else {
+                result.append(part)
+            }
+        }
+        return try WindowsPath(remotePath: "/" + result.joined(separator: "/"))
+    }
+
     static func remotePath(fromNative nativePath: String) throws -> String {
-        let normalized = nativePath.replacingOccurrences(of: "\\", with: "/")
+        let plain = nativePath.hasPrefix(#"\\?\"#) ? String(nativePath.dropFirst(4)) : nativePath
+        let normalized = plain.replacingOccurrences(of: "\\", with: "/")
         return try normalizedRemotePath(normalized.hasPrefix("/") ? normalized : "/" + normalized)
     }
 

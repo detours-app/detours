@@ -5,8 +5,8 @@ final class ArchiveWindowController: NSWindowController {
     private let model: ArchiveModel
     private var onComplete: ((ArchiveModel) -> Void)?
 
-    init(sourceURLs: [URL], completion: @escaping (ArchiveModel) -> Void) {
-        self.model = ArchiveModel(sourceURLs: sourceURLs)
+    init(sourceURLs: [URL], local: Bool = true, completion: @escaping (ArchiveModel) -> Void) {
+        self.model = ArchiveModel(sourceURLs: sourceURLs, local: local)
         self.onComplete = completion
 
         let window = NSWindow(
@@ -32,7 +32,9 @@ final class ArchiveWindowController: NSWindowController {
                 self?.dismissSheet()
             }
         ))
+        hostingView.sizingOptions = [.minSize, .intrinsicContentSize]
         window.contentView = hostingView
+        window.setContentSize(hostingView.fittingSize)
     }
 
     @available(*, unavailable)
@@ -41,13 +43,9 @@ final class ArchiveWindowController: NSWindowController {
     }
 
     func present(from parentWindow: NSWindow) {
-        guard let window else { return }
-        objc_setAssociatedObject(parentWindow, "archiveController", self, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
-        parentWindow.beginSheet(window) { [weak self, weak parentWindow] _ in
-            if let parentWindow {
-                objc_setAssociatedObject(parentWindow, "archiveController", nil, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
-            }
-            self?.onComplete = nil
+        guard parentWindow.attachedSheet == nil, let window else { return }
+        parentWindow.beginSheet(window) { _ in
+            self.onComplete = nil
         }
     }
 

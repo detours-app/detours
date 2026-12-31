@@ -29,10 +29,10 @@ final class DuplicateStructureModel {
     var validationError: String? {
         let trimmed = folderName.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty {
-            return "Folder name cannot be empty"
+            return "Enter a folder name."
         }
         if trimmed.contains("/") || trimmed.contains(":") || trimmed.contains("\0") {
-            return "Name contains invalid characters"
+            return "Enter a name without a slash or colon."
         }
         return nil
     }
@@ -76,6 +76,7 @@ final class DuplicateStructureModel {
 }
 
 struct DuplicateStructureDialog: View {
+    @FocusState private var fieldFocused: Bool
     @Bindable var model: DuplicateStructureModel
     var onConfirm: (URL, (String, String)?) -> Void
     var onCancel: () -> Void
@@ -112,6 +113,7 @@ struct DuplicateStructureDialog: View {
                     .font(.subheadline)
                     .foregroundStyle(Color(ThemeManager.shared.currentTheme.textSecondary))
                 TextField("Folder name", text: $model.folderName)
+                        .focused($fieldFocused)
                     .textFieldStyle(.roundedBorder)
 
                 if let error = model.validationError {
@@ -160,6 +162,7 @@ struct DuplicateStructureDialog: View {
                 .disabled(!model.isValid)
             }
         }
+        .onAppear { fieldFocused = true }
         .padding(20)
         .frame(width: 400, height: 300)
     }

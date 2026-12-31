@@ -89,16 +89,19 @@ private let progressCallback: copyfile_callback_t = { what, stage, state, _, _, 
     guard let ctx else { return COPYFILE_CONTINUE }
 
     let context = ctx.assumingMemoryBound(to: CopyContext.self)
+    // Stopping one file of a folder only skips that file, so every later step has to stop as well.
+    if context.pointee.cancelled { return COPYFILE_QUIT }
+
+    // The count starts again with each file of a folder, so a finished file moves into the base.
+    if what == COPYFILE_RECURSE_FILE && stage == COPYFILE_FINISH {
+        context.pointee.baseOffset += context.pointee.lastRawBytes
+        context.pointee.lastRawBytes = 0
+    }
 
     if what == COPYFILE_COPY_DATA && stage == COPYFILE_PROGRESS {
         var rawBytes: off_t = 0
         copyfile_state_get(state, UInt32(COPYFILE_STATE_COPIED), &rawBytes)
 
-        // Detect per-file reset: rawBytes dropped below previous value
-        if rawBytes < context.pointee.lastRawBytes {
-            // Previous file finished — add its final size to base
-            context.pointee.baseOffset += context.pointee.lastRawBytes
-        }
         context.pointee.lastRawBytes = rawBytes
 
         let cumulative = context.pointee.baseOffset + rawBytes

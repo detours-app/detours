@@ -12,8 +12,8 @@ enum SidebarSection: CaseIterable {
     var title: String {
         switch self {
         case .devices: return "Devices"
-        case .remoteHosts: return "Remote hosts"
-        case .network: return "File servers"
+        case .remoteHosts: return "SSH servers"
+        case .network: return "Network shares"
         case .favorites: return "Favorites"
         }
     }
@@ -73,12 +73,24 @@ enum SidebarItem: Equatable {
 
 // MARK: - Network Placeholder
 
-enum NetworkPlaceholder {
+enum NetworkPlaceholder: Equatable {
     case noServersFound
+    case accessDenied
+    case unavailable(String)
+
+    var help: String {
+        switch self {
+        case .noServersFound: return text
+        case .accessDenied: return "To find network shares, allow Detours in System Settings > Privacy & Security > Local Network."
+        case .unavailable(let reason): return reason
+        }
+    }
 
     var text: String {
         switch self {
-        case .noServersFound: return "No servers found"
+        case .noServersFound: return "No network shares found"
+        case .accessDenied: return "Local Network access denied. Open Privacy & Security"
+        case .unavailable: return "Couldn’t find network shares. Try again"
         }
     }
 }

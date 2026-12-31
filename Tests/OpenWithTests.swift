@@ -213,7 +213,7 @@ final class OpenWithTests: XCTestCase {
         XCTAssertEqual(launches[1].items.map(\.location), documents.map(\.location))
         XCTAssertTrue(launches[1].urls.isEmpty)
         XCTAssertThrowsError(try controller.prepareOpenWithLaunch(applicationURL: otherApp, items: documents + [folder])) { error in
-            XCTAssertTrue(error.localizedDescription.contains("Remote folders require"))
+            XCTAssertTrue(error.localizedDescription.contains("can’t open folders on the server"))
         }
         XCTAssertEqual(launches.count, 2)
         XCTAssertTrue(FileListViewController.canOpenWith([folder]))

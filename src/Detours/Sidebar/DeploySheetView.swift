@@ -2,9 +2,9 @@ import SwiftUI
 
 enum RemoteDeployStep: String, CaseIterable, Identifiable, Sendable {
     case connecting = "Connecting"
-    case checkingArchitecture = "Checking host architecture"
-    case installingHelper = "Installing helper"
-    case startingHelper = "Starting helper"
+    case checkingArchitecture = "Checking compatibility"
+    case installingHelper = "Installing Detours on the server"
+    case startingHelper = "Starting the connection"
     case done = "Done"
 
     var id: String { rawValue }
@@ -47,7 +47,7 @@ struct DeploySheetView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(model.hostName)
                         .font(.headline)
-                    Text("Preparing remote helper")
+                    Text("Setting up the connection")
                         .font(.subheadline)
                         .foregroundStyle(Color(ThemeManager.shared.currentTheme.textSecondary))
                 }

@@ -11,7 +11,7 @@ extension FileOperationQueue {
         let path = try await provider.operationPath(archive)
         let inspected = try await coordinator.archiveLayout(path, hostID: hostID, format: format.rawValue, password: password)
         guard case .found(let layout) = inspected.result else {
-            throw FileProviderError.unsupportedOperation("The archive layout could not be verified.")
+            throw FileProviderError.unsupportedOperation("Detours couldn’t check the archive contents. Try opening a copy on your Mac.")
         }
         let base: String
         if let single = layout.singleRoot { base = single } else if format == .rar, let name = layout.rarBaseName {
@@ -84,7 +84,7 @@ extension FileOperationQueue {
         }
         guard let first = items.first, let groups = remoteGroups(from: items), groups.count == 1,
               let hostID = groups.keys.first else {
-            throw FileProviderError.unsupportedOperation("Remote archive creation requires items on one host.")
+            throw FileProviderError.unsupportedOperation("These files are on different servers. Copy them into one folder before creating the archive.")
         }
         try validateSinglePathComponent(name)
         let provider = try remoteProvider(for: hostID)
@@ -96,7 +96,7 @@ extension FileOperationQueue {
             let path = try await provider.operationPath(item)
             let source = try await coordinator.lookup(path, hostID: hostID, proveContent: true)
             guard case .found(let proof) = source.result else {
-                throw FileProviderError.unsupportedOperation("An archive source could not be verified.")
+                throw FileProviderError.unsupportedOperation("Detours couldn’t check all the files. Refresh the folder before trying again.")
             }
             sources.append(source.location)
             proofs.append(proof)

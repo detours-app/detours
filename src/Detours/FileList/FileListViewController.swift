@@ -9,11 +9,14 @@ struct ProviderWatchRecord {
 
 @MainActor
 protocol FileListNavigationDelegate: AnyObject {
+    func fileListDidMountImage(_ image: URL, at mount: URL)
     func fileListDidRequestNavigation(to url: URL)
     func fileListDidRequestICloudSharedNavigation(cloudDocsURL: URL)
     func fileListDidRequestParentNavigation()
     func fileListDidRequestBack()
     func fileListDidRequestForward()
+    func selectPreviousTab()
+    func selectNextTab()
     func fileListDidRequestSwitchPane()
     func fileListDidBecomeActive()
     func fileListDidRequestOpenInNewTab(url: URL)
@@ -21,13 +24,17 @@ protocol FileListNavigationDelegate: AnyObject {
     func fileListDidRequestCopyToOtherPane(items: [Location])
     func fileListDidRequestRefreshSourceDirectories(_ directories: Set<URL>)
     func fileListDidRequestRefreshSourceLocations(_ locations: Set<Location>)
-    func fileListDidChangeSelection()
+    func fileListDidChangeSelection(userInitiated: Bool)
+    func fileListDidChangeDestination(_ controller: FileListViewController, via link: Location?)
     func fileListDidLoadDirectory(_ controller: FileListViewController)
     /// Sent once an operation's results are selected in this listing.
     func fileListDidRequestPaneActivation(_ controller: FileListViewController)
 }
 
 extension FileListNavigationDelegate {
+    func fileListDidMountImage(_ image: URL, at mount: URL) { fileListDidRequestNavigation(to: mount) }
+    func fileListDidChangeDestination(_ controller: FileListViewController, via link: Location?) {}
+
     func fileListDidRequestRefreshSourceLocations(
         _ locations: Set<Location>,
         preferredResultLocations: Set<Location>
@@ -73,6 +80,7 @@ final class FileListViewController: NSViewController, FileListKeyHandling, QLPre
     var selectionAnchor: Int?
     var selectionCursor: Int?
     var selectionOrigin: FileListSelectionOrigin = .automatic
+    var vanishedSelection: VanishedSelection?
     /// Tracks whether folder expansion was enabled before the last settings change
     var wasFolderExpansionEnabled = SettingsManager.shared.folderExpansionEnabled
     /// Tracks the density applied to the table before the last settings change
@@ -146,6 +154,7 @@ final class FileListViewController: NSViewController, FileListKeyHandling, QLPre
     var systemQuickLookFrame: NSRect?
     var quickLookGenerationTask: Task<Void, Never>?
     var quickLookRequestID = UUID()
+    var quickLookPanelDelay: Task<Void, Never>?
     var quickLookPreviewGenerator: any DetoursPreviewGenerating = DetoursPreviewGenerator.shared
     var remoteQuickLookTask: Task<Void, Never>?
     var remoteQuickLookRequestLocation: Location?
@@ -165,7 +174,7 @@ final class FileListViewController: NSViewController, FileListKeyHandling, QLPre
     var scrollViewTopConstraint: NSLayoutConstraint?
     var filterBarHeightConstraint: NSLayoutConstraint?
     static let filterBarHeight: CGFloat = 28
-    let noMatchesLabel = NSTextField(labelWithString: "No matches")
+    let noMatchesLabel = NSTextField(labelWithString: "No names match this filter. Clear it to see all files.")
 
     // Tab-scoped undo manager (each tab has its own undo stack)
     private let tabUndoManager = OperationUndoManager()
@@ -199,6 +208,9 @@ final class FileListViewController: NSViewController, FileListKeyHandling, QLPre
         }
         dataSource.currentPresentationGeneration = { [weak self] in
             self?.refreshScheduler.presentationGeneration ?? 0
+        }
+        dataSource.onGitAvailabilityChange = { [weak self] in
+            self?.navigationDelegate?.fileListDidChangeSelection(userInitiated: false)
         }
         dataSource.notePresentationChange = { [weak self] in
             self?.refreshScheduler.notePresentationChange()
@@ -334,7 +346,8 @@ final class FileListViewController: NSViewController, FileListKeyHandling, QLPre
         MainActor.assumeIsolated {
             panel.dataSource = nil
             panel.delegate = nil
-            clearQuickLookPreviewState()
+            // A delayed handoff from the system panel must not cancel the new file.
+            if detoursPreviewWindow?.isPresented != true { clearQuickLookPreviewState() }
         }
     }
 }

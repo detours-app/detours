@@ -5,7 +5,6 @@ import XCTest
 final class NetworkUITests: BaseUITest {
     // MARK: - Sidebar Network Section
 
-    /// Test that FILE SERVERS section header appears in sidebar between DEVICES and FAVORITES
     func testNetworkSectionExists() throws {
         // Navigate to home to ensure sidebar is populated
         let homeButton = app.buttons.matching(identifier: "homeButton").firstMatch
@@ -16,24 +15,17 @@ final class NetworkUITests: BaseUITest {
         let sidebar = app.outlines.matching(identifier: "sidebarOutlineView").firstMatch
         XCTAssertTrue(sidebar.waitForExistence(timeout: 2), "Sidebar should exist")
 
-        // Look for section headers
-        let devicesText = sidebar.staticTexts["Devices"]
-        let fileServersText = sidebar.staticTexts["File servers"]
-        let favoritesText = sidebar.staticTexts["Favorites"]
-
-        XCTAssertTrue(devicesText.waitForExistence(timeout: 2), "DEVICES section should exist")
-        XCTAssertTrue(fileServersText.waitForExistence(timeout: 2), "FILE SERVERS section should exist")
-        XCTAssertTrue(favoritesText.waitForExistence(timeout: 2), "FAVORITES section should exist")
-
-        // Verify order: FILE SERVERS should be between DEVICES and FAVORITES
-        // Note: frame.minY increases downward
-        XCTAssertLessThan(devicesText.frame.minY, fileServersText.frame.minY,
-                         "DEVICES should appear above FILE SERVERS")
-        XCTAssertLessThan(fileServersText.frame.minY, favoritesText.frame.minY,
-                         "FILE SERVERS should appear above FAVORITES")
+        let titles = ["Favorites", "Devices", "SSH servers", "Network shares"]
+        var previousY = -CGFloat.infinity
+        for title in titles {
+            let heading = sidebar.staticTexts[title]
+            XCTAssertTrue(heading.waitForExistence(timeout: 2), title)
+            XCTAssertGreaterThan(heading.frame.minY, previousY, title)
+            previousY = heading.frame.minY
+        }
     }
 
-    /// Test that "No servers found" placeholder appears when no servers discovered
+    /// Test that "No network shares found" placeholder appears when no servers discovered
     func testNetworkSectionShowsPlaceholder() throws {
         let homeButton = app.buttons.matching(identifier: "homeButton").firstMatch
         XCTAssertTrue(homeButton.waitForExistence(timeout: 5))
@@ -42,10 +34,10 @@ final class NetworkUITests: BaseUITest {
         let sidebar = app.outlines.matching(identifier: "sidebarOutlineView").firstMatch
         XCTAssertTrue(sidebar.waitForExistence(timeout: 2))
 
-        let placeholderText = sidebar.staticTexts["No servers found"]
-        let fileServersText = sidebar.staticTexts["File servers"]
+        let placeholderText = sidebar.staticTexts["No network shares found"]
+        let fileServersText = sidebar.staticTexts["Network shares"]
 
-        XCTAssertTrue(fileServersText.exists, "FILE SERVERS section should be present")
+        XCTAssertTrue(fileServersText.exists, "NETWORK SHARES section should be present")
         XCTAssertTrue(
             placeholderText.exists || sidebar.cells.firstMatch.exists,
             "Network section should render either the placeholder or discovered server rows"
@@ -58,14 +50,30 @@ final class NetworkUITests: BaseUITest {
     func testFileMenuHasRemoteAndNetworkShareActions() throws {
         let fileMenu = openFileMenu()
 
-        let remoteItem = fileMenu.menuItems["Add Remote Host..."]
-        XCTAssertTrue(remoteItem.waitForExistence(timeout: 2), "Add Remote Host menu item should exist")
+        let remoteItem = fileMenu.menuItems["Add SSH Server..."]
+        XCTAssertTrue(remoteItem.waitForExistence(timeout: 2), "Add SSH Server menu item should exist")
 
         let shareItem = fileMenu.menuItems["Connect to Network Share..."]
         XCTAssertTrue(shareItem.exists, "Connect to Network Share menu item should exist")
         XCTAssertTrue(shareItem.isEnabled, "Connect to Network Share menu item should be enabled")
 
         // Press Escape to close menu
+        app.typeKey(.escape, modifierFlags: [])
+    }
+
+    func testNetworkSheetDisablesFileCommandsUntilCancelled() {
+        openFileMenu().menuItems["Connect to Network Share..."].click()
+        let cancel = app.buttons["shareCancelButton"]
+        XCTAssertTrue(cancel.waitForExistence(timeout: 3))
+        let menu = openFileMenu()
+        for title in ["Connect to Network Share...", "Add SSH Server...", "Archive..."] {
+            XCTAssertTrue(menu.menuItems[title].exists)
+            XCTAssertFalse(menu.menuItems[title].isEnabled)
+        }
+        app.typeKey(.escape, modifierFlags: [])
+        cancel.click()
+        XCTAssertTrue(cancel.waitForNonExistence(timeout: 3))
+        XCTAssertTrue(openFileMenu().menuItems["Connect to Network Share..."].isEnabled)
         app.typeKey(.escape, modifierFlags: [])
     }
 

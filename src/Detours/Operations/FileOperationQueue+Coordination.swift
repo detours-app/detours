@@ -54,7 +54,7 @@ extension FileOperationQueue {
     func reservationCovering(_ url: URL) -> String? {
         let path = Self.reservationKey(url)
         return reservedDestinations.first { reserved in
-            path == reserved || path.hasPrefix(reserved + "/")
+            path.isPath(atOrBelow: reserved)
         }
     }
 
@@ -63,7 +63,7 @@ extension FileOperationQueue {
     func refuseIfReserved(_ url: URL) throws {
         guard let reserved = reservationCovering(url) else { return }
         logger.error(
-            "Rename of \(url.path, privacy: .public) refused: reserved destination \(reserved, privacy: .public) still in flight; all reservations: \(self.reservedDestinations.sorted(), privacy: .public)"
+            "Rename of \(url.path, privacy: .private) refused: reserved destination \(reserved, privacy: .private) still in flight; all reservations: \(self.reservedDestinations.sorted(), privacy: .private)"
         )
         throw FileOperationError.itemBusy(url)
     }
@@ -88,8 +88,7 @@ extension FileOperationQueue {
     private func candidateTouchesProtectedPath(_ candidate: URL, protected: URL) -> Bool {
         let candidatePath = candidate.standardizedFileURL.path
         let protectedPath = protected.standardizedFileURL.path
-        if candidatePath == protectedPath { return true }
-        return candidatePath.hasPrefix(protectedPath + "/")
+        return candidatePath.isPath(atOrBelow: protectedPath)
     }
 
     /// Returns true if any source, destination, or rename target overlaps an
@@ -115,7 +114,7 @@ extension FileOperationQueue {
             return activeProtectedPaths.contains { protected in
                 let protectedPath = protected.standardizedFileURL.path
                 return candidateTouchesProtectedPath(source, protected: protected)
-                    || protectedPath.hasPrefix(sourcePath + "/")
+                    || protectedPath.isPath(atOrBelow: sourcePath)
             }
         }
     }
@@ -265,6 +264,8 @@ extension FileOperationQueue {
     ) async throws -> T {
         try await withCheckedThrowingContinuation { continuation in
             enqueue(remoteHosts: hostIDs) {
+                // Work that never names itself must not be reported as the operation before it.
+                self.lastFinishedOperation = nil
                 do {
                     let result = try await self.performQueuedRemoteAwareWork(
                         hostIDs: hostIDs,
@@ -281,7 +282,10 @@ extension FileOperationQueue {
     }
 
     func enqueue(remoteHosts hostIDs: Set<UUID> = [], _ work: @escaping () async -> Void) {
-        pending.append(QueuedOperation(hostIDs: hostIDs, work: work))
+        let change = OperationUndoManager.changeID
+        pending.append(QueuedOperation(hostIDs: hostIDs) {
+            await OperationUndoManager.$changeID.withValue(change) { await work() }
+        })
         if !isRunning {
             processNext()
         }
@@ -307,6 +311,7 @@ extension FileOperationQueue {
         _ work: @escaping () async throws -> T
     ) async throws -> T {
         currentRemoteResultID = nil
+        if isStoppingForQuit { throw FileOperationError.cancelled }
         guard !hostIDs.isEmpty else {
             return try await work()
         }

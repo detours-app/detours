@@ -197,6 +197,8 @@ final class PaneRefreshRemoteListingTests: XCTestCase {
 
         XCTAssertEqual(controller.dataSource.items.map(\.name), ["existing.txt"])
         let retry = try XCTUnwrap(findButton(identifier: "remoteRefreshRetryButton", in: controller.view))
+        XCTAssertEqual(retry.title, "Try Again")
+        XCTAssertEqual(retry.accessibilityLabel(), "Try Again")
         retry.performClick(nil)
         try await waitFor { controller.dataSource.items.map(\.name) == ["updated.txt"] }
 
@@ -335,7 +337,7 @@ final class PaneRefreshRemoteListingTests: XCTestCase {
         XCTAssertEqual(controller.effectivePasteDestinationLocation, folder.location)
     }
 
-    func testRefreshOnDeletedSelectionDropsExplicitDestination() {
+    func testRefreshUsesSelectedSurvivorAsDestination() {
         let hostID = UUID()
         let root = Location.remote(hostID: hostID, path: "/")
         let folder = item(hostID: hostID, path: "/Folder", name: "Folder", isDirectory: true)
@@ -356,7 +358,7 @@ final class PaneRefreshRemoteListingTests: XCTestCase {
         ))
 
         XCTAssertEqual(controller.selectedLocations, [survivor.location])
-        XCTAssertEqual(controller.effectivePasteDestinationLocation, root)
+        XCTAssertEqual(controller.effectivePasteDestinationLocation, survivor.location)
     }
 
     private func configuredController(root: Location, items: [FileItem]) -> FileListViewController {

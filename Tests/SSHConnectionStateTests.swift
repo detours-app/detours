@@ -27,6 +27,45 @@ final class SSHConnectionStateTests: XCTestCase {
         await fulfillment(of: [expectation], timeout: 1)
     }
 
+    func testCleanupOnlyRemovesMarkersOfDeadLaunches() async throws {
+        let root = URL(fileURLWithPath: "/tmp/dt-" + UUID().uuidString.prefix(8))
+        let directory = root.appendingPathComponent("1234567890abcdef")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        defer { try? FileManager.default.removeItem(at: root) }
+        let active = SSHControlSocket(directory: directory, target: "active")
+        let stopped = SSHControlSocket(directory: directory, target: "stopped")
+        try active.recordOwner()
+        let child = Process()
+        child.executableURL = URL(fileURLWithPath: "/usr/bin/true")
+        try child.run()
+        try stopped.recordOwner(pid: child.processIdentifier)
+        child.waitUntilExit()
+        let other = directory.appendingPathComponent("unrelated")
+        try Data().write(to: other)
+        await SSHControlSocket.closeAbandoned(in: root)
+        let remaining = try FileManager.default.contentsOfDirectory(atPath: directory.path)
+        XCTAssertEqual(remaining.count, 2)
+        XCTAssertTrue(remaining.contains("unrelated"))
+        XCTAssertTrue(remaining.contains { $0.hasPrefix(".detours-\(getpid())-") })
+    }
+
+    func testSocketIsolationAcrossAliasesHostsAndLaunches() throws {
+        let root = URL(fileURLWithPath: "/Users/example/.detours/ssh")
+        let host = RemoteHost(displayName: "Dev", sshTarget: "devtest")
+        let other = RemoteHost(displayName: "Other", sshTarget: "devtest")
+        let directory = SSHControlSocket.directory(for: host, in: root)
+        XCTAssertNotEqual(directory, SSHControlSocket.directory(for: other, in: root))
+        let socket = SSHControlSocket(directory: directory, target: host.sshTarget)
+        let path = try XCTUnwrap(socket.path())
+        XCTAssertEqual(SSHControlSocket.option(directory, host.sshTarget), "ControlPath=" + path)
+        XCTAssertNotEqual(path, SSHControlSocket(directory: directory, target: "web-server").path())
+        XCTAssertNotEqual(path, socket.path(launchID: UUID()))
+        XCTAssertLessThan(path.utf8.count + 17, 104)
+        let long = root.appendingPathComponent(String(repeating: "é", count: 40))
+        XCTAssertEqual(SSHControlSocket.option(long, host.sshTarget), "ControlPath=none")
+        XCTAssertTrue(RemoteHomeDirectoryProbe(sshTarget: host.sshTarget).arguments().contains("ControlPath=none"))
+    }
+
     func testControlPathDirectoryMode0700() async throws {
         let tempDir = try createTempDirectory()
         defer { cleanupTempDirectory(tempDir) }

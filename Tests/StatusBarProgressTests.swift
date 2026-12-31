@@ -2,6 +2,59 @@ import XCTest
 @testable import Detours
 
 @MainActor
+final class OperationFailureStatusTests: XCTestCase {
+    func testSelectionAndNavigationClearBothErrorsWithoutInterruptingProgress() throws {
+        let split = MainSplitViewController()
+        split.loadViewIfNeeded()
+        let root = try createTempDirectory()
+        defer { cleanupTempDirectory(root) }
+        let child = root.appendingPathComponent("child", isDirectory: true)
+        try FileManager.default.createDirectory(at: child, withIntermediateDirectories: false)
+        let left = split.leftPane
+        let right = split.rightPane
+        _ = left.createTab(at: root)
+        _ = right.createTab(at: root)
+        let actions: [() -> Void] = [
+            { right.fileListDidChangeSelection(userInitiated: true) },
+            { left.navigate(to: child) },
+            { left.goBack() },
+            { left.goForward() },
+            { left.goUp() },
+        ]
+        for action in actions {
+            for pane in [left, right] {
+                pane.hideOperationProgress(completion: nil, error: "Extracting failed")
+                XCTAssertEqual(pane.statusBar.mode, .error)
+            }
+            action()
+            for pane in [left, right] {
+                XCTAssertEqual(pane.statusBar.mode, .normal)
+                XCTAssertNil(pane.statusBar.onProgressClick)
+            }
+        }
+        left.statusBar.showPaused(message: "Waiting")
+        right.statusBar.showError(message: "Failed")
+        left.fileListDidChangeSelection(userInitiated: true)
+        XCTAssertEqual(left.statusBar.mode, .paused)
+        XCTAssertEqual(right.statusBar.mode, .normal)
+    }
+
+    func testStatusNamesTheFailureOnce() {
+        let message = "“broken.zip” is damaged or is not an archive."
+        let extraction = FileOperationError.archiveExtractionFailed(message)
+        XCTAssertEqual(MainSplitViewController.failureStatus(verb: "Extracting", error: extraction), message)
+        let creation = FileOperationError.unknown(FileOperationError.archiveProcessFailed("No space."))
+        XCTAssertEqual(MainSplitViewController.failureStatus(verb: "Archiving", error: creation), "Couldn’t create the archive. Check the destination folder before trying again.")
+        let partial = FileOperationError.partialFailure(succeeded: [], failed: [(FileManager.default.temporaryDirectory, extraction)])
+        XCTAssertEqual(MainSplitViewController.failureStatus(verb: "Moving", error: partial), "Moving failed for 1 item.")
+        let remote = RemoteOperationError.operation(action: .copy, item: "notes", host: "test", underlying: extraction)
+        XCTAssertEqual(MainSplitViewController.failureStatus(verb: "Copying", error: remote), remote.summary)
+        XCTAssertEqual(MainSplitViewController.failureStatus(verb: "Copying", error: FileOperationError.diskFull),
+                       "The disk is full. Free up space and try again.")
+    }
+}
+
+@MainActor
 final class StatusBarProgressTests: XCTestCase {
 
     override func setUp() async throws {
@@ -81,31 +134,23 @@ final class StatusBarProgressTests: XCTestCase {
 
     // MARK: - Completion / Error / Normal
 
-    func testCompletionRevertsToNormal() {
+    func testCompletionRevertsToNormal() async throws {
         let statusBar = StatusBarView(frame: NSRect(x: 0, y: 0, width: 400, height: 20))
-        statusBar.showCompletion(message: "Done — Copied 3 items (4.5 GB)")
+        var expired = false
+        statusBar.showCompletion(message: "Copied 3 files") { expired = true }
         XCTAssertEqual(statusBar.mode, .completion, "Should be in completion mode")
-
-        let expectation = expectation(description: "Completion reverts to normal")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3.5) {
-            expectation.fulfill()
-        }
-        wait(for: [expectation], timeout: 5.0)
+        try await Task.sleep(for: .milliseconds(3500))
+        XCTAssertTrue(expired)
 
         XCTAssertEqual(statusBar.mode, .normal, "Should revert to normal after delay")
     }
 
-    func testErrorPersistsUntilCleared() {
+    func testErrorPersistsUntilCleared() async throws {
         let statusBar = StatusBarView(frame: NSRect(x: 0, y: 0, width: 400, height: 20))
         statusBar.showError(message: "Copy failed — Permission denied")
         XCTAssertEqual(statusBar.mode, .error, "Should be in error mode")
 
-        let expectation = expectation(description: "Error persists")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
-            expectation.fulfill()
-        }
-        wait(for: [expectation], timeout: 2.0)
-
+        try await Task.sleep(for: .seconds(1))
         XCTAssertEqual(statusBar.mode, .error, "Error should persist until explicitly cleared")
 
         statusBar.showNormal()
@@ -117,20 +162,17 @@ final class StatusBarProgressTests: XCTestCase {
     func testTransferSpeedCalculatorRollingWindow() {
         let calculator = TransferSpeedCalculator()
 
+        calculator.now = { 0 }
         calculator.addSample(bytesCompleted: 0)
 
-        let expectation = expectation(description: "Speed calculation")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
-            calculator.addSample(bytesCompleted: 10_000_000)
+        calculator.now = { 1 }
+        calculator.addSample(bytesCompleted: 10_000_000)
 
-            let speed = calculator.currentSpeed
-            XCTAssertNotNil(speed, "Speed should be available after 1 second")
-            if let speed {
-                XCTAssertEqual(speed, 10_000_000, accuracy: 2_000_000, "Speed should be approximately 10 MB/s")
-            }
-            expectation.fulfill()
+        let speed = calculator.currentSpeed
+        XCTAssertNotNil(speed, "Speed should be available after 1 second")
+        if let speed {
+            XCTAssertEqual(speed, 10_000_000, accuracy: 2_000_000, "Speed should be approximately 10 MB/s")
         }
-        wait(for: [expectation], timeout: 3.0)
     }
 
     func testTransferSpeedNilWhenInsufficientSamples() {
@@ -144,18 +186,15 @@ final class StatusBarProgressTests: XCTestCase {
     func testTransferSpeedResetOnNewOperation() {
         let calculator = TransferSpeedCalculator()
 
+        calculator.now = { 0 }
         calculator.addSample(bytesCompleted: 0)
 
-        let expectation = expectation(description: "Speed reset")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
-            calculator.addSample(bytesCompleted: 10_000_000)
-            XCTAssertNotNil(calculator.currentSpeed, "Speed should be available")
+        calculator.now = { 1 }
+        calculator.addSample(bytesCompleted: 10_000_000)
+        XCTAssertNotNil(calculator.currentSpeed, "Speed should be available")
 
-            calculator.reset()
-            XCTAssertNil(calculator.currentSpeed, "Speed should be nil after reset")
-            expectation.fulfill()
-        }
-        wait(for: [expectation], timeout: 3.0)
+        calculator.reset()
+        XCTAssertNil(calculator.currentSpeed, "Speed should be nil after reset")
     }
 
     func testProgressTextDestinationShowsReceiving() {
@@ -204,6 +243,7 @@ final class StatusBarProgressTests: XCTestCase {
     func testProgressTextShowsETA() {
         // Use updateProgress which feeds the speed calculator, then check text
         let statusBar = StatusBarView(frame: NSRect(x: 0, y: 0, width: 600, height: 20))
+        statusBar.speedCalculator.now = { 0 }
         let sources = [testURL()]
         let dest = testURL()
         let initial = makeProgress(.copy(sources: sources, destination: dest), completed: 0, total: 1, bytesCompleted: 0, bytesTotal: 5_000_000_000)
@@ -213,15 +253,11 @@ final class StatusBarProgressTests: XCTestCase {
         let update1 = makeProgress(.copy(sources: sources, destination: dest), completed: 0, total: 1, bytesCompleted: 500_000_000, bytesTotal: 5_000_000_000)
         statusBar.updateProgress(update1)
 
-        let expectation = expectation(description: "ETA appears")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
-            let update2 = self.makeProgress(.copy(sources: sources, destination: dest), completed: 0, total: 1, bytesCompleted: 1_000_000_000, bytesTotal: 5_000_000_000)
-            statusBar.updateProgress(update2)
-            let text = statusBar.formatProgressText(update2)
-            XCTAssertTrue(text.contains("left"), "Should show ETA when speed is available, got: \(text)")
-            expectation.fulfill()
-        }
-        wait(for: [expectation], timeout: 3.0)
+        statusBar.speedCalculator.now = { 1 }
+        let update2 = self.makeProgress(.copy(sources: sources, destination: dest), completed: 0, total: 1, bytesCompleted: 1_000_000_000, bytesTotal: 5_000_000_000)
+        statusBar.updateProgress(update2)
+        let text = statusBar.formatProgressText(update2)
+        XCTAssertTrue(text.contains("left"), "Should show ETA when speed is available, got: \(text)")
     }
 
     func testThemeChangeUpdatesColors() {

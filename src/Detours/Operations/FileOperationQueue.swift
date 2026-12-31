@@ -1,4 +1,5 @@
 import AppKit
+import DetoursProcess
 import Foundation
 import RemoteOperationSupport
 
@@ -132,10 +133,17 @@ final class FileOperationQueue {
     /// Forces the same rollback-safe sibling fallback used by mounted volumes
     /// that do not implement Finder Trash.
     var forceLocalDisplacementFallbackForTesting = false
+    var missingTrashVolumeForTesting: String?
     var rarExtractionProbeForTesting: (@Sendable (RarExtractionStage, CancelFlag) throws -> Void)?
     #endif
 
     var pendingCount: Int { pending.count }
+
+    /// True while any file work runs or waits its turn, including quick work and undo beside the queue.
+    var hasUnfinishedWork: Bool { hasQueuedWork || quickOperationCount > 0 }
+    var hasQueuedWork: Bool { isRunning || !pending.isEmpty }
+    private(set) var isStoppingForQuit = false
+    var quickOperationCount = 0
 
     var pending: [QueuedOperation] = []
     var isRunning = false
@@ -161,6 +169,7 @@ final class FileOperationQueue {
     var onRemoteResultUpdate: ((RemoteOperationPresentation) -> Void)?
     var activeRemoteResultIDs: Set<UUID> = []
     var currentRemoteResultID: UUID?
+    var serverTransfer: ServerTransferProgress?
     var didRestoreRemoteResults = false
     var checkingRemoteResults = false {
         didSet { NotificationCenter.default.post(name: .remoteOperationResultsChanged, object: nil) }
@@ -222,21 +231,26 @@ final class FileOperationQueue {
 
     @discardableResult
     func copy(items rawItems: [Location], to destination: Location, undoManager: UndoManager? = nil) async throws -> [Location] {
-        let items = Self.withoutContainedItems(rawItems)
-        if await isFastLaneCandidate(sources: items, destination: destination),
-           let sourceURLs = localURLs(from: items),
-           case .local(let destinationURL) = destination {
-            return try await performFastCopy(items: sourceURLs, to: destinationURL, undoManager: undoManager).map(Location.local)
-        }
-
-        guard let sourceURLs = localURLs(from: items), case .local(let destinationURL) = destination else {
-            let hostIDs = remoteHostIDs(from: items, destination: destination)
-            return try await enqueue(remoteHosts: hostIDs) {
-                return try await self.performRemoteCopy(items: items, to: destination, undoManager: undoManager)
+        // Counted from the request on, because deciding which way it goes takes time too.
+        quickOperationCount += 1
+        defer { quickOperationCount -= 1 }
+        return try await OperationUndoManager.tracking(undoManager) {
+            let items = Self.withoutContainedItems(rawItems)
+            if await isFastLaneCandidate(sources: items, destination: destination),
+               let sourceURLs = localURLs(from: items),
+               case .local(let destinationURL) = destination {
+                return try await performFastCopy(items: sourceURLs, to: destinationURL, undoManager: undoManager).map(Location.local)
             }
-        }
-        return try await enqueue {
-            try await self.performCopy(items: sourceURLs, to: destinationURL, undoManager: undoManager).map(Location.local)
+
+            guard let sourceURLs = localURLs(from: items), case .local(let destinationURL) = destination else {
+                let hostIDs = remoteHostIDs(from: items, destination: destination)
+                return try await enqueue(remoteHosts: hostIDs) {
+                    return try await self.performRemoteCopy(items: items, to: destination, undoManager: undoManager)
+                }
+            }
+            return try await enqueue {
+                try await self.performCopy(items: sourceURLs, to: destinationURL, undoManager: undoManager).map(Location.local)
+            }
         }
     }
 
@@ -253,21 +267,25 @@ final class FileOperationQueue {
 
     @discardableResult
     func move(items rawItems: [Location], to destination: Location, undoManager: UndoManager? = nil) async throws -> [Location] {
-        let items = Self.withoutContainedItems(rawItems)
-        if await isFastLaneCandidate(sources: items, destination: destination),
-           let sourceURLs = localURLs(from: items),
-           case .local(let destinationURL) = destination {
-            return try await performFastMove(items: sourceURLs, to: destinationURL, undoManager: undoManager).map(Location.local)
-        }
-
-        guard let sourceURLs = localURLs(from: items), case .local(let destinationURL) = destination else {
-            let hostIDs = remoteHostIDs(from: items, destination: destination)
-            return try await enqueue(remoteHosts: hostIDs) {
-                return try await self.performRemoteMove(items: items, to: destination, undoManager: undoManager)
+        quickOperationCount += 1
+        defer { quickOperationCount -= 1 }
+        return try await OperationUndoManager.tracking(undoManager) {
+            let items = Self.withoutContainedItems(rawItems)
+            if await isFastLaneCandidate(sources: items, destination: destination),
+               let sourceURLs = localURLs(from: items),
+               case .local(let destinationURL) = destination {
+                return try await performFastMove(items: sourceURLs, to: destinationURL, undoManager: undoManager).map(Location.local)
             }
-        }
-        return try await enqueue {
-            try await self.performMove(items: sourceURLs, to: destinationURL, undoManager: undoManager).map(Location.local)
+
+            guard let sourceURLs = localURLs(from: items), case .local(let destinationURL) = destination else {
+                let hostIDs = remoteHostIDs(from: items, destination: destination)
+                return try await enqueue(remoteHosts: hostIDs) {
+                    return try await self.performRemoteMove(items: items, to: destination, undoManager: undoManager)
+                }
+            }
+            return try await enqueue {
+                try await self.performMove(items: sourceURLs, to: destinationURL, undoManager: undoManager).map(Location.local)
+            }
         }
     }
 
@@ -276,22 +294,26 @@ final class FileOperationQueue {
     }
 
     func delete(items rawItems: [Location], undoManager: UndoManager? = nil) async throws {
-        let items = Self.withoutContainedItems(rawItems)
-        if await isFastLaneDeleteCandidate(items),
-           let urls = localURLs(from: items) {
-            try await performFastDelete(items: urls, undoManager: undoManager)
-            return
-        }
-
-        guard let urls = localURLs(from: items) else {
-            let hostIDs = remoteHostIDs(from: items)
-            try await enqueue(remoteHosts: hostIDs) {
-                try await self.performRemoteDelete(items: items, undoManager: undoManager)
+        quickOperationCount += 1
+        defer { quickOperationCount -= 1 }
+        try await OperationUndoManager.tracking(undoManager) {
+            let items = Self.withoutContainedItems(rawItems)
+            if await isFastLaneDeleteCandidate(items),
+               let urls = localURLs(from: items) {
+                try await performFastDelete(items: urls, undoManager: undoManager)
+                return
             }
-            return
-        }
-        try await enqueue {
-            try await self.performDelete(items: urls, undoManager: undoManager)
+
+            guard let urls = localURLs(from: items) else {
+                let hostIDs = remoteHostIDs(from: items)
+                try await enqueue(remoteHosts: hostIDs) {
+                    try await self.performRemoteDelete(items: items, undoManager: undoManager)
+                }
+                return
+            }
+            try await enqueue {
+                try await self.performDelete(items: urls, undoManager: undoManager)
+            }
         }
     }
 
@@ -332,19 +354,24 @@ final class FileOperationQueue {
     }
 
     func rename(item: Location, to newName: String, undoManager: UndoManager? = nil) async throws -> Location {
-        guard case .local(let itemURL) = item else {
-            return try await enqueue(remoteHosts: [Self.operationHostID(item)]) {
-                try await self.performAcceptedRename(item, name: newName, undoManager: undoManager)
+        return try await OperationUndoManager.tracking(undoManager) {
+            guard case .local(let itemURL) = item else {
+                return try await enqueue(remoteHosts: [Self.operationHostID(item)]) {
+                    try await self.performAcceptedRename(item, name: newName, undoManager: undoManager)
+                }
             }
-        }
 
-        let destination = itemURL.deletingLastPathComponent().appendingPathComponent(newName)
-        if !conflictsWithActiveHeavyOperation(sources: [itemURL], destination: destination) {
-            let renamed = try await performFastRename(item: itemURL, to: newName)
-            return .local(renamed)
-        }
-        return try await enqueue {
-            let renamed = try await self.performRename(item: itemURL, to: newName)
+            let destination = itemURL.deletingLastPathComponent().appendingPathComponent(newName)
+            let renamed: URL
+            if conflictsWithActiveHeavyOperation(sources: [itemURL], destination: destination) {
+                renamed = try await enqueue { try await self.performRename(item: itemURL, to: newName) }
+            } else {
+                renamed = try await performFastRename(item: itemURL, to: newName)
+            }
+            if let undoManager {
+                registerMoveUndo([(renamed, itemURL)], using: undoManager)
+                undoManager.setActionName("Rename")
+            }
             return .local(renamed)
         }
     }
@@ -360,56 +387,70 @@ final class FileOperationQueue {
     }
 
     func duplicate(items: [URL], undoManager: UndoManager? = nil) async throws -> [URL] {
-        if !conflictsWithActiveHeavyOperation(sources: items, destination: nil),
-           await isSmallTransferCandidate(items: items) {
-            return try await performFastDuplicate(items: items, undoManager: undoManager)
-        }
-        return try await enqueue {
-            try await self.performDuplicate(items: items, undoManager: undoManager)
+        quickOperationCount += 1
+        defer { quickOperationCount -= 1 }
+        return try await OperationUndoManager.tracking(undoManager) {
+            if !conflictsWithActiveHeavyOperation(sources: items, destination: nil),
+               await isSmallTransferCandidate(items: items) {
+                return try await performFastDuplicate(items: items, undoManager: undoManager)
+            }
+            return try await enqueue {
+                try await self.performDuplicate(items: items, undoManager: undoManager)
+            }
         }
     }
 
     func createFolder(in directory: URL, name: String, undoManager: UndoManager? = nil) async throws -> URL {
-        try validateSinglePathComponent(name)
-        if !conflictsWithActiveHeavyOperation(sources: [directory], destination: nil) {
-            return try await performFastCreateFolder(in: directory, name: name, undoManager: undoManager)
-        }
-        return try await enqueue {
-            try await self.performCreateFolder(in: directory, name: name, undoManager: undoManager)
+        return try await OperationUndoManager.tracking(undoManager) {
+            try validateSinglePathComponent(name)
+            if !conflictsWithActiveHeavyOperation(sources: [directory], destination: nil) {
+                return try await performFastCreateFolder(in: directory, name: name, undoManager: undoManager)
+            }
+            return try await enqueue {
+                try await self.performCreateFolder(in: directory, name: name, undoManager: undoManager)
+            }
         }
     }
 
     @discardableResult
     func createFolder(in directory: Location, name: String, undoManager: UndoManager? = nil) async throws -> Location {
+        if isWindowsDestination(directory) { try WindowsPath.validateName(name) }
         try validateSinglePathComponent(name)
         if case .local(let directoryURL) = directory {
             return .local(try await createFolder(in: directoryURL, name: name, undoManager: undoManager))
         }
 
-        return try await enqueue(remoteHosts: remoteHostIDs(from: [directory])) {
-            try await self.performProviderCreateFolder(in: directory, name: name, undoManager: undoManager)
+        return try await OperationUndoManager.tracking(undoManager) {
+            return try await enqueue(remoteHosts: remoteHostIDs(from: [directory])) {
+                try await self.performProviderCreateFolder(in: directory, name: name, undoManager: undoManager)
+            }
         }
     }
 
     func createFile(in directory: URL, name: String, content: Data = Data(), undoManager: UndoManager? = nil) async throws -> URL {
-        try validateSinglePathComponent(name)
-        if !conflictsWithActiveHeavyOperation(sources: [directory], destination: nil) {
-            return try await performFastCreateFile(in: directory, name: name, content: content, undoManager: undoManager)
-        }
-        return try await enqueue {
-            try await self.performCreateFile(in: directory, name: name, content: content, undoManager: undoManager)
+        return try await OperationUndoManager.tracking(undoManager) {
+            try validateSinglePathComponent(name)
+            if !conflictsWithActiveHeavyOperation(sources: [directory], destination: nil) {
+                return try await performFastCreateFile(in: directory, name: name, content: content, undoManager: undoManager)
+            }
+            return try await enqueue {
+                try await self.performCreateFile(in: directory, name: name, content: content, undoManager: undoManager)
+            }
         }
     }
 
     @discardableResult
     func createFile(in directory: Location, name: String, content: Data = Data(), undoManager: UndoManager? = nil) async throws -> Location {
+        if isWindowsDestination(directory) { try WindowsPath.validateName(name) }
         try validateSinglePathComponent(name)
         if case .local(let directoryURL) = directory {
             return .local(try await createFile(in: directoryURL, name: name, content: content, undoManager: undoManager))
         }
 
-        return try await enqueue(remoteHosts: remoteHostIDs(from: [directory])) {
-            try await self.performProviderCreateFile(in: directory, name: name, content: content, undoManager: undoManager)
+        return try await OperationUndoManager.tracking(undoManager) {
+            return try await enqueue(remoteHosts: remoteHostIDs(from: [directory])) {
+                try await self.performProviderCreateFile(in: directory, name: name, content: content, undoManager: undoManager)
+            }
         }
     }
 
@@ -420,27 +461,42 @@ final class FileOperationQueue {
     }
 
     @discardableResult
-    func archive(items: [URL], format: ArchiveFormat, archiveName: String, password: String?) async throws -> URL {
-        try await archive(items: items.map(Location.local), format: format, archiveName: archiveName, password: password).url
+    func archive(items: [URL], format: ArchiveFormat, archiveName: String, password: String?,
+                 protection: ZipProtection = .strong) async throws -> URL {
+        try await archive(items: items.map(Location.local), format: format, archiveName: archiveName, password: password, protection: protection).url
     }
 
     @discardableResult
-    func archive(items: [Location], format: ArchiveFormat, archiveName: String, password: String?, undoManager: UndoManager? = nil) async throws -> Location {
-        guard let itemURLs = localURLs(from: items) else {
-            let hostIDs = remoteHostIDs(from: items)
-            return try await enqueue(remoteHosts: hostIDs) {
-                try await self.performProviderArchive(
-                    items: items,
-                    format: format,
-                    archiveName: archiveName,
-                    password: password,
-                    undoManager: undoManager
-                )
+    func archive(items: [Location], format: ArchiveFormat, archiveName: String, password: String?,
+                 protection: ZipProtection = .strong, undoManager: UndoManager? = nil) async throws -> Location {
+        return try await OperationUndoManager.tracking(undoManager) {
+            guard let itemURLs = localURLs(from: items) else {
+                if let password { try ArchivePasswordValidation.validate(password, format: format) }
+                let hostIDs = remoteHostIDs(from: items)
+                return try await enqueue(remoteHosts: hostIDs) {
+                    try await self.performProviderArchive(
+                        items: items,
+                        format: format,
+                        archiveName: archiveName,
+                        password: password,
+                        undoManager: undoManager
+                    )
+                }
             }
-        }
-        return try await enqueue { () async throws -> Location in
-            let archive = try await self.performArchive(items: itemURLs, format: format, archiveName: archiveName, password: password)
-            return .local(archive)
+            return try await enqueue { () async throws -> Location in
+                let archive: URL
+                do {
+                    archive = try await self.performArchive(items: itemURLs, format: format, archiveName: archiveName,
+                                                            password: password, protection: protection)
+                } catch FileOperationError.archiveProcessFailed(let detail) {
+                    throw FileOperationError.archiveCreationFailed(FileProblem.archive(detail, creating: true, name: archiveName))
+                }
+                if let undoManager {
+                    self.registerTrash([archive], using: undoManager, change: "archive")
+                    undoManager.setActionName("Create Archive")
+                }
+                return .local(archive)
+            }
         }
     }
 
@@ -464,26 +520,55 @@ final class FileOperationQueue {
         undoManager: UndoManager? = nil,
         onRarParts: (([Location]) -> Void)? = nil
     ) async throws -> Location {
-        guard case .local(let archiveURL) = archive else {
-            let hostIDs = remoteHostIDs(from: [archive])
-            return try await enqueue(remoteHosts: hostIDs) {
+        return try await OperationUndoManager.tracking(undoManager) {
+            guard case .local(let archiveURL) = archive else {
+                let hostIDs = remoteHostIDs(from: [archive])
+                return try await enqueue(remoteHosts: hostIDs) {
+                    do {
+                        return try await self.performProviderExtract(archive: archive, password: password,
+                            undoManager: undoManager, onRarParts: onRarParts)
+                    } catch {
+                        throw Self.extractionError(error, archive: URL(fileURLWithPath: archive.path))
+                    }
+                }
+            }
+            return try await enqueue { () async throws -> Location in
                 do {
-                    return try await self.performProviderExtract(archive: archive, password: password,
+                    let extracted = try await self.performExtract(archive: archiveURL, password: password,
                         undoManager: undoManager, onRarParts: onRarParts)
+                    return .local(extracted)
                 } catch {
-                    throw ArchiveFormat.detect(from: URL(fileURLWithPath: archive.path)) == .rar ? RarExtractionDiagnostics.map(error) : error
+                    throw Self.extractionError(error, archive: archiveURL)
                 }
             }
         }
-        return try await enqueue { () async throws -> Location in
-            do {
-                let extracted = try await self.performExtract(archive: archiveURL, password: password,
-                    undoManager: undoManager, onRarParts: onRarParts)
-                return .local(extracted)
-            } catch {
-                throw ArchiveFormat.detect(from: archiveURL) == .rar ? RarExtractionDiagnostics.map(error) : error
-            }
+    }
+
+    static func extractionError(_ error: Error, archive: URL) -> Error {
+        if ArchiveFormat.detect(from: archive) == .rar { return RarExtractionDiagnostics.map(error) }
+        guard case FileOperationError.extractionDiagnostic(let message) = error else { return error }
+        let diagnostic = message.lowercased()
+        let damage = [
+            "end-of-central-directory", "cannot open the file as", "can not open the file as",
+            "is not archive", "is not an archive", "unrecognized archive format", "not in gzip format",
+            "unexpected end of archive", "truncated archive", "damaged archive", "headers error",
+            "not a bzip2 file", "file format not recognized", "not a zip file", "not a valid archive"
+        ]
+        FileProblem.log(message)
+        guard damage.contains(where: { diagnostic.contains($0) }) else {
+            return FileOperationError.archiveExtractionFailed(FileProblem.archive(message, creating: false, name: archive.lastPathComponent))
         }
+        return FileOperationError.archiveExtractionFailed("“\(archive.lastPathComponent)” is damaged or is not an archive.")
+    }
+
+    func carryOnAfterStop() {
+        isStoppingForQuit = false
+    }
+
+    /// Stops the running operation and turns down the waiting ones, so each can clean up after itself.
+    func stopForQuit() {
+        isStoppingForQuit = true
+        cancelCurrentOperation()
     }
 
     func cancelCurrentOperation() {
@@ -498,7 +583,7 @@ final class FileOperationQueue {
             // A blocking modal here would deadlock a headless test run: the test sits on the
             // main actor awaiting the very work whose failure this reports. Surface it to the
             // log instead of presenting UI, mirroring resolveConflict's test guard.
-            NSLog("FileOperationQueue.presentError suppressed during tests: \(error)")
+            FileProblem.log(String(reflecting: error))
             return
         }
 
@@ -521,100 +606,43 @@ final class FileOperationQueue {
         alert.messageText = presentation.title
         alert.informativeText = presentation.body
         alert.addButton(withTitle: "OK")
-        alert.runModal()
+        alert.runErrorModal()
     }
 
     private func presentPartialFailure(_ failed: [(URL, Error)]) {
         let alert = NSAlert()
         alert.alertStyle = .warning
-        alert.messageText = failed.count == 1
-            ? "1 item couldn't be completed."
-            : "\(failed.count) items couldn't be completed."
-        if let first = failed.first {
-            alert.informativeText = Self.errorPresentation(for: first.1).body
+        let messages = failed.map { url, error in
+            let text = Self.errorPresentation(for: error).title
+            return text.contains(url.lastPathComponent) ? text : "“\(url.lastPathComponent)” - \(text)"
         }
+        if messages.count == 1 {
+            alert.messageText = messages[0]
+            alert.addButton(withTitle: "OK")
+            alert.runErrorModal()
+            return
+        }
+        alert.messageText = "Detours couldn’t finish changing \(failed.count) items."
+        alert.informativeText = messages.first ?? ""
         alert.addButton(withTitle: "OK")
         alert.addButton(withTitle: "Show Details")
-        if alert.runModal() == .alertSecondButtonReturn {
+        if alert.runErrorModal() == .alertSecondButtonReturn {
             let detail = NSAlert()
-            detail.messageText = "Items that couldn't be completed"
-            detail.informativeText = failed
-                .map { "\($0.0.lastPathComponent): \(Self.errorPresentation(for: $0.1).title)" }
-                .joined(separator: "\n")
+            detail.messageText = "Files to check before trying again"
+            detail.informativeText = messages.joined(separator: "\n")
             detail.addButton(withTitle: "OK")
-            detail.runModal()
+            detail.runErrorModal()
         }
     }
 
-    /// Builds a descriptive, actionable (title, body) for any operation error so a failure always
-    /// says what went wrong and what to do next, never a bare "Operation Failed". Remote errors
-    /// supply their own reason and recovery suggestion through LocalizedError.
     static func errorPresentation(for error: Error) -> (title: String, body: String) {
-        if let operationError = error as? FileOperationError {
-            switch operationError {
-            case let .unknown(inner):
-                return errorPresentation(for: inner)
-            case let .permissionDenied(url):
-                return (
-                    "Permission denied for \"\(url.lastPathComponent)\".",
-                    "Detours isn't allowed to modify it. Check the item's permissions "
-                        + "(or Full Disk Access in System Settings for local files), then try again."
-                )
-            case let .destinationExists(url):
-                return (
-                    "An item named \"\(url.lastPathComponent)\" already exists.",
-                    "Rename or remove the existing item, then try again."
-                )
-            case let .sourceNotFound(url):
-                return (
-                    "\"\(url.lastPathComponent)\" could no longer be found.",
-                    "It may have been moved or deleted. Refresh the folder and try again."
-                )
-            case .diskFull, .insufficientDiskSpace:
-                return ("There isn't enough free space.", "Free up space on the destination, then try again.")
-            case let .archiveToolNotFound(tool):
-                return ("\(tool) isn't installed.", "Install it with Homebrew: brew install \(tool)")
-            case let .archiveProcessFailed(message):
-                return ("The archive couldn't be created.", message)
-            case let .archiveExtractionFailed(message):
-                return ("The archive couldn't be extracted.", message)
-            case let .archivePasswordInvalid(message):
-                return (message, "Enter a shorter ZIP password and try again.")
-            case .invalidName:
-                return (
-                    "The name isn't valid.",
-                    "Enter one file or folder name without slashes, colons, or parent-directory components."
-                )
-            case let .itemBusy(url):
-                return (
-                    "\"\(url.lastPathComponent)\" is still being copied.",
-                    "Wait for the copy to finish, then try again."
-                )
-            case let .linkTargetMissing(name):
-                return (
-                    "The link \(name) points to an item that does not exist.",
-                    "Fix or remove the link, then try again. Within one host a dangling link copies as a link."
-                )
-            case let .linkLoops(name):
-                return (
-                    "The link \(name) leads in a loop.",
-                    "The link points back at a folder already being copied, or at itself. Remove it from the selection, then try again."
-                )
-            case .cancelled, .archivePasswordRequired, .partialFailure:
-                // Handled before reaching here; provide a safe fallback.
-                return ("The operation couldn't be completed.", "")
-            }
+        if case FileOperationError.unknown(let inner) = error { return errorPresentation(for: inner) }
+        if let batch = error as? RemoteBatchFailure {
+            return (batch.presentation.summary, batch.failureReason ?? "")
         }
-
-        let localized = error as? LocalizedError
-        let title = localized?.errorDescription ?? "The operation couldn't be completed."
-        var body: [String] = []
-        if let reason = localized?.failureReason { body.append(reason) }
-        if let suggestion = localized?.recoverySuggestion { body.append(suggestion) }
-        if body.isEmpty {
-            body.append(error.localizedDescription)
-            body.append("If this keeps happening, check the connection and permissions, then try again.")
+        if let invalid = error as? WindowsNameError {
+            return (invalid.localizedDescription, invalid.recoverySuggestion ?? "")
         }
-        return (title, body.joined(separator: "\n\n"))
+        return (FileProblem.message(error, changing: true), "")
     }
 }

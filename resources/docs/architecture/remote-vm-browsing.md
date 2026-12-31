@@ -2,11 +2,15 @@
 
 Detours remote panes connect over the system `/usr/bin/ssh` to x86_64 Linux, Intel macOS, and Windows OpenSSH hosts whose default shell is Windows PowerShell. Detours does not mount SMB, NFS, sshfs, or a Finder-visible volume. It browses macOS and Linux through its own helper and uses a PowerShell backend on Windows.
 
+The Linux helper requires x86_64, glibc 2.34 or later and libgcc_s. Detours includes the C++ runtime in the helper. The host tests cover Ubuntu 22.04, Debian 12 and Rocky Linux 9.
+
+Find in Files searches the current folder on the host. The helper streams matches and progress over a separate SSH channel. Windows uses PowerShell. After the initial listing, Detours prepares the PDF reader and its text tables on Linux. The first search waits for them if necessary. Windows receives the reader when a search first needs it. Mac hosts use PDFKit.
+
 ## SSH Configuration
 
 Add a host in Detours with a single SSH target, such as `build-linux`, `intel-mac`, or `user@example-host`. The target is the label shown in the sidebar and breadcrumb. Authentication is delegated to OpenSSH and the running SSH agent. Detours does not ask for a display name, password, key path, or private key passphrase.
 
-The Add Remote Host sheet suggests entries from `~/.ssh/config`. Suggestions come from top-level `Host` blocks only. Literal aliases and wildcard host patterns are suggested. `Match` blocks and conditional `Include` files are not used for suggestions. Adding a host immediately connects it in the active pane and persists it under Remote Hosts for later reconnects.
+The Add SSH Server sheet suggests entries from `~/.ssh/config`. Suggestions come from top-level `Host` blocks only. Literal aliases and wildcard host patterns are suggested. `Match` blocks and conditional `Include` files are not used for suggestions. Adding a host immediately connects it in the active pane and persists it under SSH servers for later reconnects.
 
 The actual connection is still made by OpenSSH, so the SSH target may use the directives your terminal SSH already supports, including:
 
@@ -60,7 +64,7 @@ A remote host is shown as connected only after Detours completes the helper or P
 
 Recovery uses one bounded sequence per host: attempts wait 1, 2, 4, 8 and 16 seconds and stop at a 60-second deadline measured from the first failure, including handshake time. An authentication rejection, a changed host key or an incompatible helper stops automatic recovery. When the budget is exhausted Detours reports "Couldn't reconnect to {host}." and offers Reconnect; reconnecting establishes readiness and checks unfinished work, and never repeats a file change.
 
-Every remote-aware change (copy, move, rename, Trash, restore, new folder, archive, editor save and the explicitly confirmed permanent delete) runs as one accepted operation with per-item results. Details are available from the status bar while the operation is current and afterwards from Window > Remote Operations, which lists saved results independently of tabs and later operations. Confirmed items, skipped items, known failures and unknown items are counted separately, and each confirmed item keeps its own Undo even when another item failed.
+Each change on a server has a result for each item. The status bar shows the current change. Window > Server Activity lists saved results even after the tab closes. Detours counts completed, skipped, failed and unconfirmed items separately. You can undo a completed change even when another item failed.
 
 - **Cancel** asks the host to stop, keeps confirming what already finished, and reports "Cancelled. No files changed." only once the files and any required cleanup are known to be unchanged.
 - **Unknown results** read "Couldn't confirm whether '{item}' was {action} on {host}." and offer Check Result and Show Details, never Retry.
@@ -68,7 +72,7 @@ Every remote-aware change (copy, move, rename, Trash, restore, new folder, archi
 - **Restore Original** returns a retained original to a free name; if the name is already occupied it reports the conflict without overwriting it.
 - **A source retained after a move copy** reports "{item} was copied to {destination}. The original is still at {source}." rather than a completed move.
 
-When Detours starts with unfinished remote work it runs one bounded status pass and lists the saved results, marking an unreachable host as unresolved ("Some remote results remain unconfirmed. Open Remote Operations to inspect or check them."). Closing a tab, navigating to a local folder or completing a later operation does not discard unresolved results, and Detours never repeats a change to resolve one.
+At startup, Detours checks unfinished changes once. If a server doesn’t answer, Server Activity shows “Some changes may be unfinished. Select a change and click Check Result.” Detours saves unconfirmed results across tabs and never repeats a change to check its result.
 
 ## Automatic Remote Updates
 
@@ -113,17 +117,17 @@ Bundled helper names:
 
 Apple Silicon macOS hosts (`Darwin arm64`) are not supported in this release.
 
-Windows hosts do not receive a helper binary. Detours detects Windows automatically, runs one-shot PowerShell operations over the shared SSH connection, uses a dedicated PowerShell watcher for live updates, and checks SFTP availability once per connection. A large transfer uses SFTP; a transfer up to 1 MiB uses the bounded PowerShell fallback only when that check reports SFTP unavailable, never after a transfer error.
+Windows hosts do not receive a helper binary. Detours detects Windows automatically and keeps one PowerShell process for browsing and one for changes on each connection, so a long copy does not block browsing. It ends a process after a failed request and starts a new one for the next. A separate PowerShell watcher per folder provides live updates and ends when its connection closes. Detours checks SFTP availability once per connection. A large transfer uses SFTP; a transfer up to 1 MiB uses the bounded PowerShell fallback only when that check reports SFTP unavailable. After a transfer error it is used only for a path that Windows OpenSSH rejects as too long.
 
 ## Password-Protected Archives
 
-Supported macOS and Linux helper hosts can create and extract password-protected ZIP and 7Z archives. ZIP passwords are limited to 80 UTF-8 bytes; the app and helper reject longer input before starting the operation. Detours does not impose that limit on 7Z passwords.
+Mac and Linux servers create and extract password-protected ZIP and 7Z archives. They create ZIP files with AES-256. Before creating a ZIP, Detours and the helper check that the password contains at most 99 printable ASCII characters. Only the older ZIP option on the Mac has an 80-byte limit. Neither limit applies to 7Z or to extraction.
 
 ZIP and 7Z operations use the helper's bundled archive library. Encrypted ZIP archives use AES-256, and encrypted 7Z archives encrypt their headers so filenames are hidden. The password is absent from command-line arguments, environment values, progress frames, and error text. Incorrect passwords return to the Detours password sheet, and failed extraction removes the helper-created temporary output before retrying. This does not claim protection from privileged memory inspection.
 
 RAR extraction is built in on macOS and Linux helper hosts, including password-protected and split archives. Windows hosts do not use the helper and require compatible free 7-Zip with its included `7z.dll` for RAR extraction. Windows supports password-protected RAR extraction, but not password-protected ZIP or 7Z creation or extraction.
 
-## Remote Trash
+## Server Trash
 
 Remote deletes do not use the Mac Trash. On macOS and Linux hosts, files on the home Trash filesystem move into the remote user's FreeDesktop trash location:
 
@@ -145,11 +149,11 @@ Its restore metadata is stored below:
 
 Files on other mounted filesystems use a private Trash on that filesystem: `.Trash/<uid>` beneath a valid shared sticky Trash directory, or `.Trash-<uid>` at the mount root. Both contain `files` and `info` directories. The account's Trash root and its two subdirectories must belong to that account with permissions `0700`. This keeps deletion a same-filesystem move and preserves Undo. An unusable Trash leaves the source in place and reports the reason.
 
-Home Trash metadata records the original absolute path; volume Trash metadata records a path relative to the mount root. Undo uses the saved operation receipt to restore from the recorded Trash location, then removes the matching `.trashinfo` entry. It never overwrites a name that is already occupied. Window > Remote Operations shows the recorded location and any failure reason; failure dialogs also name the affected item and show that reason.
+Home Trash metadata records the original absolute path. Volume Trash metadata records a path relative to the mount root. Undo uses the saved operation receipt to restore from the recorded Trash location, then removes the matching `.trashinfo` entry. It never overwrites a name that is already occupied. Window > Server Activity shows the recorded location and any failure reason. Failure dialogs also name the affected item and show that reason.
 
 Windows hosts use a Detours-managed `.detours-trash` folder below the signed-in user's profile. Restore tokens remain inside Detours; Undo moves the item back to its original Windows path.
 
-Detours does not offer an Empty Remote Trash action. Review the contents on the remote host before deliberately emptying its trash; doing so removes the items needed by Undo.
+Detours does not offer an Empty Server Trash action. Review the contents on the remote host before deliberately emptying its trash; doing so removes the items needed by Undo.
 
 ## Connection Notes
 

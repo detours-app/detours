@@ -1,0 +1,66 @@
+{
+  "notice period": {
+    "note": [
+      2,
+      "line 2"
+    ],
+    "wide": [
+      1,
+      "line 1"
+    ],
+    "long": [
+      1,
+      "line 1"
+    ],
+    "note.docx": [
+      1,
+      ""
+    ],
+    "slides.pptx": [
+      1,
+      "slide 1"
+    ],
+    "book.xlsx": [
+      1,
+      "sheet Terms"
+    ],
+    "kündung.pdf": [
+      1,
+      "page 2"
+    ],
+    "nested.docx": [
+      2,
+      ""
+    ],
+    "charts.xlsx": [
+      1,
+      "sheet Dates"
+    ],
+    "notes.pptx": [
+      2,
+      "slide 1"
+    ]
+  },
+  "café": {
+    "note": [
+      2,
+      "line 2"
+    ],
+    "legacy": [
+      1,
+      "line 1"
+    ]
+  },
+  "契約期間": {
+    "jp.pdf": [
+      1,
+      "page 1"
+    ]
+  },
+  "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": {
+    "long": [
+      1,
+      "line 1"
+    ]
+  }
+}

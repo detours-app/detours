@@ -1,3 +1,4 @@
+import DetoursProcess
 import Foundation
 
 enum DetoursExcelWorkbookError: Error, Equatable {
@@ -356,51 +357,9 @@ struct WorkbookStyles {
         _ = reader.parse(data)
         var resolved: [Int: Bool] = [:]
         for (index, numberFormatID) in reader.cellFormats.enumerated() {
-            resolved[index] = isDateFormat(id: numberFormatID, code: reader.customCodes[numberFormatID])
+            resolved[index] = ExcelDateFormat.isDateFormat(id: numberFormatID, code: reader.customCodes[numberFormatID])
         }
         return WorkbookStyles(dateFormats: resolved)
-    }
-
-    /// Built-in identifiers 14 to 22 and 45 to 47 are the dates and times Excel ships, and they are
-    /// usually not written into the file at all, so they have to be known rather than read. Anything
-    /// custom is decided by looking at the format code itself.
-    static func isDateFormat(id: Int, code: String?) -> Bool {
-        if (14...22).contains(id) || (45...47).contains(id) {
-            return true
-        }
-        guard let code else { return false }
-        return codeShowsDate(code)
-    }
-
-    /// Looks for a date or time token in a format code, ignoring the parts that only decorate it:
-    /// quoted literals, escaped characters, and the bracketed colour and condition sections.
-    static func codeShowsDate(_ code: String) -> Bool {
-        var inQuotes = false
-        var inBrackets = false
-        var escaped = false
-        for character in code {
-            if escaped {
-                escaped = false
-                continue
-            }
-            switch character {
-            case "\\":
-                escaped = true
-            case "\"":
-                inQuotes.toggle()
-            case "[":
-                inBrackets = true
-            case "]":
-                inBrackets = false
-            case "y", "Y", "d", "D", "h", "H", "s", "S":
-                // A lone `m` is left out on purpose: it means minutes as often as months, and a
-                // format carrying a real date always carries a year or a day beside it.
-                if !inQuotes && !inBrackets { return true }
-            default:
-                break
-            }
-        }
-        return false
     }
 }
 

@@ -1,6 +1,25 @@
 import AppKit
 
 extension FileListViewController: FileListContextMenuDelegate {
+    @objc private func findInsideFolder(_ sender: NSMenuItem) {
+        guard let item = sender.representedObject as? FileItem,
+              let main = view.window?.windowController as? MainWindowController else { return }
+        Task {
+            do {
+                var root = item.location
+                if item.isSymbolicLink {
+                    switch root {
+                    case .local(let url): root = .local(url.resolvingSymlinksInPath())
+                    case .remote:
+                        guard let provider = currentRemoteProvider else { throw FileItemOpeningError.remoteProviderUnavailable }
+                        root = try await provider.readSymlink(root)
+                    }
+                }
+                main.splitViewController.findInFiles(phrase: "", folder: root, source: self)
+            } catch { FileOperationQueue.shared.presentError(error) }
+        }
+    }
+
     func buildContextMenu(for selection: IndexSet, clickedRow: Int) -> NSMenu? {
         let menu = NSMenu()
         let items = dataSource.items(at: selection)
@@ -33,6 +52,14 @@ extension FileListViewController: FileListContextMenuDelegate {
                 openWithItem.submenu = openWithMenu
                 openWithItem.image = NSImage(systemSymbolName: "arrow.up.forward.app", accessibilityDescription: nil)
                 menu.addItem(openWithItem)
+            }
+
+            if let folder = singleItem, folder.isNavigableFolder, !isSharedTopLevelView {
+                let find = NSMenuItem(title: "Find in Files", action: #selector(findInsideFolder(_:)), keyEquivalent: "")
+                find.target = self
+                find.representedObject = folder
+                find.image = NSImage(systemSymbolName: "doc.text.magnifyingglass", accessibilityDescription: nil)
+                menu.addItem(find)
             }
 
             // Reveal in Finder
@@ -96,6 +123,9 @@ extension FileListViewController: FileListContextMenuDelegate {
                 menu.addItem(duplicateStructureItem)
             }
 
+        }
+
+        if hasSelection && !isSharedTopLevelView {
             let archiveItem = NSMenuItem(title: "Archive...", action: #selector(archive(_:)), keyEquivalent: "A")
             archiveItem.keyEquivalentModifierMask = [.command, .shift]
             archiveItem.target = self

@@ -248,6 +248,15 @@ final class SidebarViewController: NSViewController {
         return SettingsManager.shared.favorites.compactMap { URL(fileURLWithPath: $0) }
     }
 
+    /// Public pictures leave out the network permission of the Mac that records them.
+    func networkProblem() -> NetworkPlaceholder? {
+        if UITestEnvironment.rootDirectory != nil,
+           ProcessInfo.processInfo.environment["DETOURS_UI_TEST_RELEASE_CAPTURE"] == "1" {
+            return nil
+        }
+        return NetworkBrowser.shared.discovery.problem
+    }
+
     /// Build list of servers (discovered + synthetic) with their mounted volumes
     func buildNetworkHierarchy() -> [Any] {
         let discoveredServers = networkItems()
@@ -365,11 +374,11 @@ final class SidebarViewController: NSViewController {
     }
 
     @objc func handleForgetPassword(_ sender: NSMenuItem) {
-        guard let server = sender.representedObject as? NetworkServer else { return }
+        guard let account = sender.representedObject as? String else { return }
         do {
-            try KeychainCredentialStore.shared.delete(server: server.host)
+            try KeychainCredentialStore.shared.delete(server: account)
         } catch {
-            logger.warning("Failed to delete credentials: \(error.localizedDescription)")
+            FileOperationQueue.shared.presentError(error)
         }
     }
 

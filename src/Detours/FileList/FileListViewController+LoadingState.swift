@@ -54,24 +54,25 @@ extension FileListViewController {
         let showRetry: Bool
         let showGoUp: Bool
 
+        let folder = currentDirectory?.lastPathComponent ?? "this folder"
         switch error {
         case .timeout:
-            messageText = "Connection timed out"
+            messageText = "“\(folder)” didn’t open in time. Choose Try Again."
             symbolName = "clock.badge.exclamationmark"
             showRetry = true
             showGoUp = false
         case .accessDenied:
-            messageText = "Access denied"
+            messageText = "You don’t have permission to open “\(folder)”. Ask the owner for access."
             symbolName = "lock"
             showRetry = false
             showGoUp = true
         case .notFound:
-            messageText = "Folder not found"
+            messageText = "Couldn’t find “\(folder)”. Open the folder above it."
             symbolName = "questionmark.folder"
             showRetry = false
             showGoUp = true
         case .disconnected:
-            messageText = "Volume disconnected"
+            messageText = "The drive disconnected. Connect it again and choose Try Again."
             symbolName = "externaldrive.badge.xmark"
             showRetry = true
             showGoUp = true
@@ -137,7 +138,7 @@ extension FileListViewController {
         }
 
         if showRetry {
-            let retryButton = NSButton(title: "Retry", target: self, action: #selector(retryLoad))
+            let retryButton = NSButton(title: "Try Again", target: self, action: #selector(retryLoad))
             retryButton.bezelStyle = .push
             retryButton.controlSize = .large
             buttonStack.addArrangedSubview(retryButton)
@@ -185,11 +186,11 @@ extension FileListViewController {
         banner.setAccessibilityIdentifier("remoteRefreshErrorBanner")
 
         Logger(subsystem: "com.detours", category: "filelist")
-            .error("Remote refresh failed: \(error.localizedDescription, privacy: .public)")
+            .error("Remote refresh failed: \(error.localizedDescription, privacy: .private)")
         let message = (error as? RemoteFileProviderError) == .notFound
             ? "This folder no longer exists. Open its parent folder."
             : "Could not refresh this folder. Try again."
-        banner.setAccessibilityLabel("Remote refresh failed. \(message)")
+        banner.setAccessibilityLabel(message)
 
         let label = NSTextField(labelWithString: message)
         label.translatesAutoresizingMaskIntoConstraints = false
@@ -204,7 +205,7 @@ extension FileListViewController {
         label.setAccessibilityIdentifier("remoteRefreshErrorLabel")
 
         let retryButton = NSButton(
-            title: "Retry",
+            title: "Try Again",
             target: self,
             action: #selector(retryRemoteRefresh)
         )
@@ -214,7 +215,7 @@ extension FileListViewController {
         retryButton.setContentHuggingPriority(.required, for: .horizontal)
         retryButton.setContentCompressionResistancePriority(.required, for: .horizontal)
         retryButton.setAccessibilityIdentifier("remoteRefreshRetryButton")
-        retryButton.setAccessibilityLabel("Retry remote refresh")
+        retryButton.setAccessibilityLabel("Try Again")
 
         banner.addSubview(label)
         banner.addSubview(retryButton)
@@ -235,7 +236,7 @@ extension FileListViewController {
         remoteRefreshErrorBanner = banner
 
         let userInfo: [NSAccessibility.NotificationUserInfoKey: Any] = [
-            .announcement: "Remote refresh failed. Retry is available.",
+            .announcement: message,
             .priority: NSAccessibilityPriorityLevel.high.rawValue,
         ]
         NSAccessibility.post(

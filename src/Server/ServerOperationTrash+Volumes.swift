@@ -54,7 +54,7 @@ extension ServerOperationTrash {
                 try OperationDirectory(path: path).requirePrivate()
             }
         } catch {
-            throw StorageError(description: "The remote Trash folder could not be used. It must be writable and private to your account. \(error)")
+            throw StorageError(description: "The Server Trash folder could not be used. It must be writable and private to your account. \(error)")
         }
     }
 

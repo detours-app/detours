@@ -21,7 +21,7 @@ struct GeneralSettingsView: View {
     var body: some View {
         Form {
             Section {
-                Toggle("Restore session on launch", isOn: $restoreSession)
+                Toggle("Reopen tabs when Detours starts", isOn: $restoreSession)
                     .onChange(of: restoreSession) { _, newValue in
                         SettingsManager.shared.restoreSession = newValue
                     }
@@ -44,13 +44,13 @@ struct GeneralSettingsView: View {
             }
 
             Section {
-                Toggle("Enable folder expansion", isOn: $folderExpansionEnabled)
+                Toggle("Expand folders in the file list", isOn: $folderExpansionEnabled)
                     .accessibilityIdentifier("folderExpansionToggle")
                     .onChange(of: folderExpansionEnabled) { _, newValue in
                         SettingsManager.shared.folderExpansionEnabled = newValue
                     }
 
-                Toggle("Folders on top", isOn: $foldersOnTop)
+                Toggle("List folders first", isOn: $foldersOnTop)
                     .accessibilityIdentifier("foldersOnTopToggle")
                     .onChange(of: foldersOnTop) { _, newValue in
                         SettingsManager.shared.foldersOnTop = newValue
@@ -67,6 +67,10 @@ struct GeneralSettingsView: View {
                     }
             } header: {
                 Text("Preview")
+            }
+
+            if let updater = AppUpdater.shared?.updater {
+                UpdateSettingsSection(updater: updater)
             }
         }
         .formStyle(.grouped)

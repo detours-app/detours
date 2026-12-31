@@ -8,20 +8,19 @@ extension MainSplitViewController {
 
     @discardableResult
     func showConnectToServer() -> NSWindow? {
-        guard let window = view.window ?? NSApp.keyWindow ?? NSApp.mainWindow else { return nil }
+        guard let window = view.window ?? NSApp.mainWindow ?? NSApp.keyWindow,
+              window.attachedSheet == nil, window.sheetParent == nil else { return nil }
 
-        let controller = ConnectToServerWindowController()
-        controller.present(over: window) { [weak self] url in
-            guard let self = self else { return }
-            Task {
-                await self.mountNetworkURL(url)
-            }
-        }
+        let model = ShareConnectionModel(
+            recentShares: SettingsManager.shared.recentServers, services: UITestEnvironment.shareServices
+        )
+        Task { await connectShare(model, addToRecents: true, over: window) }
         return window
     }
 
     func showAddRemoteHost() {
-        guard let window = view.window ?? NSApp.keyWindow ?? NSApp.mainWindow else { return }
+        guard let window = view.window ?? NSApp.mainWindow ?? NSApp.keyWindow,
+              window.attachedSheet == nil, window.sheetParent == nil else { return }
 
         let controller = AddRemoteHostWindowController()
         controller.present(over: window) { [weak self] host in
@@ -127,7 +126,7 @@ extension MainSplitViewController {
     ) -> SSHConnectionState? {
         switch (reachable, currentState) {
         case (false, nil):
-            return .failed(reason: .transport("Host is not reachable."))
+            return .failed(reason: .transport("Server is not reachable."))
         case (true, .failed):
             return .disconnected
         default:
@@ -181,168 +180,41 @@ extension MainSplitViewController {
     }
 
     private func showRemoteConnectionError(_ error: Error, host: RemoteHost) {
-        logger.error("Remote connection failed for \(host.displayName, privacy: .public): \(String(describing: error), privacy: .public)")
+        logger.error("Remote connection failed for \(host.displayName, privacy: .private): \(String(describing: error), privacy: .private)")
         let alert = NSAlert()
-        alert.messageText = "Could not connect to \"\(host.displayName)\""
-        alert.informativeText = RemoteHostSession.reason(for: error).displayMessage
+        alert.messageText = RemoteHostSession.reason(for: error).displayMessage(for: host.displayName)
         alert.alertStyle = .warning
         alert.addButton(withTitle: "OK")
-        alert.runModal()
-    }
-
-    func mountNetworkURL(_ url: URL) async {
-        logger.info("Mount requested for URL: \(url.absoluteString)")
-
-        do {
-            let mountPoint = try await NetworkMounter.shared.mount(url: url)
-            navigateActivePane(to: mountPoint)
-            view.window?.makeFirstResponder(activePane.selectedTab?.fileListViewController.tableView)
-        } catch NetworkMountError.cancelled {
-            logger.info("User cancelled mount for \(url.absoluteString)")
-        } catch NetworkMountError.authenticationFailed {
-            // Need credentials - show auth dialog
-            guard let window = view.window else { return }
-            await promptForCredentialsAndMountURL(url: url, window: window)
-        } catch {
-            showMountURLError(error, url: url)
-        }
-    }
-
-    private func promptForCredentialsAndMountURL(url: URL, window: NSWindow) async {
-        let serverName = url.host ?? url.absoluteString
-        let controller = AuthenticationWindowController(serverName: serverName)
-        guard let credentials = await controller.present(over: window) else {
-            logger.info("User cancelled authentication")
-            return
-        }
-
-        do {
-            let mountPoint = try await NetworkMounter.shared.mount(
-                url: url,
-                username: credentials.username,
-                password: credentials.password
-            )
-
-            // Save credentials if requested
-            if credentials.remember, let host = url.host {
-                do {
-                    try KeychainCredentialStore.shared.save(
-                        server: host,
-                        username: credentials.username,
-                        password: credentials.password
-                    )
-                } catch {
-                    logger.warning("Failed to save credentials: \(error.localizedDescription)")
-                }
-            }
-
-            navigateActivePane(to: mountPoint)
-            view.window?.makeFirstResponder(activePane.selectedTab?.fileListViewController.tableView)
-        } catch {
-            showMountURLError(error, url: url)
-        }
-    }
-
-    private func showMountURLError(_ error: Error, url: URL) {
-        let serverName = url.host ?? url.absoluteString
-        logger.error("Mount failed for \(serverName): \(error.localizedDescription)")
-
-        let alert = NSAlert()
-        alert.messageText = "Could not connect to \"\(serverName)\""
-        alert.informativeText = error.localizedDescription
-        alert.alertStyle = .warning
-        alert.addButton(withTitle: "OK")
-        alert.runModal()
+        alert.runErrorModal()
     }
 
     func mountNetworkServer(_ server: NetworkServer) async {
-        guard let window = view.window else { return }
-
-        logger.info("Mount requested for server: \(server.name) (\(server.protocol.displayName))")
-
-        // Check if we have stored credentials
-        let serverHost = server.host
-        var username: String?
-        var password: String?
-
-        if KeychainCredentialStore.shared.hasCredential(server: serverHost) {
-            do {
-                if let credentials = try await KeychainCredentialStore.shared.retrieve(server: serverHost) {
-                    username = credentials.username
-                    password = credentials.password
-                    logger.info("Using stored credentials for \(serverHost)")
-                }
-            } catch KeychainError.userCancelled {
-                logger.info("User cancelled keychain access")
-                return
-            } catch {
-                logger.warning("Failed to retrieve credentials: \(error.localizedDescription)")
-                // Continue without credentials - will prompt for new ones if needed
-            }
-        }
-
-        // Try to mount
-        do {
-            let mountPoint = try await NetworkMounter.shared.mount(
-                server: server,
-                username: username,
-                password: password
-            )
-            navigateActivePane(to: mountPoint)
-            view.window?.makeFirstResponder(activePane.selectedTab?.fileListViewController.tableView)
-        } catch NetworkMountError.cancelled {
-            logger.info("User cancelled mount for \(server.name)")
-        } catch NetworkMountError.authenticationFailed {
-            // Need credentials - show auth dialog
-            await promptForCredentialsAndMount(server: server, window: window)
-        } catch {
-            showMountError(error, server: server)
-        }
+        guard let window = view.window, window.attachedSheet == nil, let url = server.url else { return }
+        await connectShare(ShareConnectionModel(server: url, name: server.name), addToRecents: false, over: window)
     }
 
-    private func promptForCredentialsAndMount(server: NetworkServer, window: NSWindow) async {
-        let controller = AuthenticationWindowController(serverName: server.name)
-        guard let credentials = await controller.present(over: window) else {
-            logger.info("User cancelled authentication")
-            return
-        }
-
-        // Try to mount with provided credentials
-        do {
-            let mountPoint = try await NetworkMounter.shared.mount(
-                server: server,
-                username: credentials.username,
-                password: credentials.password
-            )
-
-            // Save credentials if requested
-            if credentials.remember {
-                do {
-                    try KeychainCredentialStore.shared.save(
-                        server: server.host,
-                        username: credentials.username,
-                        password: credentials.password
-                    )
-                } catch {
-                    logger.warning("Failed to save credentials: \(error.localizedDescription)")
-                }
-            }
-
-            navigateActivePane(to: mountPoint)
-            view.window?.makeFirstResponder(activePane.selectedTab?.fileListViewController.tableView)
-        } catch {
-            showMountError(error, server: server)
-        }
-    }
-
-    private func showMountError(_ error: Error, server: NetworkServer) {
-        logger.error("Mount failed for \(server.name): \(error.localizedDescription)")
-
+    static func showPasswordSaveFailure(_ error: Error, share: String, after listing: Task<Void, Never>?, in window: NSWindow) async {
+        await listing?.value
         let alert = NSAlert()
-        alert.messageText = "Could not connect to \"\(server.name)\""
-        alert.informativeText = error.localizedDescription
+        alert.messageText = "Connected to “\(share)”, but the password was not saved."
+        FileProblem.log(String(reflecting: error))
+        alert.informativeText = "Enter it again next time."
         alert.alertStyle = .warning
         alert.addButton(withTitle: "OK")
-        alert.runModal()
+        alert.beginDismissibleSheet(for: window) { _ in }
+    }
+
+    private func connectShare(_ model: ShareConnectionModel, addToRecents: Bool, over window: NSWindow) async {
+        guard let result = await ShareConnectionWindowController(model: model).connect(over: window) else { return }
+        if addToRecents { SettingsManager.shared.addRecentServer(result.address) }
+        navigateActivePane(to: result.folder)
+        guard let login = result.loginToSave,
+              let server = KeychainCredentialStore.account(for: result.address) else { return }
+        do {
+            try KeychainCredentialStore.shared.save(server: server, username: login.username, password: login.password)
+        } catch {
+            let listing = activePane.selectedTab?.fileListViewController.dataSource.currentLoadTask
+            await Self.showPasswordSaveFailure(error, share: model.serverName, after: listing, in: window)
+        }
     }
 }

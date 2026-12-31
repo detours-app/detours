@@ -5,24 +5,30 @@ enum WindowsTransferError: Error, Equatable, LocalizedError {
     case unsupportedLargeTransferWithoutSFTP(byteCount: Int64)
     case byteCountMismatch(expected: Int64, actual: Int64)
     case invalidBase64Payload
+    case pathTooLong
+    case downloadFailed
     case partialFileMissing
     case invalidAcceptedUpload
     case acceptedOperationRequired
 
     var errorDescription: String? {
         switch self {
-        case .unsupportedLargeTransferWithoutSFTP(let byteCount):
-            return "SFTP is unavailable on this Windows host, and the \(byteCount)-byte transfer is too large for the PowerShell fallback."
-        case .byteCountMismatch(let expected, let actual):
-            return "Windows transfer byte count mismatch: expected \(expected), got \(actual)."
+        case .unsupportedLargeTransferWithoutSFTP:
+            return "This server can’t copy files this large. Ask the administrator to enable SFTP."
+        case .byteCountMismatch:
+            return "The downloaded file has the wrong size. Check the file on the server before trying again."
         case .invalidBase64Payload:
-            return "Windows transfer returned invalid base64 data."
+            return "Detours couldn’t read the downloaded file. Download it again."
+        case .pathTooLong:
+            return WindowsFailure.longPathMessage
+        case .downloadFailed:
+            return "The download stopped. Check the connection and the space available on your Mac."
         case .partialFileMissing:
-            return "The downloaded partial file was missing before it could be finalized."
+            return "Detours couldn’t find the downloaded file. Check the destination before trying again."
         case .acceptedOperationRequired:
-            return "Remote changes require an accepted operation. Reconnect with a compatible Detours client."
+            return "Detours couldn’t start the copy. Reconnect and try again."
         case .invalidAcceptedUpload:
-            return "The Windows host returned an invalid upload preparation result."
+            return "Couldn’t confirm the copy. Check the destination on the server before trying again."
         }
     }
 }
@@ -71,9 +77,33 @@ actor WindowsTransferChannel {
         let lifetime = try await powerShellChannel.acquireLifetime(.reader)
         defer { lifetime?.release() }
         let generation = try await powerShellChannel.readyForAuxiliaryRequest()
-        do {
-            try await downloadViaSFTP(remotePath: remotePath, expectedByteCount: expectedByteCount, to: localURL)
-        } catch {
+        if await sftpAvailable() {
+            do {
+                try await downloadViaSFTP(remotePath: remotePath, expectedByteCount: expectedByteCount, to: localURL)
+            } catch WindowsTransferError.pathTooLong where expectedByteCount <= fallbackThreshold {
+                try await downloadViaPowerShell(remotePath: remotePath, expectedByteCount: expectedByteCount, to: localURL)
+            } catch RemoteTransferError.processFailed {
+                try Task.checkCancellation()
+                try await powerShellChannel.validateAuxiliaryRequest(generation: generation)
+                // Windows OpenSSH can reject long paths even when SFTP is available.
+                if remotePath.utf16.count >= 248, expectedByteCount <= fallbackThreshold {
+                    try await downloadViaPowerShell(remotePath: remotePath, expectedByteCount: expectedByteCount, to: localURL)
+                    try await powerShellChannel.validateAuxiliaryRequest(generation: generation)
+                    return
+                }
+                // SFTP omits the Windows error code. Probe read access without repeating the download.
+                let source = PowerShellScript.prelude(operationBody: """
+                param($Arguments)
+                if ($Arguments.path.Length -ge 248) { $Arguments.path = '\\\\?\\' + $Arguments.path }
+                [IO.File]::OpenRead($Arguments.path).Dispose()
+                $true
+                """)
+                let probe = try PowerShellScript(source: source, arguments: PathArguments(path: remotePath))
+                _ = try await powerShellChannel.run(probe, operation: "CheckReadAccess")
+                throw WindowsTransferError.downloadFailed
+            }
+        } else {
+            try Task.checkCancellation()
             try await powerShellChannel.validateAuxiliaryRequest(generation: generation)
             guard expectedByteCount <= fallbackThreshold else {
                 throw WindowsTransferError.unsupportedLargeTransferWithoutSFTP(byteCount: expectedByteCount)
@@ -97,6 +127,12 @@ actor WindowsTransferChannel {
             try? FileManager.default.removeItem(at: partial)
             throw error
         }
+    }
+
+    func stageSearchTool(_ source: URL, destination: String) async throws {
+        let generation = try await powerShellChannel.readyForAuxiliaryRequest()
+        try await sftpClient.upload(localURL: source, remotePath: destination)
+        try await powerShellChannel.validateAuxiliaryRequest(generation: generation)
     }
 
     func upload(localURL: URL, remotePath: String, byteCount: Int64) async throws {
@@ -137,6 +173,7 @@ actor WindowsTransferChannel {
         }
         try await sftpClient.upload(localURL: localURL, remotePath: ingress)
         try await powerShellChannel.validateAuxiliaryRequest(generation: generation)
+        ServerTransferProgress.finish?()
         return try await acceptedReceipt(.init(ingress: .sealIngress(identity)), identity: identity)
     }
 
@@ -222,7 +259,40 @@ final class ProcessWindowsSFTPClient: WindowsSFTPClient, @unchecked Sendable {
         self.processFactory = processFactory
     }
 
+    // Windows OpenSSH rejects extended paths. Ask Windows for the existing short
+    // name of the same file, including the already allocated upload ingress.
+    private func transferPath(_ path: String) async throws -> String {
+        guard path.utf16.count >= 248 else { return path }
+        let source = PowerShellScript.prelude(operationBody: #"""
+        param($Arguments)
+        if (-not ('DetoursShortPath' -as [type])) {
+            Add-Type -TypeDefinition @'
+        using System.Runtime.InteropServices;
+        public static class DetoursShortPath {
+            [DllImport("kernel32.dll", CharSet=CharSet.Unicode, SetLastError=true)]
+            public static extern uint GetShortPathName(string path, System.Text.StringBuilder result, uint size);
+        }
+        '@
+        }
+        $buffer = [Text.StringBuilder]::new(32768)
+        $count = [DetoursShortPath]::GetShortPathName('\\?\' + $Arguments.path, $buffer, $buffer.Capacity)
+        if ($count -eq 0) { throw [ComponentModel.Win32Exception]::new([Runtime.InteropServices.Marshal]::GetLastWin32Error()) }
+        $result = $buffer.ToString()
+        if ($result.StartsWith('\\?\')) { $result = $result.Substring(4) }
+        $result
+        """#)
+        let script = try PowerShellScript(source: source, arguments: ["path": path])
+        let data = try await powerShellChannel.run(script, operation: "TransferPath")
+        return try Self.checkedTransferPath(JSONDecoder.detoursWindows.decode(String.self, from: data))
+    }
+
+    static func checkedTransferPath(_ path: String) throws -> String {
+        guard path.utf16.count < 260 else { throw WindowsTransferError.pathTooLong }
+        return path
+    }
+
     func download(remotePath: String, to localURL: URL) async throws {
+        let remotePath = try await transferPath(remotePath)
         try await runBatch(commands: [
             "get \(Self.quote(Self.sftpPath(fromNativePath: remotePath))) \(Self.quote(localURL.path))",
         ]) {
@@ -237,6 +307,7 @@ final class ProcessWindowsSFTPClient: WindowsSFTPClient, @unchecked Sendable {
     }
 
     func upload(localURL: URL, remotePath: String) async throws {
+        let remotePath = try await transferPath(remotePath)
         let script = try PowerShellScript(source: PowerShellScript.prelude(operationBody: """
             param($Arguments)
             try { ([System.IO.FileInfo]::new($Arguments.path)).Length }
@@ -244,12 +315,19 @@ final class ProcessWindowsSFTPClient: WindowsSFTPClient, @unchecked Sendable {
             catch [System.IO.DirectoryNotFoundException] { [long]0 }
             """), arguments: ["path": remotePath])
         let channel = powerShellChannel
-        try await runBatch(commands: [
-            "put \(Self.quote(localURL.path)) \(Self.quote(Self.sftpPath(fromNativePath: remotePath)))",
-        ]) {
-            let data = try await channel.runIndependent(script, operation: "TransferProgress")
-            return try JSONDecoder.detoursWindows.decode(Int64.self, from: data)
+        let monitorID = UUID()
+        do {
+            try await runBatch(commands: [
+                "put \(Self.quote(localURL.path)) \(Self.quote(Self.sftpPath(fromNativePath: remotePath)))",
+            ]) {
+                let data = try await channel.progressReading(script, operation: "TransferProgress", monitor: monitorID)
+                return try JSONDecoder.detoursWindows.decode(Int64.self, from: data)
+            }
+        } catch {
+            await channel.stopProgress(monitorID)
+            throw error
         }
+        await channel.stopProgress(monitorID)
     }
 
     func isAvailable() async -> Bool {
@@ -261,7 +339,8 @@ final class ProcessWindowsSFTPClient: WindowsSFTPClient, @unchecked Sendable {
             process.arguments = [
                 "-b", "-",
                 "-o", "ControlMaster=auto",
-                "-o", "ControlPath=\(controlDirectory.path)/%C",
+                "-o", "ControlPersist=no",
+                "-o", SSHControlSocket.option(controlDirectory, sshTarget),
             ] + hostTrust.sshArguments + [sshTarget]
             let worker = RemoteProcessWorker(process: process)
             try await powerShellChannel.performAuxiliaryWorker(worker, kind: .reader) { worker in
@@ -287,7 +366,8 @@ final class ProcessWindowsSFTPClient: WindowsSFTPClient, @unchecked Sendable {
         process.arguments = [
             "-b", "-",
             "-o", "ControlMaster=auto",
-            "-o", "ControlPath=\(controlDirectory.path)/%C",
+            "-o", "ControlPersist=no",
+            "-o", SSHControlSocket.option(controlDirectory, sshTarget),
         ] + hostTrust.sshArguments + [sshTarget]
         #if DEBUG
         if let bandwidthLimitForTesting {
@@ -299,16 +379,15 @@ final class ProcessWindowsSFTPClient: WindowsSFTPClient, @unchecked Sendable {
         let monitor = Task {
             do {
                 while !Task.isCancelled {
+                    try await Task.sleep(for: .seconds(1))
                     let bytes = try await measure()
                     guard bytes >= 0 else { throw CocoaError(.fileReadUnknown) }
                     progress.record(UInt64(bytes))
-                    try await Task.sleep(for: .seconds(5))
                 }
             } catch {
                 if !Task.isCancelled { progress.fail(error); worker.requestStop() }
             }
         }
-        defer { monitor.cancel() }
         let batch = Data((commands.joined(separator: "\n") + "\n").utf8)
         do {
             try await powerShellChannel.performAuxiliaryWorker(worker, kind: .reader) { worker in
@@ -328,7 +407,11 @@ final class ProcessWindowsSFTPClient: WindowsSFTPClient, @unchecked Sendable {
                     throw RemoteTransferError.processFailed(worker.diagnostics)
                 }
             }
+            monitor.cancel()
+            await monitor.value
         } catch {
+            monitor.cancel()
+            await monitor.value
             try Task.checkCancellation()
             try progress.check()
             throw error
@@ -352,6 +435,7 @@ private extension WindowsTransferChannel {
     static let downloadScript = PowerShellScript.prelude(
         operationBody: """
         param($Arguments)
+        if ($Arguments.path.Length -ge 248) { $Arguments.path = '\\\\?\\' + $Arguments.path }
         [Convert]::ToBase64String([System.IO.File]::ReadAllBytes($Arguments.path))
         """
     )

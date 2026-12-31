@@ -30,7 +30,7 @@ final class QuickNavCopyTests: XCTestCase {
         XCTAssertEqual(session.query, "report")
         XCTAssertTrue(history.queries(in: .local).isEmpty)
         XCTAssertTrue(copy(succeeds: false))
-        XCTAssertEqual(session.statusMessage, "Could not copy path")
+        XCTAssertEqual(session.statusMessage, "Couldn’t copy the path to “report”. Select it and try again.")
         session.select(session.rows[0].location)
         XCTAssertNil(session.statusMessage)
         session.enterHistory(fieldSelection: .init(location: 2, length: 0))

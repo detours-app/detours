@@ -7,29 +7,41 @@ struct RemoteOperationError: LocalizedError {
     enum Action {
         case copy, move, delete, restore, rename, createFolder
 
-        var verb: String {
+        var result: String {
             switch self {
-            case .copy: return "copy"
-            case .move: return "move"
-            case .delete: return "delete"
-            case .restore: return "restore"
-            case .rename: return "rename"
-            case .createFolder: return "create"
+            case .copy: return "copied"
+            case .move: return "moved"
+            case .delete: return "deleted"
+            case .restore: return "restored"
+            case .rename: return "renamed"
+            case .createFolder: return "created"
             }
         }
     }
 
-    let summary: String
+    private let change: String
     let underlying: Error
 
     var errorDescription: String? { summary }
-    var failureReason: String? { Self.reason(for: underlying) }
-    var recoverySuggestion: String? { Self.suggestion(for: underlying) }
+    var summary: String {
+        FileProblem.log(String(reflecting: underlying))
+        let cause: String
+        switch underlying {
+        case PowerShellChannelError.timeout:
+            cause = " because the server stopped responding"
+        case PowerShellChannelError.processFailed(let detail):
+            cause = detail.lowercased().contains("timed out") ? " because the server didn’t answer in time" : ""
+        case PowerShellChannelError.unexpectedEOF:
+            cause = " because the connection closed"
+        default: cause = ""
+        }
+        return "Couldn’t confirm \(change)\(cause). Check the files before trying again."
+    }
 
     /// Failure of a concrete action on a named item and host.
     static func operation(action: Action, item: String, host: String, underlying: Error) -> RemoteOperationError {
         RemoteOperationError(
-            summary: "Couldn't \(action.verb) \"\(item)\" on \(host).",
+            change: "whether “\(item)” was \(action.result) on “\(host)”",
             underlying: underlying
         )
     }
@@ -37,25 +49,12 @@ struct RemoteOperationError: LocalizedError {
     /// Failure while undoing the last remote change on a host.
     static func undo(host: String, underlying: Error) -> RemoteOperationError {
         RemoteOperationError(
-            summary: "Couldn't undo the last change on \(host).",
+            change: "whether the last change on “\(host)” was undone",
             underlying: underlying
         )
     }
 
-    /// The human-readable reason, taken from the underlying error's own description plus any
-    /// extra detail it carries (e.g. the host's own message for a remote error).
     static func reason(for error: Error) -> String {
-        guard let localized = error as? LocalizedError, let primary = localized.errorDescription else {
-            return error.localizedDescription
-        }
-        if let detail = localized.failureReason, !detail.isEmpty, detail != primary {
-            return "\(primary) \(detail)"
-        }
-        return primary
-    }
-
-    /// A transport failure cannot establish whether a file change completed.
-    static func suggestion(for error: Error) -> String {
-        return "Open operation details and check the result before making another change."
+        FileProblem.message(error, changing: true)
     }
 }

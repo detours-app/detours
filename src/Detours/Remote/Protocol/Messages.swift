@@ -1,3 +1,4 @@
+import DetoursProcess
 import Foundation
 import RemoteOperationSupport
 
@@ -49,6 +50,7 @@ enum RPCMessage: Equatable, Sendable {
     case watch(path: RemotePath, token: UUID)
     case unwatch(token: UUID)
     case watchEvent(watch: UUID, kind: RemoteWatchEventKind, path: RemotePath)
+    case searchContents(ContentSearchRequest)
     case find(query: Data, cap: Int64)
     case symlink(path: RemotePath, targetPath: RemotePath)
 
@@ -138,6 +140,11 @@ enum RPCMessage: Equatable, Sendable {
             writer.writeUUID(watch)
             writer.writeUInt8(kind.rawValue)
             writer.writeRemotePath(path)
+        case .searchContents(let search):
+            writer.writeUInt8(25)
+            writer.writeData(search.root)
+            writer.writeString(search.query)
+            writer.writeBool(search.includeHidden)
         case .find(let query, let cap):
             writer.writeUInt8(22)
             writer.writeData(query)
@@ -219,6 +226,8 @@ enum RPCMessage: Equatable, Sendable {
                 throw RPCProtocolError.invalidMessage
             }
             self = .watchEvent(watch: watch, kind: kind, path: try reader.readRemotePath())
+        case 25:
+            self = .searchContents(try ContentSearchRequest(root: reader.readData(), query: reader.readString(), includeHidden: reader.readBool()))
         case 22:
             self = .find(query: try reader.readData(), cap: try reader.readInt64())
         case 23:

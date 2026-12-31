@@ -4,20 +4,76 @@ import os.log
 extension AppDelegate {
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard pendingTerminationReply == nil else { return .terminateLater }
-        pendingTerminationReply = terminationReplyOverride ?? { sender.reply(toApplicationShouldTerminate: true) }
+        if AppUpdater.shared?.postponesTermination() == true { return .terminateCancel }
+        pendingTerminationReply = terminationReplyOverride ?? { sender.reply(toApplicationShouldTerminate: $0) }
+        let isSystemQuit = fileWorkForQuit.isSystemQuit()
         terminationTask = Task { @MainActor [weak self] in
             guard let self else { return }
+            guard await settleFileWork(isSystemQuit: isSystemQuit) else {
+                let reply = pendingTerminationReply
+                pendingTerminationReply = nil
+                terminationTask = nil
+                reply?(false)
+                return
+            }
+            startTerminationDeadline()
             async let remote: Void = disconnectForTermination()
             async let finder: Void = cleanupFinderForTermination()
             _ = await (remote, finder)
             completeTermination(timedOut: false)
         }
+        return .terminateLater
+    }
+
+    /// Limits the farewell to servers and Finder only. File work has its own rules above.
+    private func startTerminationDeadline() {
         terminationDeadlineTask = Task { @MainActor [weak self] in
             guard let self else { return }
             do { try await Task.sleep(for: terminationTimeout) } catch { return }
             completeTermination(timedOut: true)
         }
-        return .terminateLater
+    }
+
+    /// Returns once no file work is left, or false when Detours stays open for now.
+    /// Detours never ends in the middle of a file change.
+    private func settleFileWork(isSystemQuit: Bool) async -> Bool {
+        quitTask?.cancel()
+        quitTask = nil
+        let work = fileWorkForQuit
+        // macOS gives up on logging out after two minutes, so all waits and questions share one limit.
+        let systemDeadline = isSystemQuit ? ContinuousClock.now.advanced(by: work.systemLimit) : nil
+        if work.isQuick() { _ = await work.isOver(within: work.quickLimit) }
+        while work.isRunning() {
+            let questionTime = systemDeadline.map { ContinuousClock.now.duration(to: $0) }
+            if let questionTime, questionTime <= .zero { return stayOpen(work) }
+            let choice = await work.ask(questionTime)
+            let systemTime = systemDeadline.map { ContinuousClock.now.duration(to: $0) }
+            if let systemTime, systemTime <= .zero { return stayOpen(work) }
+            switch choice {
+            case .stop:
+                work.stop()
+                if await work.isOver(within: min(work.stopLimit, systemTime ?? work.stopLimit)) { return true }
+            case .finish:
+                if let systemTime {
+                    if await work.isOver(within: systemTime) { return true }
+                    return stayOpen(work)
+                }
+                quitTask = Task { @MainActor in
+                    if await work.isOver(within: nil) { work.quit() }
+                }
+                return stayOpen(work)
+            case .stay:
+                return stayOpen(work)
+            }
+        }
+        return true
+    }
+
+    /// Closing the last window also asks to quit, so bring it back.
+    private func stayOpen(_ work: FileWorkForQuit) -> Bool {
+        work.carryOn()
+        mainWindowController?.showWindow(nil)
+        return false
     }
 
     private func disconnectForTermination() async {
@@ -49,7 +105,7 @@ extension AppDelegate {
         if let process = finderCleanupProcess, process.isRunning {
             kill(process.processIdentifier, SIGKILL)
         }
-        reply()
+        reply(true)
     }
 
     func closeFinderInfoWindows(using suppliedProcess: Process? = nil) async {

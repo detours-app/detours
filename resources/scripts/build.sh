@@ -138,6 +138,8 @@ log_info "Check preview assets"
 check_preview_assets
 log_ok "Preview assets ready"
 
+resources/scripts/build-pdftotext.sh
+
 # Build helper binaries when server sources changed.
 if [ -d src/Server ]; then
     log_info "Check remote helper cache"
@@ -252,6 +254,14 @@ mkdir -p "$APP_DIR/Contents/MacOS"
 mkdir -p "$APP_DIR/Contents/Resources"
 mkdir -p "$APP_DIR/Contents/Resources/Servers"
 cp "$BUILT_BINARY" "$APP_DIR/Contents/MacOS/Detours"
+SPARKLE="$APP_DIR/Contents/Frameworks/Sparkle.framework"
+mkdir -p "$SPARKLE" "$APP_DIR/Contents/Resources/Sparkle"
+cp .build/checkouts/Sparkle/LICENSE "$APP_DIR/Contents/Resources/Sparkle/LICENSE"
+SPARKLE_SOURCE=".build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework"
+rsync -a --exclude XPCServices "$SPARKLE_SOURCE/" "$SPARKLE/"
+log_info "Build universal 7zz"
+resources/scripts/build-7zz.sh "$DEPLOYMENT_TARGET.0" "$PWD/$APP_DIR/Contents/MacOS/7zz"
+cp "$SERVER_DIR"/{pdftotext,pdftotext.exe,poppler-data.zip,pdf-licenses.txt} "$APP_DIR/Contents/Resources/Servers/"
 cp "$LINUX_SERVER_BINARY" "$APP_DIR/Contents/Resources/Servers/"
 cp "$DARWIN_SERVER_BINARY" "$APP_DIR/Contents/Resources/Servers/"
 cp -R "$PREVIEW_ASSETS_DIR" "$APP_DIR/Contents/Resources/PreviewAssets"
@@ -309,7 +319,19 @@ cat > "$APP_DIR/Contents/Info.plist" << EOF
     <key>CFBundleShortVersionString</key>
     <string>$VERSION</string>
     <key>CFBundleVersion</key>
-    <string>1</string>
+    <string>$VERSION</string>
+    <key>SUFeedURL</key>
+    <string>https://detours-app.github.io/detours/appcast.xml</string>
+    <key>SUPublicEDKey</key>
+    <string>zc9byh04m5jXCSGqABJs0IMo72T3CrHkNGIDq6huwb0=</string>
+    <key>SURequireSignedFeed</key>
+    <true/>
+    <key>SUVerifyUpdateBeforeExtraction</key>
+    <true/>
+    <key>SURequireFeedBundleIdentifier</key>
+    <true/>
+    <key>SUAllowsPackageUpdates</key>
+    <false/>
     <key>LSMinimumSystemVersion</key>
     <string>14.0</string>
     <key>NSHumanReadableCopyright</key>
@@ -365,8 +387,14 @@ fi
 
 /usr/bin/codesign "${CODESIGN_BASE_ARGS[@]}" "$APP_DIR/Contents/Resources/Servers/detours-server-x86_64-darwin" 2>&1
 
+/usr/bin/codesign "${CODESIGN_BASE_ARGS[@]}" "$APP_DIR/Contents/MacOS/7zz"
+
+for COMPONENT in "$SPARKLE/Versions/Current/Autoupdate" "$SPARKLE/Versions/Current/Updater.app" "$SPARKLE"; do
+    /usr/bin/codesign "${CODESIGN_BASE_ARGS[@]}" "$COMPONENT"
+done
 CODESIGN_APP_ARGS=("${CODESIGN_BASE_ARGS[@]}" --entitlements "$ENTITLEMENTS")
 /usr/bin/codesign "${CODESIGN_APP_ARGS[@]}" "$APP_DIR" 2>&1
+/usr/bin/codesign --verify --deep --strict "$APP_DIR"
 log_ok "Codesigned"
 
 if [ "$UNIVERSAL" = true ] || [ "$NO_INSTALL" = true ]; then

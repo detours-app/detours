@@ -171,9 +171,20 @@ final class SidebarTests: XCTestCase {
     // MARK: - Sidebar Accessibility Tests
 
     @MainActor
+    func testDropOnFavoritesHeadingUsesFirstRow() {
+        let sidebar = SidebarViewController()
+        XCTAssertEqual(sidebar.favoriteDropRow(item: SidebarSection.favorites, index: -1), 1)
+        XCTAssertEqual(sidebar.favoriteDropRow(item: nil, index: 3), 3)
+        for other in [SidebarSection.devices, .network, .remoteHosts] {
+            XCTAssertNil(sidebar.favoriteDropRow(item: other, index: -1))
+        }
+    }
+
+    @MainActor
     func testSectionOrderStartsWithFavorites() throws {
         XCTAssertEqual(SidebarSection.allCases, [.favorites, .devices, .remoteHosts, .network])
         let sections = SidebarViewController().topLevelItems().compactMap { $0 as? SidebarSection }
+        XCTAssertEqual(sections.map(\.title), ["Favorites", "Devices", "SSH servers", "Network shares"])
         XCTAssertEqual(sections, [.favorites, .devices, .remoteHosts, .network], "The sidebar lists Favorites first")
 
         let root = try createTempDirectory()
@@ -188,18 +199,42 @@ final class SidebarTests: XCTestCase {
     }
 
     @MainActor
+    func testSSHServerRemovalLabels() throws {
+        let host = RemoteHost(displayName: "Build", sshTarget: "build")
+        let sidebar = SidebarViewController()
+        let item = sidebar.removeServerItem(for: host)
+        XCTAssertEqual(item.title, "Remove from Sidebar...")
+        XCTAssertEqual(item.action, #selector(SidebarViewController.handleRemoveRemoteHost(_:)))
+        XCTAssertEqual((item.representedObject as? RemoteHost)?.id, host.id)
+
+        let view = SidebarItemView(frame: NSRect(x: 0, y: 0, width: 260, height: 28))
+        for state in [SSHConnectionState.connected, .disconnected] {
+            view.configure(with: .remoteHost(host), theme: .light, remoteConnectionState: state)
+            let button = try XCTUnwrap(view.subviews.compactMap { $0 as? NSButton }.first)
+            XCTAssertFalse(button.isHidden)
+            XCTAssertNotNil(button.image)
+            XCTAssertEqual(button.toolTip, "Remove Build from Sidebar...")
+            XCTAssertEqual(button.accessibilityLabel(), button.toolTip)
+        }
+
+        let alert = MainSplitViewController.removeServerAlert(for: host)
+        XCTAssertEqual(alert.messageText, "Remove “Build” from the sidebar?")
+        XCTAssertEqual(alert.buttons.map(\.title), ["Remove", "Cancel"])
+    }
+
+    @MainActor
     func testMountedVolumeAccessoryLabels() throws {
         try assertMountedItemLabels(
             item: .device(Self.volume(path: "/Volumes/Specs.sparsebundle", name: "Specs.sparsebundle")),
-            expectedRowLabel: "Specs.sparsebundle, mounted sparse bundle, ejectable",
-            expectedRowToolTip: "Specs.sparsebundle, mounted sparse bundle, ejectable",
+            expectedRowLabel: "Specs.sparsebundle, disk image, can eject",
+            expectedRowToolTip: "Specs.sparsebundle, disk image, can eject",
             expectedAccessoryLabel: "Eject Specs.sparsebundle"
         )
 
         try assertMountedItemLabels(
             item: .device(Self.volume(path: "/Volumes/Detours.dmg", name: "Detours.dmg")),
-            expectedRowLabel: "Detours.dmg, mounted disk image, ejectable",
-            expectedRowToolTip: "Detours.dmg, mounted disk image, ejectable",
+            expectedRowLabel: "Detours.dmg, disk image, can eject",
+            expectedRowToolTip: "Detours.dmg, disk image, can eject",
             expectedAccessoryLabel: "Eject Detours.dmg"
         )
 
@@ -211,8 +246,8 @@ final class SidebarTests: XCTestCase {
                 serverHost: "nas.local"
             )),
             indented: true,
-            expectedRowLabel: "Projects, mounted file server, ejectable",
-            expectedRowToolTip: "Projects, mounted file server, ejectable",
+            expectedRowLabel: "Projects, network share, can eject",
+            expectedRowToolTip: "Projects, network share, can eject",
             expectedAccessoryLabel: "Eject Projects"
         )
 
@@ -220,9 +255,9 @@ final class SidebarTests: XCTestCase {
         try assertMountedItemLabels(
             item: .server(discoveredServer),
             hasVolumes: true,
-            expectedRowLabel: "Build NAS, file server, mounted shares ejectable",
-            expectedRowToolTip: "Build NAS SMB file server",
-            expectedAccessoryLabel: "Eject mounted shares from Build NAS"
+            expectedRowLabel: "Build NAS, network shares connected",
+            expectedRowToolTip: "Build NAS, network shares connected",
+            expectedAccessoryLabel: "Disconnect network shares on Build NAS"
         )
 
 #if DETOURS_SCREENSHOT_FIXTURES
@@ -233,9 +268,9 @@ final class SidebarTests: XCTestCase {
         try assertMountedItemLabels(
             item: .syntheticServer(syntheticServer),
             hasVolumes: true,
-            expectedRowLabel: "Manual NAS, mounted file server, shares ejectable",
-            expectedRowToolTip: "Manual NAS, mounted file server",
-            expectedAccessoryLabel: "Eject mounted shares from Manual NAS"
+            expectedRowLabel: "Manual NAS, network shares connected",
+            expectedRowToolTip: "Manual NAS, network shares connected",
+            expectedAccessoryLabel: "Disconnect network shares on Manual NAS"
         )
     }
 

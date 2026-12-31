@@ -94,6 +94,17 @@ final class QualificationActivationUITests: BaseUITest {
             newTabPane.selectedTabID
         )
 
+        pressKey(.leftArrow, modifiers: .option)
+        _ = try assertPaneAndTabContract(expectedActivePane: paneName) { state in
+            let pane = testsRightPane ? state.right : state.left
+            return pane.selectedTabID == paneInitial.selectedTabID
+        }
+        pressKey(.rightArrow, modifiers: .option)
+        _ = try assertPaneAndTabContract(expectedActivePane: paneName) { state in
+            let pane = testsRightPane ? state.right : state.left
+            return pane.selectedTabID == newTabPane.selectedTabID
+        }
+
         let selectedLocations: [String]
         if newTabPane.visibleRowCount > 0 {
             selectFirstVisibleItemInActivePane()

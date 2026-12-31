@@ -10,6 +10,7 @@ extension PaneViewController {
         addToHistory: Bool = true
     ) {
         if let tab = selectedTab {
+            clearOperationResults()
             tab.navigateRemote(
                 host: host,
                 path: path,
@@ -83,6 +84,12 @@ extension PaneViewController {
 
     @objc func handleSSHConnectionStateChange(_ notification: Notification) {
         guard let change = notification.object as? SSHConnectionStateChange else { return }
+        if case .failed = change.newState {
+            for tab in tabs where tab.pendingRemoteTarget?.hostID == change.hostID {
+                tab.fileListViewControllerIfLoaded?.hideLoadingIndicator()
+            }
+        }
+        if change.newState == .connecting { dismissedReconnectHostID = nil }
         if change.newState == .connected, change.oldState != .connected {
             for tab in tabs {
                 guard let controller = tab.fileListViewControllerIfLoaded,
@@ -101,16 +108,23 @@ extension PaneViewController {
 
     func showConnectionBanner(for host: RemoteHost, state: SSHConnectionState) {
         let message: String
+        let pending = selectedTabHasPendingRemoteTarget(hostID: host.id)
+        let action = pending ? "Try Again" : "Reconnect"
+        reconnectButton.title = action
+        reconnectButton.setAccessibilityLabel(action)
         switch state {
         case .connecting:
             message = "Connecting to \(host.displayName)..."
             reconnectButton.isEnabled = false
         case .reconnecting:
-            message = "Reconnecting to \(host.displayName)... Listing may be out of date."
+            message = "Reconnecting to \(host.displayName)... Some files may have changed."
             reconnectButton.isEnabled = false
-        case .failed:
+        case .failed(let reason):
+            if pending {
+                selectedTab?.fileListViewControllerIfLoaded?.hideLoadingIndicator()
+            }
             guard dismissedReconnectHostID != host.id else { return }
-            message = "Couldn't reconnect to \(host.displayName)."
+            message = "\(host.displayName) - \(reason.displayMessage)"
             reconnectButton.isEnabled = true
         case .connected, .disconnected:
             hideReconnectBanner()
@@ -120,7 +134,15 @@ extension PaneViewController {
         reconnectBannerLabel.stringValue = message
         reconnectBannerLabel.toolTip = message
         reconnectBanner.isHidden = false
-        reconnectBannerHeightConstraint?.constant = 30
+        if case .failed = state {
+            reconnectBannerLabel.maximumNumberOfLines = 3
+            reconnectBannerLabel.lineBreakMode = .byWordWrapping
+            reconnectBannerHeightConstraint?.constant = 58
+        } else {
+            reconnectBannerLabel.maximumNumberOfLines = 1
+            reconnectBannerLabel.lineBreakMode = .byTruncatingTail
+            reconnectBannerHeightConstraint?.constant = 30
+        }
         if changed {
             NSAccessibility.post(element: reconnectBannerLabel, notification: .announcementRequested, userInfo: [
                 .announcement: message, .priority: NSAccessibilityPriorityLevel.high.rawValue
@@ -176,7 +198,7 @@ extension PaneViewController {
         // Tabs restored from a previous session have no live connection yet;
         // they need the full connect flow, not a registry reconnect.
         if pendingRemoteHostIDs.contains(host.id) {
-            hideReconnectBanner()
+            showConnectionBanner(for: host, state: .connecting)
             splitCoordinator?.retryRemoteConnection(for: host)
             return
         }
