@@ -39,7 +39,8 @@ Remote panes are normal Detours panes for the commands that have been routed thr
 - Drag files and folders within one remote host, across remote hosts, and in both
   directions between local and remote panes; valid targets highlight without
   opening folders during hover
-- Move to Trash and Undo restore
+- Move to Trash
+- Undo and Redo for each tab, including files moved to the server Trash
 - New Folder and New File
 - Rename
 - Get Info and Copy Path
@@ -60,17 +61,17 @@ Current remote exceptions:
 
 ## Connection Readiness and Operation Results
 
-A remote host is shown as connected only after Detours completes the helper or PowerShell handshake and confirms the version, required capabilities, account identity and journal epoch, so the pane waits rather than loading against a host that cannot answer. During reconnection the last listing stays visible and is marked as possibly out of date, and the banner names the host ("Reconnecting to {host}...").
+A remote host is shown as connected only after Detours completes the helper or PowerShell handshake and confirms the version, required capabilities, account identity and journal epoch, so the pane waits rather than loading against a host that cannot answer. During reconnection the last listing stays visible and is marked as possibly out of date, and the banner reads "Reconnecting to {host}... Some files may have changed."
 
-Recovery uses one bounded sequence per host: attempts wait 1, 2, 4, 8 and 16 seconds and stop at a 60-second deadline measured from the first failure, including handshake time. An authentication rejection, a changed host key or an incompatible helper stops automatic recovery. When the budget is exhausted Detours reports "Couldn't reconnect to {host}." and offers Reconnect; reconnecting establishes readiness and checks unfinished work, and never repeats a file change.
+Recovery uses one bounded sequence per host: attempts wait 1, 2, 4, 8 and 16 seconds and stop at a 60-second deadline measured from the first failure, including handshake time. An authentication rejection, a changed host key or an incompatible helper stops automatic recovery. When the budget is exhausted, the banner names the host with the reason and offers Reconnect, or Try Again if the tab never loaded; reconnecting establishes readiness and checks unfinished work, and never repeats a file change.
 
 Each change on a server has a result for each item. The status bar shows the current change. Window > Server Activity lists saved results even after the tab closes. Detours counts completed, skipped, failed and unconfirmed items separately. You can undo a completed change even when another item failed.
 
 - **Cancel** asks the host to stop, keeps confirming what already finished, and reports "Cancelled. No files changed." only once the files and any required cleanup are known to be unchanged.
-- **Unknown results** read "Couldn't confirm whether '{item}' was {action} on {host}." and offer Check Result and Show Details, never Retry.
+- **Unknown results** read "Couldn’t confirm whether “{item}” was {action}. Check the files before trying again." Server Activity offers Check Result and never repeats the change.
 - **Check Result** performs status and read-only filesystem checks. It never copies, renames, trashes or resumes work.
 - **Restore Original** returns a retained original to a free name; if the name is already occupied it reports the conflict without overwriting it.
-- **A source retained after a move copy** reports "{item} was copied to {destination}. The original is still at {source}." rather than a completed move.
+- **A source retained after a move copy** reports "Copied “{item}” but kept the original. Compare both copies before removing either one." rather than a completed move.
 
 At startup, Detours checks unfinished changes once. If a server doesn’t answer, Server Activity shows “Some changes may be unfinished. Select a change and click Check Result.” Detours saves unconfirmed results across tabs and never repeats a change to check its result.
 
@@ -82,7 +83,7 @@ Open remote tabs keep their connection active, including tabs restored from a sa
 
 Native events are collected on a 20 ms loop, then watcher-only refreshes wait for a 100 ms quiet period before requesting a listing. A missed event can add about one second before detection. These are scheduling intervals, not an end-to-end guarantee: listing time, network latency, ongoing operations, and continuing changes can add delay.
 
-Files that disappear during enumeration are skipped. If an expanded folder disappears, its parent is refreshed and the stale branch is removed. When a connection returns, loaded tabs for that host restore their watches and reload their visible directories. Transient listing failures retry automatically after 0.5, 1, and 2 seconds; navigation or a successful refresh cancels outstanding retries. Reads may retry while the connection generation is current; a sent file change is never retried automatically. An error that remains appears as a short, single-line banner above the listing, with Retry available. If the pane's root no longer exists, the banner directs the user to its parent; recreating the watched root can trigger recovery.
+Files that disappear during enumeration are skipped. If an expanded folder disappears, its parent is refreshed and the stale branch is removed. When a connection returns, loaded tabs for that host restore their watches and reload their visible directories. Transient listing failures retry automatically after 0.5, 1, and 2 seconds; navigation or a successful refresh cancels outstanding retries. Reads may retry while the connection generation is current; a sent file change is never retried automatically. An error that remains appears as a short, single-line banner above the listing, with Try Again available. If the pane's root no longer exists, the banner directs the user to its parent; recreating the watched root can trigger recovery.
 
 Windows uses its separate PowerShell watcher. The helper's one-second metadata check applies only to successfully registered Unix watches. If the host refuses watch allocation, such as when Linux reaches its inotify limit, automatic updates for that directory are unavailable until a watch can be restored. A ten-second client polling implementation exists but is not connected to production watch setup.
 

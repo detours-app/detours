@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.23.3 - 2027-01-01
+
+### Fixes
+
+- When you open a server file on your Mac, the app shows the file's real name. "Annual report.pdf" used to appear as "Annual-report.pdf".
+
 ## 1.23.2 - 2026-12-31
 
 ### Improvements

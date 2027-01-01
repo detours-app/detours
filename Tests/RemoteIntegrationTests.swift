@@ -478,34 +478,48 @@ final class RemoteIntegrationTests: XCTestCase {
 
     @MainActor
     func testRemoteOpenWithSessionUploadsBackToRealRemoteFile() async throws {
+        // Servers store either form of é, and both must open and save under their own bytes.
+        let names = ["Caf\u{E9} & Co; March notes.md", "Cafe\u{301} & Co; April notes.md"]
         let session = try await RemoteIntegrationSession.make()
         let remoteRoot = try Self.makeRemoteFixtureRoot()
         defer { Self.cleanupRemote(remoteRoot) }
         let queue = FileOperationQueue.shared
         queue.registerRemoteFileProvider(session.provider, for: session.hostID, operationEndpoint: session.endpoint)
         defer { queue.unregisterRemoteFileProvider(for: session.hostID) }
-        try Self.runSSH("printf original > \(Self.shellQuote(remoteRoot + "/notes.md"))")
-        let location = Location.remote(hostID: session.hostID, path: remoteRoot + "/notes.md")
-        var openedURL: URL?
+        let folder = Self.shellQuote(remoteRoot)
+        for name in names { try Self.runSSH("cd \(folder) && printf original > \(Self.exactShellName(name))") }
 
-        let openSession = try await FileOpenHelper.prepareRemoteOpenWith(
-            location: location,
-            provider: session.provider,
-            hostID: session.hostID,
-            opener: { openedURL = $0 }
-        )
+        let entries = try await session.provider.list(.remote(hostID: session.hostID, path: remoteRoot), showHidden: true)
+        XCTAssertEqual(Set(entries.map { Data($0.name.utf8) }), Set(names.map { Data($0.utf8) }))
+        for entry in entries {
+            var openedURL: URL?
+            let openSession = try await FileOpenHelper.prepareRemoteOpenWith(
+                location: .remote(hostID: session.hostID, path: remoteRoot + "/" + entry.name),
+                provider: session.provider,
+                hostID: session.hostID,
+                opener: { openedURL = $0 }
+            )
 
-        XCTAssertEqual(openedURL?.lastPathComponent, "notes.md")
-        XCTAssertEqual(try String(contentsOf: openSession.localURL, encoding: .utf8), "original")
+            XCTAssertEqual(openedURL?.lastPathComponent, entry.name)
+            XCTAssertEqual(try String(contentsOf: openSession.localURL, encoding: .utf8), "original")
 
-        try Data("edited".utf8).write(to: openSession.localURL)
-        let choice = try await FileOpenHelper.finishRemoteOpenWith(openSession, provider: session.provider) { _ in
-            XCTFail("Unexpected remote conflict")
-            return .cancel
+            try Data("edited".utf8).write(to: openSession.localURL)
+            let choice = try await FileOpenHelper.finishRemoteOpenWith(openSession, provider: session.provider) { _ in
+                XCTFail("Unexpected remote conflict")
+                return .cancel
+            }
+
+            XCTAssertNil(choice)
+            XCTAssertEqual(try Self.runSSH("cd \(folder) && cat \(Self.exactShellName(entry.name))"), "edited")
         }
+        let saved = try Self.runSSH("ls \(folder)").split(separator: "\n").map { Data($0.utf8) }
+        XCTAssertEqual(saved.count, names.count)
+        XCTAssertEqual(Set(saved), Set(names.map { Data($0.utf8) }))
+    }
 
-        XCTAssertNil(choice)
-        XCTAssertEqual(try Self.runSSH("cat \(Self.shellQuote(remoteRoot + "/notes.md"))"), "edited")
+    /// Process rewrites accented arguments in decomposed form, so the name travels as octal bytes.
+    private static func exactShellName(_ name: String) -> String {
+        "\"$(printf '" + name.utf8.map { String(format: "\\%03o", $0) }.joined() + "')\""
     }
 
     /// A large upload whose destination folder does not exist makes the helper fail before it

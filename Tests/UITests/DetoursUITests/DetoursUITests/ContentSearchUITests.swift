@@ -167,4 +167,112 @@ final class ContentSearchUITests: BaseUITest {
             pressKey(.escape)
         }
     }
+
+    /// Reads documents beside the results, steps through the matches and closes one layer at a time.
+    func testPreviewBesideResultsFindsMatchesAndClosesInLayers() throws {
+        let counts = ["Harbour one.txt": 2, "Harbour two.txt": 1]
+        for remote in [false, true] {
+            // Each launch restores the sample folder, so the documents follow it.
+            if remote { launchRemote("connected") }
+            try performFixtureMutation(action: "write", relativePath: "Harbour one.txt",
+                                       contents: "The harbour light is on.\nA second harbour light is off.\nNothing else here.\n")
+            try performFixtureMutation(action: "write", relativePath: "Harbour two.txt", contents: "One harbour light.\n")
+            open()
+            pressCharKey("a", modifiers: .command)
+            app.typeText("harbour light")
+            let rows = panel.descendants(matching: .any).matching(identifier: "contentSearchResult")
+            XCTAssertTrue(waitForCondition(timeout: 10) { rows.count == 2 })
+            let names = try (0..<2).map { index in
+                try XCTUnwrap(counts.keys.first { rows.element(boundBy: index).label.contains($0) })
+            }
+            let place = panel.frame
+
+            pressKey(.downArrow)
+            pressCharKey(" ")
+            let first = preview(names[0])
+            XCTAssertTrue(first.waitForExistence(timeout: 10))
+            XCTAssertGreaterThanOrEqual(first.frame.minX, panel.frame.maxX, "The preview covers the results")
+            let total = try XCTUnwrap(counts[names[0]])
+            XCTAssertTrue(shows("1 of \(total)", in: first))
+            attachScreenshot("search-preview-\(remote ? "server" : "mac")", of: nil)
+
+            pressKey(.downArrow)
+            let second = preview(names[1])
+            XCTAssertTrue(second.waitForExistence(timeout: 10))
+            let others = try XCTUnwrap(counts[names[1]])
+            XCTAssertTrue(shows("1 of \(others)", in: second))
+            if names[0] == "Harbour one.txt" { pressKey(.upArrow) }
+            let two = preview("Harbour one.txt")
+            XCTAssertTrue(two.waitForExistence(timeout: 10))
+            XCTAssertTrue(shows("1 of 2", in: two))
+            pressCharKey("g", modifiers: .command)
+            XCTAssertTrue(shows("2 of 2", in: two))
+            pressCharKey("g", modifiers: .command)
+            XCTAssertTrue(shows("1 of 2", in: two), "Next must wrap to the first match")
+            pressCharKey("g", modifiers: [.command, .shift])
+            XCTAssertTrue(shows("2 of 2", in: two), "Previous must wrap to the last match")
+            app.menuBars.menuBarItems["Edit"].click()
+            XCTAssertTrue(app.menuItems["Find Previous"].isEnabled)
+            app.menuItems["Find Next"].click()
+            XCTAssertTrue(shows("1 of 2", in: two))
+
+            pressCharKey("f", modifiers: .command)
+            app.typeText("no such words")
+            XCTAssertTrue(shows("No matches", in: two))
+            pressCharKey("a", modifiers: .command)
+            app.typeText("One harbour")
+            pressCharKey("f", modifiers: [.command, .shift])
+            XCTAssertTrue(two.waitForNonExistence(timeout: 5))
+            XCTAssertEqual(field.value as? String, "One harbour")
+            XCTAssertTrue(waitForCondition(timeout: 10) { rows.count == 1 && rows.firstMatch.label.contains("Harbour two.txt") })
+            XCTAssertEqual(panel.frame, place, "The panel must return to its place")
+
+            pressKey(.downArrow)
+            pressCharKey(" ")
+            let last = preview("Harbour two.txt")
+            XCTAssertTrue(last.waitForExistence(timeout: 10))
+            pressKey(.escape)
+            XCTAssertTrue(last.waitForNonExistence(timeout: 5))
+            XCTAssertTrue(field.exists, "The first Escape closes only the preview")
+            XCTAssertEqual(panel.frame, place)
+            pressKey(.escape)
+            XCTAssertTrue(waitForCondition { !self.field.exists })
+        }
+    }
+
+    func testEmptySearchNoMatchesAndReturnOnAServer() throws {
+        launchRemote("connected")
+        try performFixtureMutation(action: "write", relativePath: "FolderB/Harbour three.txt", contents: "One harbour light.\n")
+        outlineRow(named: "FolderB").staticTexts["FolderB"].rightClick()
+        app.menuItems["findInsideFolder:"].click()
+        XCTAssertTrue(field.waitForExistence(timeout: 3))
+        app.typeText("harbour light")
+        XCTAssertTrue(result.waitForExistence(timeout: 10))
+        pressCharKey("a", modifiers: .command)
+        pressKey(.delete)
+        XCTAssertTrue(waitForCondition { !self.result.exists }, "An empty search must clear the list")
+        app.typeText("no such words")
+        XCTAssertTrue(shows("No matching files in FolderB", in: panel))
+        pressCharKey("a", modifiers: .command)
+        app.typeText("harbour light")
+        XCTAssertTrue(result.waitForExistence(timeout: 10))
+        pressKey(.downArrow)
+        pressKey(.return)
+        XCTAssertTrue(waitForCondition { !self.field.exists })
+        let editor = XCUIApplication(bundleIdentifier: "com.apple.TextEdit")
+        let document = editor.windows.matching(NSPredicate(format: "title BEGINSWITH %@", "Harbour three")).firstMatch
+        XCTAssertTrue(document.waitForExistence(timeout: 15), "Return must open the server file")
+        attachScreenshot("search-return-server", of: nil)
+        editor.terminate()
+        app.activate()
+    }
+
+    private func preview(_ name: String) -> XCUIElement {
+        app.windows.matching(NSPredicate(format: "title == %@", name)).firstMatch
+    }
+
+    private func shows(_ text: String, in window: XCUIElement) -> Bool {
+        window.staticTexts.matching(NSPredicate(format: "label == %@ OR value == %@", text, text))
+            .firstMatch.waitForExistence(timeout: 5)
+    }
 }

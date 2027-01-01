@@ -24,15 +24,19 @@ final class RemoteHostTests: XCTestCase {
         XCTAssertFalse(cacheName.contains("/"))
     }
 
-    func testCacheFileNameSanitisation() {
-        let cacheName = RemoteHost.cacheFileName(remotePath: "/tmp/../../evil; touch nope.txt")
-        let allowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-_")
+    func testCacheFileNameIsTheNameOnTheServer() {
+        for name in ["Harbour three.txt", "Café & Co; März.pdf", ".env", "a -- b.txt", "back\\slash.txt", "colon: here.txt", "-n"] {
+            XCTAssertEqual(RemoteHost.cacheFileName(remotePath: "/home/anna/" + name), name)
+        }
+        XCTAssertEqual(RemoteHost.cacheFileName(remotePath: "/C:/Users/anna/Annual report.docx"), "Annual report.docx")
+    }
 
-        XCTAssertTrue(cacheName.unicodeScalars.allSatisfy { allowed.contains($0) })
-        XCTAssertFalse(cacheName.contains(";"))
-        XCTAssertFalse(cacheName.contains("&"))
-        XCTAssertFalse(cacheName.contains("/"))
-        XCTAssertEqual(cacheName, "evil-touch-nope.txt")
+    func testCacheFileNameStaysInItsFolder() {
+        for path in ["", "/", "/tmp/..", "/tmp/.", "/tmp/nul\0name"] {
+            XCTAssertEqual(RemoteHost.cacheFileName(remotePath: path), "remote-file")
+        }
+        XCTAssertEqual(RemoteHost.cacheFileName(remotePath: "/tmp/../../evil; touch nope.txt"), "evil; touch nope.txt")
+        XCTAssertFalse(RemoteHost.cacheFileName(remotePath: "/tmp/a/\u{0301}b.txt").utf8.contains(UInt8(ascii: "/")))
     }
 
     func testFrecencyAnchorsOnHostID() throws {

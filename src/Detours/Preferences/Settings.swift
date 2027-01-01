@@ -149,10 +149,10 @@ enum FileListColumnMetrics {
     static let headerFontSize: CGFloat = 11
 
     /// The size and date columns grow with the font, so a value like 999.9 MB is never cut off.
-    static func sizeWidth(font: NSFont) -> CGFloat { width(for: "999.9 MB", font: font, atLeast: sizeWidth) }
-    static func dateWidth(font: NSFont) -> CGFloat { width(for: "30. Nov 23:59", font: font, atLeast: dateWidth) }
+    @MainActor static func sizeWidth(font: NSFont) -> CGFloat { width(for: "999.9 MB", font: font, atLeast: sizeWidth) }
+    @MainActor static func dateWidth(font: NSFont) -> CGFloat { width(for: "30. Nov 23:59", font: font, atLeast: dateWidth) }
 
-    private static func width(for widest: String, font: NSFont, atLeast standard: CGFloat) -> CGFloat {
+    @MainActor private static func width(for widest: String, font: NSFont, atLeast standard: CGFloat) -> CGFloat {
         let label = NSTextField(labelWithString: widest)
         label.font = font
         return max(standard, ceil(label.intrinsicContentSize.width) + 2 * FileListRowMetrics.cellPadding)

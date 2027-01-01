@@ -48,7 +48,7 @@ Word previews carry headings, paragraphs, bulleted and numbered lists, tables an
 
 Workbook previews show the first sheet that is not hidden, or the first sheet when all are hidden. Cell text resolves from the shared string table, an inline string, a formula's cached result, a boolean shown as `TRUE` or `FALSE`, or an error's own text. A date is a number whose style says to show it as a date: built-in format identifiers 14 to 22 and 45 to 47 count as dates, custom format codes are sniffed for date and time tokens, and the serial is converted against the workbook's own date system with Excel's phantom 29 February 1900 corrected. Everything else is left exactly as stored.
 
-Password-protected files, damaged files, PowerPoint files, strict-format workbooks and the older binary Word and Excel formats keep their system Quick Look preview. So does an Office file that is too large, too slow to read, or that trips an expansion cap, because reading a container as text shows a screenful of compressed bytes.
+Password-protected files, PowerPoint files, strict-format workbooks and the older binary Word and Excel formats keep their system Quick Look preview. So does an Office file that is too large, too slow to read, or that trips an expansion cap, because reading a container as text shows a screenful of compressed bytes. A damaged Word or Excel file shows a message in the Detours preview window, and the arrow keys still move to the next file.
 
 ## Markdown Safety
 
@@ -78,11 +78,15 @@ Up and Down move to the previous and next file in the listing while the preview 
 
 Long lines wrap by default. Change this globally with **Wrap long lines** in Preferences > General, or for the current preview with View > Wrap Lines in Preview (`Option-W`).
 
-Source and plain-text previews initially render the first 900 lines, and data tables and workbook grids the first 900 rows. As the preview approaches the end of the rendered content, Detours appends the next 1,200-line chunk. This keeps large files responsive without truncating them.
+Source and plain-text previews initially render the first 900 lines, and data tables and workbook grids the first 900 rows. As the preview approaches the end of the rendered content, Detours appends the next 1,200-line chunk. This keeps large files responsive. A text, code, Markdown or HTML file over 20 MiB opens as plain text with its first and last 2 MiB and a note between them.
 
 Markdown and HTML previews provide Rendered and Source controls inside the preview. The global wrapping preference applies to source views, not to rendered document layout.
 
 View > Open in System Preview (`Option-P`) closes the Detours preview and hands the file it was showing to the macOS Quick Look panel. It is offered only while a Detours preview is on screen, and it applies to that one file: changing selection previews the next file the usual way.
+
+## Find in a Preview
+
+Command-F opens a search field in the preview. Command-G and Shift-Command-G move between matches and wrap at both ends, and the field shows the current match and the total. Matching ignores case and respects accents. Command-Shift-F searches the folder for the same words. A document opened from Find in Files starts with the phrase highlighted. If the preview leaves out the matching part, the field shows the excerpt from the search instead. Scans without readable text say so.
 
 ## Cache
 

@@ -1,18 +1,25 @@
 import XCTest
 
-/// Updates a staged older build to its successor from a feed on this Mac, the way a person would.
+/// Updates a staged older build from its configured feed, the way a person would.
 /// It runs only while the staged builds are in place, because it replaces the app it starts.
 final class AppUpdateUITests: XCTestCase {
     private static let stagedApp = URL(fileURLWithPath: "/tmp/detours-update-test/installed/Detours.app")
     private let app = XCUIApplication(url: AppUpdateUITests.stagedApp)
-    private let oldVersion = "1.90.0"
-    private let newVersion = "1.90.1"
+    private var oldVersion = ""
+    private var newVersion = "1.90.1"
 
     override func setUpWithError() throws {
         continueAfterFailure = false
         guard FileManager.default.fileExists(atPath: Self.stagedApp.path) else {
             throw XCTSkip("The staged builds in /tmp/detours-update-test are missing")
         }
+        oldVersion = try XCTUnwrap(version())
+        let expected = URL(fileURLWithPath: "/tmp/detours-update-test/expected-version")
+        if FileManager.default.fileExists(atPath: expected.path) {
+            newVersion = try String(contentsOf: expected, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        XCTAssertFalse(newVersion.isEmpty)
+        XCTAssertNotEqual(oldVersion, newVersion, "Stage the older app before running the test")
         addTeardownBlock { @MainActor in self.app.terminate() }
     }
 
