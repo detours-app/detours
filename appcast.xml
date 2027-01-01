@@ -5,71 +5,39 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
         <title>Detours</title>
         <sparkle:bundleIdentifier>com.detours.app</sparkle:bundleIdentifier>
         <item>
-            <title>1.23.2</title>
-            <pubDate>Thu, 31 Dec 2026 16:29:21 +0100</pubDate>
-            <sparkle:version>1.23.2</sparkle:version>
-            <sparkle:shortVersionString>1.23.2</sparkle:shortVersionString>
+            <title>1.23.3</title>
+            <pubDate>Fri, 01 Jan 2027 09:50:40 +0100</pubDate>
+            <sparkle:version>1.23.3</sparkle:version>
+            <sparkle:shortVersionString>1.23.3</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-            <description sparkle:format="markdown"><![CDATA[Detours now searches inside your documents, creates 7Z archives on your Mac and can check for updates.
+            <description sparkle:format="markdown"><![CDATA[Files you open from an SSH server now keep their real name on your Mac.
 
-## Search inside documents
+## What's fixed
 
-Open a folder and press Command-Shift-F (Go > Find in Files). Type a few words. Matches appear as you type.
+Detours used to replace spaces and symbols in the name when you opened a server file. "Annual report.pdf" appeared in Preview as "Annual-report.pdf". Now the app shows the same name as the server. The files on your servers were never renamed.
 
-Press Down to select a result, then Space to read it with the words highlighted. Press Return to open the file.
+## Update
 
-Find in Files reads text files, PDFs, Word documents, Excel workbooks and PowerPoint presentations. On an SSH server the search runs there. A file is downloaded only when you preview or open it. Detours sets up a small helper on Mac and Linux servers.
-
-In the preview, press Command-F to find text in the open document.
-
-## Send an archive with a password
-
-On your Mac, Detours creates and opens 7Z archives without another app. For a ZIP with a password, choose Strong protection unless the recipient needs Windows Explorer. Use Works on older systems only for files that are not confidential. Its password is easy to crack.
-
-Select the archive and choose File > Share to send it. Give the recipient the password separately.
-
-## Updates
-
-The second time you open Detours, you can turn on automatic update checks. You can read what changed before installing an update. Change this setting in Preferences > General or choose Detours > Check for Updates at any time.
-
-## Servers and network shares
-
-- SSH servers and network shares now have their own headings in the sidebar.
-- You can connect to a network share with a username and password again. You sign in and choose the share in one window. If you save the password, Detours asks for Touch ID or your Mac password each time it uses it.
-- Older Linux servers work again, including Ubuntu 22.04, Debian 12 and Rocky Linux 9.
-- During a long copy to or from a server, the status bar shows progress and a Cancel button. You can keep browsing the server.
-
-## Copying and undo
-
-- On your Mac and on SSH servers, you can redo a copy, move or rename. On your Mac you can also redo Duplicate.
-- F5 and F6 use the folder you selected in the other pane, even if you have just created it.
-- You can stop a folder copy from the status bar.
-- If you quit during a copy, you can let it finish first.
-- File sizes and dates are no longer cut off when you choose a larger font.
-
-## New user guide
-
-The [user guide](https://detours-app.github.io/detours/USER_GUIDE.html) is new. It names the shortcut for each task and the menu command in brackets. You open it with Help > Detours User Guide.
-
-## What changes for you
-
-- Press Command-Delete or F8 to move files to the Trash. Delete on its own no longer does it.
-- Option-Left and Option-Right now switch tabs. On your Mac, press Shift-Option-Right to expand all subfolders or Shift-Option-Left to collapse them.
-- To remove an SSH server from the sidebar, click the minus sign beside it. The old button looked like Eject.
-- If someone changes a server file while you edit it, Keep Mine replaces the server copy. Keep Server Copy leaves it unchanged. Cancel lets you decide later.
+If you already have Detours 1.23.2, choose Detours > Check for Updates.
 
 ## Installation
 
 Requires macOS 14 Sonoma or later on an Intel Mac or a Mac with Apple silicon.
 
-[Download Detours 1.23.2](https://github.com/detours-app/detours/releases/download/v1.23.2/Detours-1.23.2.dmg), open the disk image and drag Detours to Applications.
+[Download Detours 1.23.3](https://github.com/detours-app/detours/releases/download/v1.23.3/Detours-1.23.3.dmg), open the disk image and drag Detours to Applications.
+
+You can also install it with Homebrew.
+
+```sh
+brew install --cask detours-app/tap/detours
+```
 
 The [changelog](https://github.com/detours-app/detours/blob/main/resources/docs/CHANGELOG.md) lists every change.
 ]]></description>
-            <enclosure url="https://github.com/detours-app/detours/releases/download/v1.23.2/Detours-1.23.2.dmg" length="57924237" type="application/octet-stream" sparkle:edSignature="SFU2da9NdPH4IFEAyOMQjk6+kv1Ab/ePoXiqDda/R5jIuxy0/3k5BM399RKRdkAf/HPCJhsOtRDLPC9K8gZPBg=="></enclosure>
+            <enclosure url="https://github.com/detours-app/detours/releases/download/v1.23.3/Detours-1.23.3.dmg" length="57920140" type="application/octet-stream" sparkle:edSignature="p+pbMZZAR54ZVYrmxCLw/q/TAjQVzeDxhYmNUlB5e3V6JOOuFmhSuzt/FDmfwR3+BcNRgkCLCzGZgAfuPWlsAw=="></enclosure>
         </item>
     </channel>
 </rss><!-- sparkle-signatures:
-edSignature: qbkb1VwdDBu0SosFpH6alP5XVyv0VrysQo6L1AYHOds5139aGAxyKEOwQIPM6ZNgpM3+naAX7uq8fEDDQIQYDw==
-length: 4606
+edSignature: fKahvaRuoXb/2MJxqHImWqZ7Xjh5Qp8yRKOkmXvhp0qMupt+fhFedrgu1xBRQqTvNDH/1H97046gEEOKuC58Bw==
+length: 2097
 -->
