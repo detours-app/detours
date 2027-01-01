@@ -114,7 +114,15 @@ Click the eject button beside the disk image in the sidebar, and its files are l
 
 ## Install
 
-[Download the latest release](https://github.com/detours-app/detours/releases/latest), open the disk image and drag Detours to Applications. The second time you open Detours, you can turn on automatic update checks. Change this in **Preferences > General**.
+[Download the latest release](https://github.com/detours-app/detours/releases/latest), open the disk image and drag Detours to Applications.
+
+You can also install it with Homebrew.
+
+```sh
+brew install --cask detours-app/tap/detours
+```
+
+The second time you open Detours, you can turn on automatic update checks. Change this in **Preferences > General**.
 
 <details>
 <summary>Keyboard shortcuts</summary>

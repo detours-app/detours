@@ -29,6 +29,12 @@ This guide covers Detours 1.23. It names the shortcut first and the menu command
 2. Open the downloaded file and drag Detours to Applications.
 3. Open Detours from Applications.
 
+You can also install it with Homebrew.
+
+```sh
+brew install --cask detours-app/tap/detours
+```
+
 You only need to do this once. The second time you open Detours, it asks whether it may check for new versions every day. If you agree, it tells you about each one and installs it when you say so. You can also choose **Detours > Check for Updates** at any time. [More about updates](#updates)
 
 If you have version 1.21 or older, install the new version once in the same way.
